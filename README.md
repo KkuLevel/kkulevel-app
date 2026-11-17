@@ -110,7 +110,7 @@ Issue #5에서 정한 규칙이다. private repo + 무료 플랜이라 브랜치
 - 예: `feat(scale): 최소제곱 회귀 추가 (#12)`
 - type: `feat`, `fix`, `refactor`, `docs`, `test`, `ci`, `chore`
 - 커밋이 `develop`에 그대로 남으므로, 커밋 하나는 설명할 수 있는 변경 하나로 만든다.
-- PR 제목은 같은 형식에서 이슈 번호만 빼고 쓴다. 예: `feat(scale): 최소제곱 회귀 추가`
+- PR 제목은 같은 형식에 첫 글자만 대문자로 쓴다. 예: `Feat(scale): 최소제곱 회귀 추가 (#12)`
 
 ### PR과 병합
 

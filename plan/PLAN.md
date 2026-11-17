@@ -1,7 +1,7 @@
 # 꾸레벨 (KkuLevel) 기획안
 
 > 2026-11-12 팀 회의 결정 반영본. 담당별 작업은 [`handoff/`](./handoff/)를 보세요.
-> 서버 구조는 이후 Issue #6에서 **Spring Boot 앱 하나**로 바뀌었어요 (§3, §5). handoff 문서와 `docs/internal-api.md`는 아직 예전 서비스 4개 기준이에요.
+> 서버 구조는 이후 Issue #6에서 **Spring Boot 앱 하나**로 바뀌었어요 (§3, §5).
 > **(제안)** 이 붙은 항목은 회의에서 확정되지 않은 초안이에요. 바꾸려면 Issue나 PR로 논의해요.
 
 ## 1. 한 줄 요약
@@ -80,7 +80,7 @@ Flutter 앱 ──HTTPS/JSON──▶ Spring Boot 앱 (server/, 기능 패키지
 - 서버는 Spring Boot 앱 하나예요. 담당은 기능 패키지로 나누고, 앱은 base URL 하나만 알면 돼요. 서버 개발 규칙은 [`server/docs/conventions.md`](../server/docs/conventions.md)에 있어요.
 - **(제안)** DB는 PostgreSQL 하나를 쓰고, **테이블마다 쓰기 담당 기능을 하나로** 정해요(§6의 `소유`). 다른 기능의 데이터가 필요하면 그 기능의 Service를 호출하는 게 원칙이에요.
 - **(제안)** 인증은 auth 기능이 JWT(access token)를 발급하고, 공통 필터가 모든 요청에서 검증해요. `sub` = `user_id`.
-- 기능 사이의 호출은 HTTP가 아니라 앱 안의 Service 메서드 호출이에요. 주고받는 값은 [`docs/internal-api.md`](../docs/internal-api.md)의 예시를 따라요 (이 문서는 아직 예전 `/internal/*` API 형식으로 적혀 있어요).
+- 기능 사이의 호출은 HTTP가 아니라 앱 안의 Service 메서드 호출이에요. 주고받는 값은 [`docs/internal-api.md`](../docs/internal-api.md)의 예시를 따라요.
 - 현재 `server/`(FastAPI)와 GitHub Actions 배포(rsync + systemd)는 Spring Boot 기준으로 바꿔야 해요.
 
 ### API 공통 규칙 (제안)

@@ -3,16 +3,16 @@
 ## 맡는 것
 
 - **화면:** 없음
-- **서비스:** `scale` — 스케일 학습, 공통 레벨 계산, 피드백 보정
+- **서버 기능:** `scale` — 스케일 학습, 공통 레벨 계산, 피드백 보정
 - **DB:** 전체 스키마·마이그레이션, 시드 데이터(`reference_outfits`, `level_labels`)
 - **소유 테이블:** `user_scales`
 
 ## W10에 먼저 할 것
 
-- [ ] **DB 공용 여부와 테이블 소유 규칙 결정** (주도, 김준엽 동의). 제안은 PostgreSQL 하나를 공용으로 쓰고 테이블마다 쓰기 담당 서비스를 하나로 정하는 방식 (PLAN §5·§6)
+- [ ] **DB 공용 여부와 테이블 소유 규칙 결정** (주도, 김준엽 동의). 제안은 PostgreSQL 하나를 공용으로 쓰고 테이블마다 쓰기 담당 기능을 하나로 정하는 방식 (PLAN §5·§6)
 - [ ] JWT 인증 방식 동의 (김준엽 주도), API 공통 규칙 동의 (손의권 주도)
 - [ ] PLAN §6 기준으로 스키마 SQL 작성 (`level_photos`의 UQ(user_id, level, slot), 모든 레벨 1~5 CHECK 포함)
-- [ ] postgres 컨테이너 초기화 스크립트로 넣기 (김준엽 compose와 연결)
+- [ ] 스키마를 서버에 넣는 방식 정하기 (제안: Flyway 마이그레이션, 서버 컨벤션 §6)
 - [ ] 시드: 기준 착장 (개수 확정 전에는 임시 데이터), 구간 문구 5개
 
 ## 알고리즘 (PLAN §7 현재안)
@@ -28,14 +28,16 @@
 - [ ] **반올림·범위 처리:** 1~5를 벗어날 때 잘라낼지, 반올림 방식
 - [ ] **피드백 보정량:** 한 번에 움직이는 양, 최대 폭, "비슷"일 때 처리
 
-## 내부 API (제안, 외부 미노출)
+## 다른 기능이 호출하는 메서드 (제안)
 
-| 메서드 | 경로 | 호출하는 쪽 | 설명 |
-|---|---|---|---|
-| POST | `/internal/scales/{user_id}/fit` | auth | `{pairs: [{ref_level, score}]}` → `{a, b}` 저장. 학습 불가면 422 |
-| POST | `/internal/common-level` | appointment | `{participants: [{user_id, level}]}` → `{common_score, results: [{user_id, result_level}]}` |
-| POST | `/internal/scales/{user_id}/feedback` | notify-photo | `{answer: "more" \| "similar" \| "less"}` → offset 갱신 |
-| GET | `/scale/me` (외부) | 앱 02-9 | 02-9 요약용 (예: 기준 착장보다 평균 몇 점 낮게 매겼는지). 필요 없으면 생략 |
+HTTP API가 아니라 `ScaleService`의 공개 메서드예요. 입력·결과 예시는 [`docs/internal-api.md`](../../docs/internal-api.md)에 있어요.
+
+| 메서드 | 호출하는 쪽 | 설명 |
+|---|---|---|
+| `ScaleService.fit(userId, pairs)` | onboarding | `{pairs: [{ref_level, score}]}` → `{a, b}` 저장. 학습 불가면 `SCALE_NOT_FITTABLE`(422) |
+| `ScaleService.computeCommonLevel(participants)` | appointment | `{participants: [{user_id, level}]}` → `{common_score, results: [{user_id, result_level}]}` |
+| `ScaleService.applyFeedback(userId, appointmentId, answer)` | feedback | `{answer: "more" \| "similar" \| "less"}` → offset 갱신 |
+| `GET /scale/me` (외부 API) | 앱 02-9 | 02-9 요약용 (예: 기준 착장보다 평균 몇 점 낮게 매겼는지). 필요 없으면 생략 |
 
 ## 같이 정할 Issue
 

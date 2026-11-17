@@ -3,8 +3,8 @@
 ## 맡는 것
 
 - **화면 (Flutter):** 01-A 로그인, 01-B 회원가입, 02-0 온보딩 안내, 02 기준 착장 평가, 02-9 온보딩 완료
-- **서비스:** `auth` — 회원가입·로그인, JWT 발급, 내 정보, 온보딩 평가 저장
-- **인프라:** docker compose, reverse proxy, GitHub Actions 배포를 compose 기준으로 변경
+- **서버 기능:** `auth`, `onboarding` — 회원가입·로그인, JWT 발급, 내 정보, 온보딩 평가 저장
+- **인프라:** Spring Boot 앱과 PostgreSQL의 실행·배포 방식, GitHub Actions 배포 변경 (PLAN §9 #7)
 - **소유 테이블:** `users`, `onboarding_ratings` (`reference_outfits`, `level_labels`는 읽기)
 
 ## 화면별 요구사항
@@ -29,7 +29,7 @@
 | PATCH | `/users/me` | 닉네임, 프로필 사진 경로 수정 |
 | DELETE | `/users/me` | 탈퇴 (`deleted_at` 설정) |
 | GET | `/onboarding/outfits` | 기준 착장 목록 `[{id, image_url, tags, display_order}]`. **기준 레벨은 응답에 넣지 않음** (평가가 기준 레벨 쪽으로 쏠리지 않게) |
-| PUT | `/onboarding/ratings` | `{ratings: [{outfit_id, score}]}` 전체를 덮어쓰기 저장 → scale 서비스 `POST /internal/scales/{user_id}/fit` 호출. 422가 오면 앱에 재평가 요청 |
+| PUT | `/onboarding/ratings` | `{ratings: [{outfit_id, score}]}` 전체를 덮어쓰기 저장 → `ScaleService.fit(userId, pairs)` 호출. 학습 불가(`SCALE_NOT_FITTABLE`, 422)면 앱에 재평가 요청 |
 
 ## 정할 것
 
@@ -38,33 +38,31 @@
 | W10 | **JWT 인증 방식** (아래 초안) | 전원 |
 | W10 | DB 공용 여부와 테이블 소유 규칙 | 이종원 (주도) |
 | W10 | API 공통 규칙 (PLAN §5) | 손의권 (주도), 전원 |
-| W10 | 서비스별 언어·프레임워크·포트 표 받아서 PLAN §5에 추가 | 전원 |
-| 나중에 | nginx 경로 prefix 세부, auth API 경로·필드 | — |
+| 나중에 | auth API 경로·필드 | — |
 | 팀 전체 | 기준 착장 개수와 선정 (PLAN §9 #6) | 전원 |
 
 ## JWT 규칙 초안 (W10에 먼저 확정해서 공유)
 
-- 알고리즘·secret: HS256, `JWT_SECRET` 환경 변수를 모든 서비스가 공유
+- 알고리즘·secret: HS256, `JWT_SECRET` 환경 변수 (서버가 앱 하나라 여러 서비스가 공유할 필요가 없어요)
 - payload: `sub`(user_id), `exp`
-- 다른 서비스는 검증만 하고, 토큰 발급과 갱신은 auth만 해요.
+- 토큰 발급과 갱신은 auth 기능만 하고, 검증은 서버의 공통 필터가 해요.
 
 ## 인프라
 
-- [ ] `docker-compose.yml`: proxy(nginx), auth, appointment, scale, notify-photo, postgres, 사진 볼륨
-- [ ] nginx 경로 라우팅: `/auth`, `/users`, `/onboarding` → auth / `/appointments` → appointment / `/scale` → scale / `/photos`, `/feedback`, `/devices`, `/notifications` → notify-photo
-- [ ] `/internal/*`은 proxy에서 외부로 노출하지 않음
-- [ ] `.github/workflows/deploy.yml`을 rsync+systemd에서 VM의 `docker compose up -d --build`로 변경
-- [ ] `.env.example`에 공용 환경 변수 정리 (`JWT_SECRET`, `DATABASE_URL`, FCM 키 경로 등)
+- [ ] VM에서 Spring Boot 앱, postgres, 사진 볼륨을 어떻게 띄울지 정하기 (Docker를 쓸지 포함)
+- [ ] `.github/workflows/ci.yml`을 pytest에서 `./gradlew check`로 변경
+- [ ] `.github/workflows/deploy.yml`을 rsync+systemd(FastAPI)에서 Spring Boot 배포로 변경
+- [ ] `server/.env.example`에 환경 변수 정리 (`JWT_SECRET`, DB 접속 정보, FCM 키 경로 등)
 
 ## 맞물리는 사람
 
-- **이종원:** DB 스키마·시드(`reference_outfits`)를 받고, 온보딩 저장 후 스케일 학습 API를 호출
-- **전원:** JWT 규칙과 compose 서비스명·포트를 W10 안에 공유
-- **손의권:** 프로필 사진 업로드는 사진 서비스 업로드 API를 같이 쓸지 결정
+- **이종원:** DB 스키마·시드(`reference_outfits`)를 받고, 온보딩 저장 후 스케일 학습(`ScaleService.fit`)을 호출
+- **전원:** JWT 규칙을 W10 안에 공유
+- **손의권:** 프로필 사진 업로드는 `photo` 기능의 업로드 API를 같이 쓸지 결정
 
 ## 완료 기준
 
 - [ ] 새 계정으로 가입 → 온보딩 → 홈까지 앱에서 진행되고, `onboarding_ratings`와 `user_scales`에 값이 생김
 - [ ] 재평가하면 기존 점수가 덮어써지고 스케일이 다시 계산됨
-- [ ] 잘못된 토큰으로 다른 서비스를 호출하면 401
-- [ ] main에 머지하면 VM에 compose로 배포됨
+- [ ] 잘못된 토큰으로는 어떤 API를 호출해도 401
+- [ ] main에 머지하면 VM에 배포됨

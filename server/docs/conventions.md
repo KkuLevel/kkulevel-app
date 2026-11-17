@@ -58,14 +58,14 @@ server/src/main/kotlin/com/kkulevel/
 규칙:
 
 - **다른 기능의 Repository와 엔티티를 직접 쓰지 않아요.** 다른 기능의 데이터가 필요하면 그 기능의 `Service` 공개 메서드를 호출해요. 테이블마다 쓰는 곳이 한 군데여야 누가 바꿨는지 찾을 수 있어요.
-- 예전 계획의 내부 API(`docs/internal-api.md`)는 아래처럼 Service 호출로 바뀌어요. 요청·응답 필드는 그 문서의 예시를 그대로 따라요.
+- 예전 계획의 내부 API는 아래처럼 Service 호출로 바뀌었어요. 주고받는 필드는 [`docs/internal-api.md`](../../docs/internal-api.md)의 예시를 따라요.
 
   | 예전 내부 API | 이제 |
   |---|---|
   | `POST /internal/scales/{user_id}/fit` | `onboarding` → `ScaleService.fit(userId, pairs)` |
   | `POST /internal/common-level` | `appointment` → `ScaleService.computeCommonLevel(participants)` |
   | `POST /internal/notify` | `appointment` → `NotifyService.send(...)` |
-  | `POST /internal/scales/{user_id}/feedback` | `feedback` → `ScaleService.applyFeedback(userId, answer)` |
+  | `POST /internal/scales/{user_id}/feedback` | `feedback` → `ScaleService.applyFeedback(userId, appointmentId, answer)` |
 
 - **`scale`과 `notify`는 다른 기능을 호출하지 않아요.** 호출이 한 방향이어야 순환 참조가 안 생겨요.
 - 다른 기능이 호출하는 Service 메서드의 시그니처를 바꿀 때는 호출하는 쪽 담당자를 리뷰어로 지정해요.
@@ -207,7 +207,7 @@ API를 추가하거나 바꾸면 앱 담당자가 알 수 있게 PR 설명에 �
       APPOINTMENT_NOT_FOUND(HttpStatus.NOT_FOUND),
       APPOINTMENT_FORBIDDEN(HttpStatus.FORBIDDEN),
       PHOTO_SLOT_FULL(HttpStatus.CONFLICT),
-      SCALE_FIT_FAILED(HttpStatus.UNPROCESSABLE_ENTITY),
+      SCALE_NOT_FITTABLE(HttpStatus.UNPROCESSABLE_ENTITY),
   }
   ```
 

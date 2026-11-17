@@ -1,13 +1,13 @@
 # 담당별 개발 handoff
 
-기획 전체는 [`../PLAN.md`](../PLAN.md)를 보세요. 이 폴더는 담당자별로 **무엇을, 누구와 맞물려서, 언제까지** 만들지를 정리한 문서예요.
+기획 전체는 [`../PLAN.md`](../PLAN.md)를 보세요. 서버는 Issue #6에서 Spring Boot 앱 하나로 정했고, 서버 개발 규칙은 [`server/docs/conventions.md`](../../server/docs/conventions.md)에 있어요. 이 폴더는 담당자별로 **무엇을, 누구와 맞물려서, 언제까지** 만들지를 정리한 문서예요.
 
-| 담당 | 문서 | 화면 | 서비스 |
+| 담당 | 문서 | 화면 | 서버 기능 패키지 |
 |---|---|---|---|
-| 김준엽 | [kim-junyeop.md](./kim-junyeop.md) | 01-A/B, 02-0/02/02-9 | auth + 인프라(docker compose, 배포) |
-| 최서준 | [choi-seojun.md](./choi-seojun.md) | 03, 04, 04-B, 05, 05-B, 06, 10 | appointment |
-| 이종원 | [lee-jongwon.md](./lee-jongwon.md) | 없음 | scale + DB 스키마·시드 |
-| 손의권 | [son-uikwon.md](./son-uikwon.md) | 04-C, 07-A/B, 08-A~D | notify-photo + Flutter 초기 세팅 |
+| 김준엽 | [kim-junyeop.md](./kim-junyeop.md) | 01-A/B, 02-0/02/02-9 | `auth`, `onboarding` + 인프라(배포) |
+| 최서준 | [choi-seojun.md](./choi-seojun.md) | 03, 04, 04-B, 05, 05-B, 06, 10 | `appointment` |
+| 이종원 | [lee-jongwon.md](./lee-jongwon.md) | 없음 | `scale` + DB 스키마·시드 |
+| 손의권 | [son-uikwon.md](./son-uikwon.md) | 04-C, 07-A/B, 08-A~D | `feedback`, `photo`, `notify` + Flutter 초기 세팅 |
 
 ## W10 안에 정할 것
 
@@ -15,11 +15,11 @@
 
 | 결정 | 주도 | 동의 필요 | 영향 |
 |---|---|---|---|
-| DB 공용 여부와 테이블 소유 규칙 | 이종원 | 김준엽 | 스키마, compose |
-| JWT 인증 방식 | 김준엽 | 전원 | 모든 서비스의 토큰 검증 |
-| API 공통 규칙 (필드 표기, 에러 형식, 인증 헤더) | 손의권 | 전원 | 모든 서비스 응답, Flutter API 클라이언트 |
+| DB 공용 여부와 테이블 소유 규칙 | 이종원 | 김준엽 | 스키마, 마이그레이션 |
+| JWT 인증 방식 | 김준엽 | 전원 | 서버의 공통 인증 필터 |
+| API 공통 규칙 (필드 표기, 에러 형식, 인증 헤더) | 손의권 | 전원 | 모든 API 응답, Flutter API 클라이언트 |
 
-나중에 정해도 되는 것: 각 서비스의 API 경로·필드(구현하면서 PR로 문서 수정), [`docs/internal-api.md`](../../docs/internal-api.md) 세부 규칙, nginx 경로 prefix 세부.
+나중에 정해도 되는 것: 각 기능의 API 경로·필드(구현하면서 PR로 문서 수정), [`docs/internal-api.md`](../../docs/internal-api.md) 세부 규칙.
 
 ## 공통 작업 (W10 안에 처리)
 
@@ -34,23 +34,23 @@
                         ├─▶ [최서준] appointment ─▶ [이종원] 공통 레벨 계산 ─▶ [손의권] 결과 푸시
                         └─▶ [손의권] 사진·피드백 ─▶ [이종원] 피드백 보정
 [손의권] Flutter 초기 세팅 ─▶ 모든 화면
-[김준엽] docker compose + JWT 검증 방식 ─▶ 모든 서비스
+Spring Boot 뼈대(담당 미정) + [김준엽] JWT 검증 방식 ─▶ 모든 기능
 ```
 
-먼저 끝내야 하는 것은 **DB 스키마**(이종원), **JWT 규칙·docker compose 골격**(김준엽), **Flutter 초기 세팅**(손의권)이에요. 이게 정해져야 나머지가 병렬로 움직여요.
+먼저 끝내야 하는 것은 **DB 스키마**(이종원), **JWT 규칙**(김준엽), **Spring Boot 뼈대**(담당 미정), **Flutter 초기 세팅**(손의권)이에요. 이게 정해져야 나머지가 병렬로 움직여요.
 
 ## 일정 (README 일정 기준)
 
 | 주차 | 기간 | 목표 |
 |---|---|---|
-| W10 | 11/09 ~ | 스키마·JWT·compose 골격, Flutter 세팅, 기준 착장 확정 |
+| W10 | 11/09 ~ | 스키마·JWT·서버 뼈대, Flutter 세팅, 기준 착장 확정 |
 | W11 | 11/16 ~ | 가입·로그인, 온보딩 저장, 스케일 학습 |
 | W12 | 11/23 ~ | 약속 CRUD·코드 입장, 레벨 입력, 사진 CRUD |
 | W13 | 11/30 ~ | 공통 레벨·결과, 푸시, 피드백 보정, 통합 테스트 |
 | W14 | 12/08 | 데모 |
 
-## 서비스 간 계약 바꾸는 법
+## 기능 간 계약 바꾸는 법
 
-내부 API 계약은 [`docs/internal-api.md`](../../docs/internal-api.md)에 있어요. 상대 서비스가 완성되기 전에는 이 문서의 예시대로 stub을 만들어 개발해요.
+기능끼리 주고받는 값은 [`docs/internal-api.md`](../../docs/internal-api.md)에 있어요. 상대 기능이 완성되기 전에는 이 문서의 예시대로 고정값을 돌려주는 가짜 Service를 만들어 개발해요.
 
-다른 사람이 호출하는 API(특히 `/internal/...`)를 바꿀 때는 PR 설명에 바뀐 요청·응답 예시를 적고, 호출하는 쪽 담당자를 리뷰어로 지정해요.
+다른 사람이 호출하는 API나 Service 메서드를 바꿀 때는 PR 설명에 바뀐 요청·응답 예시를 적고, 호출하는 쪽 담당자를 리뷰어로 지정해요.

@@ -5,20 +5,46 @@
 
 > **초안이에요.** #6에서 서버를 Spring Boot 앱 하나로 만들기로 정한 뒤, 개발을 시작하기 전에 맞춰 둘 규칙을 먼저 적었어요.
 > 아직 뼈대 코드가 없어서 이 문서에 나오는 공통 클래스 이름(`ApiException`, `ErrorCode`, `@LoginUser` 등)은 뼈대 PR에서 만들 것의 약속이에요.
-> 확정되지 않은 항목은 맨 아래 [아직 정하지 않은 것](#11-아직-정하지-않은-것)에 모았어요. PR 리뷰로 의견 주세요.
+> 언어와 버전은 정했고(0번), 그 밖에 확정되지 않은 항목은 맨 아래 [아직 정하지 않은 것](#11-아직-정하지-않은-것)에 모았어요. PR 리뷰로 의견 주세요.
 
 ## 0. 시작하기
 
 | 항목 | 값 |
 |---|---|
-| 언어 | Kotlin |
-| 프레임워크 | Spring Boot (Web MVC, Validation, Security, Data JPA) |
+| 언어 | **Kotlin 2.3.21** |
+| JDK | **21** (Gradle toolchain으로 고정) |
+| 프레임워크 | **Spring Boot 4.1.2** (Web MVC, Validation, Security, Data JPA) |
 | 빌드 | Gradle (Kotlin DSL), Gradle Wrapper 사용 |
 | DB | PostgreSQL. 스키마 변경은 Flyway 마이그레이션으로 해요 |
-| 테스트 | JUnit 5, MockMvc |
+| 테스트 | JUnit 5, MockMvc, Testcontainers(PostgreSQL) |
 | 포트 | 8080 (앱의 `API_BASE_URL` 기본값과 같아요) |
 
-JDK와 Spring Boot 버전은 뼈대 PR에서 고정하고 이 표에 적어요. CI도 같은 버전을 써요.
+버전은 뼈대를 만드는 시점의 Spring Initializr 기본값이에요. CI도 같은 버전을 써요. 버전을 올릴 때는 이 표도 같이 고쳐요.
+
+로컬 실행과 테스트에 **Docker**가 필요해요. 로컬 PostgreSQL을 띄우고, 테스트가 Testcontainers로 DB를 띄우기 때문이에요.
+
+### 뼈대 만들 때 (Spring Initializr)
+
+[start.spring.io](https://start.spring.io)에서 아래처럼 고르면 필요한 플러그인과 설정이 자동으로 들어가요.
+
+| 항목 | 값 |
+|---|---|
+| Project | Gradle - Kotlin |
+| Language | Kotlin |
+| Spring Boot | 4.1.2 |
+| Group / Artifact | `com.kkulevel` / `server` |
+| Java | 21 |
+| Dependencies | Spring Web, Spring Data JPA, Validation, Spring Security, Flyway Migration, PostgreSQL Driver, Testcontainers |
+
+Kotlin으로 Spring과 JPA를 쓰려면 아래 설정이 꼭 있어야 해요. Initializr가 넣어 주니 지우지 않아요.
+
+- `kotlin("plugin.spring")`: `@Service`, `@Transactional` 등이 붙은 클래스를 자동으로 `open`으로 만들어요. 없으면 Spring이 프록시를 만들지 못해요.
+- `kotlin("plugin.jpa")`: 엔티티에 JPA가 요구하는 기본 생성자를 만들어 줘요.
+- `allOpen` 블록(`@Entity`, `@MappedSuperclass`, `@Embeddable`): 엔티티를 `open`으로 만들어 지연 로딩이 동작하게 해요.
+- `-Xjsr305=strict`: Spring API의 null 가능 여부를 Kotlin 타입으로 엄격하게 검사해요.
+- `jackson-module-kotlin`: Kotlin 클래스를 JSON으로 읽고 써요.
+
+### 실행과 검사
 
 ```sh
 cd server
@@ -226,6 +252,38 @@ API를 추가하거나 바꾸면 앱 담당자가 알 수 있게 PR 설명에 �
 
 ## 6. DB와 JPA
 
+### 엔티티 작성 규칙 (Kotlin)
+
+```kotlin
+@Entity
+@Table(name = "level_photos")
+class LevelPhoto(
+    @Column(nullable = false)
+    val userId: Long,
+
+    @Column(nullable = false)
+    var level: Int,
+
+    @Column(nullable = false)
+    var slot: Int,
+
+    @Column(nullable = false)
+    var imagePath: String,
+) {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    val id: Long = 0
+}
+```
+
+- **엔티티는 `data class`로 만들지 않아요.** 자동으로 생기는 `equals`, `hashCode`, `toString`이 지연 로딩과 충돌해요. 일반 `class`로 써요. DTO는 `data class`로 써요.
+- `id`는 `val id: Long = 0`으로 둬요. nullable로 두면 쓰는 곳마다 `!!`가 필요해져요. 저장 전에는 0이에요.
+- 바뀌지 않는 값은 `val`, 바뀌는 값은 `var`로 써요. 값을 바꿀 때는 밖에서 필드를 직접 고치기보다 엔티티에 의미가 드러나는 메서드(`moveTo(level, slot)`)를 둬요.
+- null이 될 수 있는 컬럼만 nullable 타입(`String?`)으로 써요. DB의 `NOT NULL`과 Kotlin 타입을 맞춰요.
+- Repository 조회는 `findByIdOrNull(id)`를 써요. `Optional`을 쓰지 않아요.
+
+### 스키마와 테이블
+
 - 테이블과 컬럼 이름은 PLAN §6을 따라요. 테이블은 복수 `snake_case`(`appointment_participants`), 엔티티 클래스는 단수 `PascalCase`(`AppointmentParticipant`)예요.
 - **스키마는 Flyway 마이그레이션으로만 바꿔요.** `spring.jpa.hibernate.ddl-auto`는 `validate`로 두고, 엔티티만 고쳐서 테이블이 바뀌게 하지 않아요.
   - 위치: `server/src/main/resources/db/migration/`
@@ -259,7 +317,7 @@ API를 추가하거나 바꾸면 앱 담당자가 알 수 있게 PR 설명에 �
 |---|---|
 | 계산 로직 (스케일 학습, 공통 레벨, 보정) | Spring 없이 순수 단위 테스트. PLAN §10의 "기준이 다른 가짜 사용자" 검증을 여기서 해요 |
 | Service | 다른 기능의 Service는 가짜로 바꾸고 테스트 |
-| API | `@SpringBootTest` + MockMvc로 요청부터 응답 JSON까지 확인 |
+| API | `@SpringBootTest` + MockMvc로 요청부터 응답 JSON까지 확인. DB는 Testcontainers로 띄운 PostgreSQL |
 
 - 테스트 클래스는 `<대상>Test`, 메서드 이름은 한국어 문장으로 써요.
 
@@ -268,6 +326,7 @@ API를 추가하거나 바꾸면 앱 담당자가 알 수 있게 PR 설명에 �
   fun `전부 같은 점수를 주면 스케일 학습에 실패한다`() { /* ... */ }
   ```
 
+- API 테스트의 DB는 H2가 아니라 **실제 PostgreSQL**(Testcontainers)을 써요. `CHECK` 제약, `timestamptz`, Flyway 마이그레이션이 VM과 똑같이 동작해야 해서예요. 컨테이너 설정은 뼈대의 공통 테스트 설정 하나에 두고, 테스트마다 따로 띄우지 않아요.
 - API 테스트에서는 응답 필드가 `snake_case`인지, 에러 `code`가 맞는지 확인해요.
 - "다른 참여자의 `selected_level`이 응답에 없다"는 테스트는 꼭 넣어요 (PLAN §10).
 - CI는 `server/**`가 바뀐 PR마다 `./gradlew check`를 돌려요.
@@ -304,11 +363,10 @@ API를 추가하거나 바꾸면 앱 담당자가 알 수 있게 PR 설명에 �
 
 | 항목 | 지금 적어 둔 값 | 정할 사람 |
 |---|---|---|
-| 언어 | Kotlin (Java로 할지) | Spring을 쓰는 사람들 |
-| JDK, Spring Boot 버전 | 미정 | 뼈대 담당 |
-| 기본 패키지 이름 | `com.kkulevel` | 뼈대 담당 |
-| 스키마 관리 | Flyway (handoff의 "postgres 초기화 스크립트" 대신) | 이종원 |
-| API 테스트의 DB | 미정 (Testcontainers PostgreSQL 또는 H2) | 뼈대 담당 |
+| 뼈대 담당 | 미정 (제안: Spring 경험이 있고 스키마를 맡은 이종원) | 전원 |
 | 기능 패키지와 담당 | 1번 표 (예전 서비스 분할을 그대로 옮긴 것) | 전원 |
-| Dockerfile, 배포 방식 | 미정 | 김준엽 |
+| 스키마 관리 | Flyway로 적어 둠 (handoff의 "postgres 초기화 스크립트" 대신) | 이종원 확인 |
+| Dockerfile, 배포 방식 | 미정 (제안: Docker Compose로 앱과 PostgreSQL 두 컨테이너, jar는 GitHub Actions에서 빌드) | 김준엽 |
 | 브랜치·커밋의 영역 이름 | 미정 (`server` 하나로 할지, 패키지 이름을 쓸지) | #5에서 |
+
+정해진 것: 언어(Kotlin), JDK 21, Spring Boot 4.1.2, 기본 패키지 `com.kkulevel`, API 테스트의 DB(Testcontainers PostgreSQL). 0번 표에 있어요.

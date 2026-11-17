@@ -219,7 +219,7 @@ PLAN §5의 공통 규칙을 서버에서는 이렇게 지켜요. 앱의 `ApiCli
 | 시각은 ISO 8601, `+09:00` | DTO에서는 `OffsetDateTime`을 쓰고, 공통 설정에서 시간대를 `Asia/Seoul`로 맞춰요 |
 | 인증 헤더 | `Authorization: Bearer <access_token>` |
 | 목록 응답 | `{"items": [...]}`. 공통 `ItemsResponse<T>`로 감싸요. 배열을 그대로 내보내지 않아요 |
-| 헬스 체크 | `GET /health` (인증 없음) |
+| 헬스 체크 | `GET /actuator/health` (인증 없음). actuator는 `health`만 열어요 |
 | enum 값 | 소문자 `snake_case` 문자열 (`collecting`, `resulted`, `more`). PLAN §6의 값과 같게 해요 |
 
 경로:
@@ -272,7 +272,7 @@ API를 추가하거나 바꾸면 앱 담당자가 알 수 있게 PR 설명에 �
 
 ## 5. 인증과 권한
 
-- `/auth/**`와 `/health`를 뺀 모든 API는 토큰이 필요해요. 새 API는 기본적으로 인증이 걸려요.
+- `/auth/**`, `/actuator/health`, Swagger 경로(`/swagger-ui/**`, `/v3/api-docs/**`)를 뺀 모든 API는 토큰이 필요해요. 새 API는 기본적으로 인증이 걸려요.
 - 토큰은 `auth` 기능만 발급해요. JWT의 `sub`가 `user_id`예요.
 - 로그인한 사용자는 Controller 파라미터 `@LoginUser userId: Long`으로 받아요. **요청 본문이나 쿼리로 받은 `user_id`를 믿지 않아요.**
 - "내 것인지", "이 약속의 참여자인지"는 Service에서 확인하고, 아니면 403을 내요.

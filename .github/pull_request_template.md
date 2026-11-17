@@ -12,7 +12,7 @@ Closes #
 <!-- 화면이 바뀐 앱 PR만 붙여요. 해당 없으면 이 섹션을 지워요. -->
 
 ## ✅ 체크리스트
-- [ ] `develop`으로 보내는 PR이에요 (release, hotfix 제외)
+- [ ] `dev`으로 보내는 PR이에요 (release, hotfix 제외)
 - [ ] 영역 하나만 담았어요 (API 변경과 그에 맞춘 앱 수정은 예외)
 - [ ] 로컬에서 테스트를 통과했어요 (앱: `flutter analyze`, `flutter test` / 서버: 서버 테스트)
 - [ ] 리뷰어를 지정했어요

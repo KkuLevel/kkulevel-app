@@ -6,7 +6,7 @@ on:
       - "app/**"
       - ".github/workflows/app-ci.yml"
   push:
-    branches: [main, develop]
+    branches: [main, dev]
     paths:
       - "app/**"
       - ".github/workflows/app-ci.yml"

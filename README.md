@@ -84,14 +84,14 @@ Issue #5에서 정한 규칙이다. private repo + 무료 플랜이라 브랜치
 | 브랜치 | 용도 | 만드는 곳 → 병합하는 곳 |
 |---|---|---|
 | `main` | 데모 버전 | `release/*`, `hotfix/*`만 병합 |
-| `develop` | 개발 통합, VM 배포 (기본 브랜치) | `feature/*` 병합 |
-| `feature/<이슈번호>-<영역>-<내용>` | 기능 개발 | develop → develop |
-| `release/<버전>` | 데모 전 마무리 | develop → main, develop |
-| `hotfix/<이슈번호>-<내용>` | 긴급 수정 | main → main, develop |
+| `dev` | 개발 통합, VM 배포 (기본 브랜치) | `feature/*` 병합 |
+| `feature/<이슈번호>-<영역>-<내용>` | 기능 개발 | dev → dev |
+| `release/<버전>` | 데모 전 마무리 | dev → main, dev |
+| `hotfix/<이슈번호>-<내용>` | 긴급 수정 | main → main, dev |
 
 - 예: `feature/12-scale-fit-api`, `feature/15-app-login`
 - Issue 없이 브랜치를 만들지 않는다.
-- `develop`에 push되면 VM에 배포한다. `main`은 데모에 쓸 버전만 담는다.
+- `dev`에 push되면 VM에 배포한다. `main`은 데모에 쓸 버전만 담는다.
 - 데모(12/08) 전 `release/1.0`을 12/05에 만들고, 그 뒤로는 버그 수정만 넣는다.
 
 영역은 아래 중 하나를 쓴다. 브랜치 이름, 커밋 메시지, Issue 제목에 같은 이름을 쓴다.
@@ -109,7 +109,7 @@ Issue #5에서 정한 규칙이다. private repo + 무료 플랜이라 브랜치
 - 형식: `<type>(<영역>): 내용 (#이슈번호)`
 - 예: `feat(scale): 최소제곱 회귀 추가 (#12)`
 - type: `feat`, `fix`, `refactor`, `docs`, `test`, `ci`, `chore`
-- 커밋이 `develop`에 그대로 남으므로, 커밋 하나는 설명할 수 있는 변경 하나로 만든다.
+- 커밋이 `dev`에 그대로 남으므로, 커밋 하나는 설명할 수 있는 변경 하나로 만든다.
 - PR 제목은 같은 형식에서 첫 글자를 대문자로 쓰고 이슈 번호는 뺀다. 예: `Feat(scale): 최소제곱 회귀 추가`. Issue는 본문의 `Closes #번호`로 연결한다.
 
 ### PR과 병합
@@ -122,7 +122,7 @@ Issue #5에서 정한 규칙이다. private repo + 무료 플랜이라 브랜치
 - 모든 병합은 **merge commit**을 쓴다. squash와 rebase 병합은 쓰지 않는다.
 - 병합된 브랜치는 삭제한다.
 - PR 하나에는 영역 하나만 담는다. API 변경과 그에 맞춘 앱 수정은 예외다.
-- PR 본문에 `Closes #번호`를 적는다. `develop`이 기본 브랜치라서 `develop`에 병합되면 Issue가 자동으로 닫힌다.
+- PR 본문에 `Closes #번호`를 적는다. `dev`이 기본 브랜치라서 `dev`에 병합되면 Issue가 자동으로 닫힌다.
 
 ### Issue
 

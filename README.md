@@ -122,7 +122,7 @@ Issue #5에서 정한 규칙이다. private repo + 무료 플랜이라 브랜치
 - 모든 병합은 **merge commit**을 쓴다. squash와 rebase 병합은 쓰지 않는다.
 - 병합된 브랜치는 삭제한다.
 - PR 하나에는 영역 하나만 담는다. API 변경과 그에 맞춘 앱 수정은 예외다.
-- PR 본문에 `Closes #번호`를 적는다. `dev`이 기본 브랜치라서 `dev`에 병합되면 Issue가 자동으로 닫힌다.
+- PR 본문에 `Closes #번호`를 적는다. `dev`가 기본 브랜치라서 `dev`에 병합되면 Issue가 자동으로 닫힌다.
 
 ### Issue
 

@@ -1,0 +1,34 @@
+package com.kkulevel.common.error
+
+import org.springframework.http.HttpStatus
+
+/**
+ * 에러 응답의 `code` 값이에요. 앱이 이 이름으로 분기하니까 한번 내보낸 코드는 이름을 바꾸지 않아요.
+ * 기능별 코드는 `<대상>_<상태>` 이름으로 이 enum에 추가해요 (예: `APPOINTMENT_NOT_FOUND`).
+ */
+enum class ErrorCode(
+    val status: HttpStatus,
+    val defaultMessage: String,
+) {
+    // 공통
+    INVALID_REQUEST(HttpStatus.BAD_REQUEST, "invalid request"),
+    UNAUTHORIZED(HttpStatus.UNAUTHORIZED, "authentication required"),
+    FORBIDDEN(HttpStatus.FORBIDDEN, "access denied"),
+    NOT_FOUND(HttpStatus.NOT_FOUND, "resource not found"),
+    METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "method not allowed"),
+    INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "internal server error"),
+    ;
+
+    companion object {
+        /** 상태 코드만 아는 에러(Spring이 던진 예외 등)에 붙일 코드를 골라요. */
+        fun fromStatus(status: Int): ErrorCode =
+            when {
+                status == 401 -> UNAUTHORIZED
+                status == 403 -> FORBIDDEN
+                status == 404 -> NOT_FOUND
+                status == 405 -> METHOD_NOT_ALLOWED
+                status >= 500 -> INTERNAL_ERROR
+                else -> INVALID_REQUEST
+            }
+    }
+}

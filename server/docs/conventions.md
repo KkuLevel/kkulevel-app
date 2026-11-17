@@ -4,7 +4,7 @@
 기획은 [`plan/PLAN.md`](../../plan/PLAN.md), 앱 쪽 규칙은 [`app/docs/conventions.md`](../../app/docs/conventions.md)를 보세요.
 
 > **초안이에요.** #6에서 서버를 Spring Boot 앱 하나로 만들기로 정한 뒤, 개발을 시작하기 전에 맞춰 둘 규칙을 먼저 적었어요.
-> 아직 뼈대 코드가 없어서 이 문서에 나오는 공통 클래스 이름(`ApiException`, `ErrorCode`, `@LoginUser` 등)은 뼈대 PR에서 만들 것의 약속이에요. **뼈대는 이종원이 만들어요.**
+> 이 문서에 나오는 공통 클래스(`ApiException`, `ErrorCode`, `@LoginUser`, `ItemsResponse`)는 #11의 뼈대에 있어요. 뼈대는 이종원이 만들었어요.
 > 고칠 점이 있으면 PR 리뷰나 Issue로 의견 주세요.
 
 ## 0. 시작하기
@@ -34,7 +34,7 @@
 | Spring Boot | 4.1.2 |
 | Group / Artifact | `com.kkulevel` / `server` |
 | Java | 21 |
-| Dependencies | Spring Web, Spring Data JPA, Validation, Spring Security, Flyway Migration, PostgreSQL Driver, Testcontainers |
+| Dependencies | Spring Web, Spring Data JPA, Validation, Spring Security, OAuth2 Resource Server, Flyway Migration, PostgreSQL Driver, Testcontainers, Spring Boot Actuator, Configuration Processor, SpringDoc OpenAPI |
 
 Kotlin으로 Spring과 JPA를 쓰려면 아래 설정이 꼭 있어야 해요. Initializr가 넣어 주니 지우지 않아요.
 
@@ -44,13 +44,22 @@ Kotlin으로 Spring과 JPA를 쓰려면 아래 설정이 꼭 있어야 해요. I
 - `-Xjsr305=strict`: Spring API의 null 가능 여부를 Kotlin 타입으로 엄격하게 검사해요.
 - `jackson-module-kotlin`: Kotlin 클래스를 JSON으로 읽고 써요.
 
+Initializr 결과에 더한 것:
+
+- ktlint(`org.jlleitschuh.gradle.ktlint`)를 `./gradlew check`에 넣었어요. 자동으로 고치려면 `./gradlew ktlintFormat`을 써요.
+- 의존성 버전은 `server/gradle.lockfile`로 고정해요. 의존성을 바꾸면 `./gradlew dependencies --write-locks`로 잠금 파일을 다시 만들어 같이 커밋해요.
+
 ### 실행과 검사
 
 ```sh
 cd server
-./gradlew bootRun     # 로컬 실행 (local 프로필)
+cp .env.example .env                           # 처음 한 번. JWT_SECRET을 채워요
+docker compose -f compose.local.yml up -d      # 로컬 PostgreSQL
+./gradlew bootRun     # 로컬 실행 (local 프로필, server/.env를 읽어요)
 ./gradlew check       # 린트 + 테스트. PR을 올리기 전에 통과해야 해요
 ```
+
+API 문서는 앱을 띄운 뒤 `http://localhost:8080/swagger-ui.html`에서 봐요.
 
 ## 1. 패키지 구조
 
@@ -61,8 +70,9 @@ cd server
 server/src/main/kotlin/com/kkulevel/
 ├── KkulevelApplication.kt
 ├── common/                 # 모든 기능이 쓰는 기반
-│   ├── config/             #   Security, Jackson, 시간대 설정
-│   ├── auth/               #   JWT 필터, @LoginUser
+│   ├── config/             #   Security, OpenAPI, 환경 변수(KkulevelProperties)
+│   ├── auth/               #   JWT 검증, @LoginUser
+│   ├── dto/                #   ItemsResponse
 │   └── error/              #   ApiException, ErrorCode, 전역 예외 처리
 └── <기능>/
     ├── controller/         #   HTTP 요청·응답      <기능>Controller.kt
@@ -253,19 +263,21 @@ API를 추가하거나 바꾸면 앱 담당자가 알 수 있게 PR 설명에 �
 ```
 
 - 에러를 낼 때는 `throw ApiException(ErrorCode.XXX)`만 써요. Controller에서 `ResponseEntity`로 에러를 직접 만들지 않아요.
-- 에러 코드는 `common/error/ErrorCode.kt` enum 한 곳에 모아요. 코드마다 HTTP 상태를 같이 적어요.
+- 에러 코드는 `common/error/ErrorCode.kt` enum 한 곳에 모아요. 코드마다 HTTP 상태와 기본 메시지를 같이 적어요.
 
   ```kotlin
-  enum class ErrorCode(val status: HttpStatus) {
-      INVALID_REQUEST(HttpStatus.BAD_REQUEST),
-      UNAUTHORIZED(HttpStatus.UNAUTHORIZED),
-      APPOINTMENT_NOT_FOUND(HttpStatus.NOT_FOUND),
-      APPOINTMENT_FORBIDDEN(HttpStatus.FORBIDDEN),
-      PHOTO_SLOT_FULL(HttpStatus.CONFLICT),
-      SCALE_NOT_FITTABLE(HttpStatus.UNPROCESSABLE_ENTITY),
+  enum class ErrorCode(val status: HttpStatus, val defaultMessage: String) {
+      // 공통 (뼈대에 있어요)
+      INVALID_REQUEST(HttpStatus.BAD_REQUEST, "invalid request"),
+      UNAUTHORIZED(HttpStatus.UNAUTHORIZED, "authentication required"),
+      // 기능별로 추가하는 예
+      APPOINTMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "appointment not found"),
+      PHOTO_SLOT_FULL(HttpStatus.CONFLICT, "photo slot is full"),
   }
   ```
 
+  뼈대에 있는 공통 코드는 `INVALID_REQUEST`(400), `UNAUTHORIZED`(401), `FORBIDDEN`(403), `NOT_FOUND`(404), `METHOD_NOT_ALLOWED`(405), `INTERNAL_ERROR`(500)예요.
+- `ApiException(ErrorCode.XXX)`처럼 메시지를 빼면 `defaultMessage`가 나가요. 상황을 더 적고 싶으면 `ApiException(ErrorCode.APPOINTMENT_NOT_FOUND, "appointment $id not found")`처럼 넘겨요.
 - 코드 이름은 `<대상>_<상태>` 형태의 `UPPER_SNAKE_CASE`예요. 앱이 이 코드로 분기하니까 **한번 내보낸 코드는 이름을 바꾸지 않아요.**
 - `message`는 개발자용이에요. 앱은 사용자에게 그대로 보여 주지 않으니 영어로 짧게 써도 돼요. 비밀번호, 토큰, 다른 사용자의 정보는 넣지 않아요.
 - 검증 실패(`@Valid`)와 인증 실패(401), 예상하지 못한 예외(500)도 전역 예외 처리에서 같은 형식으로 바꿔요. 500 응답에는 스택 트레이스를 넣지 않아요.
@@ -273,7 +285,8 @@ API를 추가하거나 바꾸면 앱 담당자가 알 수 있게 PR 설명에 �
 ## 5. 인증과 권한
 
 - `/auth/**`, `/actuator/health`, Swagger 경로(`/swagger-ui/**`, `/v3/api-docs/**`)를 뺀 모든 API는 토큰이 필요해요. 새 API는 기본적으로 인증이 걸려요.
-- 토큰은 `auth` 기능만 발급해요. JWT의 `sub`가 `user_id`예요.
+- 토큰은 `auth` 기능만 발급해요. HS256으로 서명하고, `sub`는 `user_id`(숫자), `exp`는 꼭 넣어요. 서명 키는 `common/auth/JwtConfig.kt`의 `jwtSecretKey` 빈을 그대로 써요.
+- 토큰이 없거나, 서명이 다르거나, 만료됐거나, `exp`가 없거나, `sub`가 숫자가 아니면 401(`UNAUTHORIZED`)이에요.
 - 로그인한 사용자는 Controller 파라미터 `@LoginUser userId: Long`으로 받아요. **요청 본문이나 쿼리로 받은 `user_id`를 믿지 않아요.**
 - "내 것인지", "이 약속의 참여자인지"는 Service에서 확인하고, 아니면 403을 내요.
 - **다른 참여자의 `selected_level`은 어떤 응답에도 넣지 않아요** (PLAN §3). 화면에서 숨기는 걸로는 부족해서 응답 DTO에 필드를 두지 않는 방식으로 막아요. 참여자 목록 DTO에는 제출 여부(`submitted`)만 넣어요.
@@ -328,7 +341,7 @@ class LevelPhoto(
 ## 7. 설정과 비밀값
 
 - 설정은 `application.yml`에 두고, 환경마다 다른 값과 비밀값은 환경 변수로 받아요.
-- 프로필은 `local`(내 PC)과 `prod`(VM) 두 개예요.
+- 프로필은 `local`(내 PC)과 `prod`(VM) 두 개예요. 아무것도 지정하지 않으면 `local`이고, `local`은 `server/.env`를 읽어요. VM에서는 `SPRING_PROFILES_ACTIVE=prod`로 켜고 환경 변수를 실행 환경에서 넣어요.
 - `.env`와 키 파일은 repo에 올리지 않아요. 필요한 환경 변수는 `server/.env.example`에 이름과 예시 값만 적어요.
 
 | 환경 변수 | 용도 |
@@ -338,14 +351,14 @@ class LevelPhoto(
 | `FCM_CREDENTIALS_PATH` | Firebase 서비스 계정 키 파일 위치 |
 | `PHOTO_DIR` | 사진 저장 폴더 |
 
-코드에서 환경 변수를 직접 읽지 않고 `@ConfigurationProperties` 클래스로 받아요.
+코드에서 환경 변수를 직접 읽지 않고 `@ConfigurationProperties` 클래스(`common/config/KkulevelProperties.kt`)로 받아요. 값이 비어 있으면 앱이 뜨지 않아요. 새 환경 변수가 생기면 이 클래스, `application.yml`, `.env.example`, 위 표를 같이 고쳐요.
 
 ### 실행과 배포
 
 - **VM:** Docker Compose로 컨테이너 두 개(Spring Boot 앱, PostgreSQL)를 띄워요. DB 데이터와 사진 폴더는 볼륨에 둬서 컨테이너를 다시 만들어도 남게 해요.
 - **빌드:** jar는 GitHub Actions에서 `./gradlew bootJar`로 만들어 VM으로 보내요. VM에서는 Gradle 빌드를 돌리지 않아요.
 - **이미지:** `server/Dockerfile`은 JRE 21 이미지에 jar만 올리고, root가 아닌 사용자로 실행해요.
-- **로컬:** Compose로 PostgreSQL만 띄우고 앱은 `./gradlew bootRun`으로 실행해요.
+- **로컬:** `server/compose.local.yml`로 PostgreSQL만 띄우고 앱은 `./gradlew bootRun`으로 실행해요.
 - PostgreSQL 포트는 VM 밖으로 열지 않아요.
 - Compose 파일, `Dockerfile`, 배포 워크플로(`deploy.yml`)는 김준엽이 관리해요. 이 파일들을 바꾸는 PR은 김준엽을 리뷰어로 지정해요.
 
@@ -365,6 +378,22 @@ class LevelPhoto(
   ```
 
 - API 테스트의 DB는 H2가 아니라 **실제 PostgreSQL**(Testcontainers)을 써요. `CHECK` 제약, `timestamptz`, Flyway 마이그레이션이 VM과 똑같이 동작해야 해서예요. 컨테이너 설정은 뼈대의 공통 테스트 설정 하나에 두고, 테스트마다 따로 띄우지 않아요.
+- API 테스트 클래스에는 `@IntegrationTest`(`src/test/kotlin/com/kkulevel/support/`)만 붙여요. 앱, MockMvc, PostgreSQL 컨테이너를 모든 테스트가 같이 써요. 인증이 필요한 API는 `TestTokens.bearer(userId)`로 토큰을 만들어 `Authorization` 헤더에 넣어요.
+
+  ```kotlin
+  @IntegrationTest
+  class AppointmentControllerTest(@Autowired private val mockMvc: MockMvc) {
+      @Test
+      fun `없는 약속을 조회하면 404를 돌려준다`() {
+          mockMvc.get("/appointments/999") {
+              header("Authorization", TestTokens.bearer(userId = 1))
+          }.andExpect {
+              status { isNotFound() }
+              jsonPath("$.error.code") { value("APPOINTMENT_NOT_FOUND") }
+          }
+      }
+  }
+  ```
 - API 테스트에서는 응답 필드가 `snake_case`인지, 에러 `code`가 맞는지 확인해요.
 - "다른 참여자의 `selected_level`이 응답에 없다"는 테스트는 꼭 넣어요 (PLAN §10).
 - CI는 `server/**`가 바뀐 PR마다 `./gradlew check`를 돌려요.

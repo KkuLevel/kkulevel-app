@@ -55,6 +55,7 @@ cd server
 ## 1. 패키지 구조
 
 서버는 앱 하나지만 담당은 **기능 패키지**로 나눠요. 예전 계획의 "서비스"가 패키지가 된 거예요.
+최상위를 기능(도메인)으로 나누고, 모든 기능 패키지 안은 똑같이 네 개의 하위 패키지로 나눠요.
 
 ```
 server/src/main/kotlin/com/kkulevel/
@@ -64,12 +65,41 @@ server/src/main/kotlin/com/kkulevel/
 │   ├── auth/               #   JWT 필터, @LoginUser
 │   └── error/              #   ApiException, ErrorCode, 전역 예외 처리
 └── <기능>/
-    ├── <기능>Controller.kt  #   HTTP 요청·응답
-    ├── <기능>Service.kt     #   비즈니스 로직, 트랜잭션
-    ├── <엔티티>.kt          #   JPA 엔티티
-    ├── <엔티티>Repository.kt
+    ├── controller/         #   HTTP 요청·응답      <기능>Controller.kt
+    ├── service/            #   비즈니스 로직, 트랜잭션  <기능>Service.kt
+    ├── domain/             #   JPA 엔티티, Repository, enum
     └── dto/                #   요청·응답 DTO
 ```
+
+예: `appointment`
+
+```
+appointment/
+├── controller/
+│   └── AppointmentController.kt
+├── service/
+│   └── AppointmentService.kt
+├── domain/
+│   ├── Appointment.kt
+│   ├── AppointmentParticipant.kt
+│   ├── AppointmentStatus.kt
+│   ├── AppointmentRepository.kt
+│   └── AppointmentParticipantRepository.kt
+└── dto/
+    ├── CreateAppointmentRequest.kt
+    └── AppointmentResponse.kt
+```
+
+| 하위 패키지 | 들어가는 것 | 의존해도 되는 것 |
+|---|---|---|
+| `controller` | `@RestController` | 같은 기능의 `service`, `dto` |
+| `service` | `@Service`. 다른 기능이 호출하는 공개 메서드도 여기 있어요 | 같은 기능의 `domain`, `dto`, 다른 기능의 `service` |
+| `domain` | `@Entity`, Repository 인터페이스, enum, 계산 로직처럼 Spring 없이 도는 코드 | 아무것도 의존하지 않아요 (`common`만) |
+| `dto` | 요청·응답 `data class` | 같은 기능의 `domain`의 enum |
+
+- 파일이 한두 개뿐이어도 네 하위 패키지 구조를 지켜요. 기능마다 구조가 같아야 남의 코드를 찾기 쉬워요. 해당하는 파일이 없는 하위 패키지는 만들지 않아요 (예: `scale`에 외부 API가 없으면 `controller/` 없음).
+- `controller`가 `domain`의 Repository를 직접 부르지 않아요. 항상 `service`를 거쳐요.
+- `domain`은 `service`, `controller`, `dto`를 import하지 않아요.
 
 | 기능 패키지 | 맡는 것 | 쓰기 담당 테이블 (PLAN §6) | 담당 |
 |---|---|---|---|
@@ -83,7 +113,7 @@ server/src/main/kotlin/com/kkulevel/
 
 규칙:
 
-- **다른 기능의 Repository와 엔티티를 직접 쓰지 않아요.** 다른 기능의 데이터가 필요하면 그 기능의 `Service` 공개 메서드를 호출해요. 테이블마다 쓰는 곳이 한 군데여야 누가 바꿨는지 찾을 수 있어요.
+- **다른 기능의 `domain`(Repository와 엔티티)을 직접 쓰지 않아요.** 다른 기능의 데이터가 필요하면 그 기능의 `Service` 공개 메서드를 호출해요. 테이블마다 쓰는 곳이 한 군데여야 누가 바꿨는지 찾을 수 있어요.
 - 예전 계획의 내부 API는 아래처럼 Service 호출로 바뀌었어요. 주고받는 필드는 [`docs/internal-api.md`](../../docs/internal-api.md)의 예시를 따라요.
 
   | 예전 내부 API | 이제 |
@@ -96,7 +126,6 @@ server/src/main/kotlin/com/kkulevel/
 - **`scale`과 `notify`는 다른 기능을 호출하지 않아요.** 호출이 한 방향이어야 순환 참조가 안 생겨요.
 - 다른 기능이 호출하는 Service 메서드의 시그니처를 바꿀 때는 호출하는 쪽 담당자를 리뷰어로 지정해요.
 - `common/`을 바꾸면 모두에게 영향이 가요. 뼈대를 만든 이종원을 리뷰어로 넣어요.
-- 기능 패키지 안에서 파일이 많아지면 `controller/`, `service/`, `domain/`으로 나눠도 돼요.
 
 ## 2. 새 API 추가하기
 
@@ -127,7 +156,7 @@ data class SubmitLevelRequest(
 )
 ```
 
-### ② Controller · `appointment/AppointmentController.kt`
+### ② Controller · `appointment/controller/AppointmentController.kt`
 
 Controller는 요청을 받아 Service에 넘기고 DTO를 돌려주기만 해요. 로직과 Repository 호출은 넣지 않아요.
 
@@ -150,7 +179,7 @@ class AppointmentController(
 }
 ```
 
-### ③ Service · `appointment/AppointmentService.kt`
+### ③ Service · `appointment/service/AppointmentService.kt`
 
 ```kotlin
 @Service

@@ -81,7 +81,8 @@ Flutter 앱 ──HTTPS/JSON──▶ Spring Boot 앱 (server/, 기능 패키지
 - **(제안)** DB는 PostgreSQL 하나를 쓰고, **테이블마다 쓰기 담당 기능을 하나로** 정해요(§6의 `소유`). 다른 기능의 데이터가 필요하면 그 기능의 Service를 호출하는 게 원칙이에요.
 - **(제안)** 인증은 auth 기능이 JWT(access token)를 발급하고, 공통 필터가 모든 요청에서 검증해요. `sub` = `user_id`.
 - 기능 사이의 호출은 HTTP가 아니라 앱 안의 Service 메서드 호출이에요. 주고받는 값은 [`docs/internal-api.md`](../docs/internal-api.md)의 예시를 따라요.
-- 현재 `server/`(FastAPI)와 GitHub Actions 배포(rsync + systemd)는 Spring Boot 기준으로 바꿔야 해요.
+- VM에서는 Docker Compose로 Spring Boot 앱과 PostgreSQL 두 컨테이너를 띄워요. jar는 GitHub Actions에서 빌드해요. 현재 `server/`(FastAPI)와 GitHub Actions 배포(rsync + systemd)는 이 기준으로 바꿔야 해요.
+- 서버 뼈대는 이종원이 만들고, 스키마는 Flyway 마이그레이션으로 관리해요.
 
 ### API 공통 규칙 (제안)
 
@@ -164,7 +165,7 @@ MVP는 초대 코드로 입장하기 때문에 초대 푸시가 없어요. 코�
 | 4 | 예약 알림 스케줄러(피드백 요청 등)를 누가 만들지 (앱 안의 스케줄 작업으로 구현) | 이종원 · 손의권 |
 | 5 | 사진 리사이즈·썸네일 규칙과 저장 위치 (VM 볼륨 vs 오브젝트 스토리지) | 손의권 |
 | 6 | 기준 착장 개수 (레벨당 1장 vs 3장)와 착장 선정 | 팀 전체 |
-| 7 | Spring Boot 앱과 PostgreSQL의 실행·배포 방식, 배포 워크플로 변경 | 김준엽 (DevOps) |
+| 7 | Docker Compose 구성(앱 + PostgreSQL), 배포 워크플로 변경 | 김준엽 (DevOps) |
 
 ## 10. 검증 계획
 

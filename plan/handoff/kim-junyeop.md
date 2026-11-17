@@ -4,7 +4,7 @@
 
 - **화면 (Flutter):** 01-A 로그인, 01-B 회원가입, 02-0 온보딩 안내, 02 기준 착장 평가, 02-9 온보딩 완료
 - **서버 기능:** `auth`, `onboarding` — 회원가입·로그인, JWT 발급, 내 정보, 온보딩 평가 저장
-- **인프라:** Spring Boot 앱과 PostgreSQL의 실행·배포 방식, GitHub Actions 배포 변경 (PLAN §9 #7)
+- **인프라:** Docker Compose 구성(Spring Boot 앱 + PostgreSQL), GitHub Actions 배포 변경 (PLAN §9 #7)
 - **소유 테이블:** `users`, `onboarding_ratings` (`reference_outfits`, `level_labels`는 읽기)
 
 ## 화면별 요구사항
@@ -49,9 +49,9 @@
 
 ## 인프라
 
-- [ ] VM에서 Spring Boot 앱, postgres, 사진 볼륨을 어떻게 띄울지 정하기 (Docker를 쓸지 포함)
+- [ ] `server/Dockerfile`과 Compose 파일: Spring Boot 앱, postgres, DB·사진 볼륨 (서버 컨벤션 §7)
 - [ ] `.github/workflows/ci.yml`을 pytest에서 `./gradlew check`로 변경
-- [ ] `.github/workflows/deploy.yml`을 rsync+systemd(FastAPI)에서 Spring Boot 배포로 변경
+- [ ] `.github/workflows/deploy.yml`을 rsync+systemd(FastAPI)에서 "Actions에서 jar 빌드 → VM으로 전송 → `docker compose up -d`"로 변경
 - [ ] `server/.env.example`에 환경 변수 정리 (`JWT_SECRET`, DB 접속 정보, FCM 키 경로 등)
 
 ## 맞물리는 사람

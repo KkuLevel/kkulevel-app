@@ -4,8 +4,8 @@
 기획은 [`plan/PLAN.md`](../../plan/PLAN.md), 앱 쪽 규칙은 [`docs/flutter-conventions.md`](../../docs/flutter-conventions.md)를 보세요.
 
 > **초안이에요.** #6에서 서버를 Spring Boot 앱 하나로 만들기로 정한 뒤, 개발을 시작하기 전에 맞춰 둘 규칙을 먼저 적었어요.
-> 아직 뼈대 코드가 없어서 이 문서에 나오는 공통 클래스 이름(`ApiException`, `ErrorCode`, `@LoginUser` 등)은 뼈대 PR에서 만들 것의 약속이에요.
-> 언어와 버전은 정했고(0번), 그 밖에 확정되지 않은 항목은 맨 아래 [아직 정하지 않은 것](#11-아직-정하지-않은-것)에 모았어요. PR 리뷰로 의견 주세요.
+> 아직 뼈대 코드가 없어서 이 문서에 나오는 공통 클래스 이름(`ApiException`, `ErrorCode`, `@LoginUser` 등)은 뼈대 PR에서 만들 것의 약속이에요. **뼈대는 이종원이 만들어요.**
+> 확정되지 않은 항목은 맨 아래 [아직 정하지 않은 것](#11-아직-정하지-않은-것)에 있어요. PR 리뷰로 의견 주세요.
 
 ## 0. 시작하기
 
@@ -95,7 +95,7 @@ server/src/main/kotlin/com/kkulevel/
 
 - **`scale`과 `notify`는 다른 기능을 호출하지 않아요.** 호출이 한 방향이어야 순환 참조가 안 생겨요.
 - 다른 기능이 호출하는 Service 메서드의 시그니처를 바꿀 때는 호출하는 쪽 담당자를 리뷰어로 지정해요.
-- `common/`을 바꾸면 모두에게 영향이 가요. 뼈대를 만든 사람을 리뷰어로 넣어요.
+- `common/`을 바꾸면 모두에게 영향이 가요. 뼈대를 만든 이종원을 리뷰어로 넣어요.
 - 기능 패키지 안에서 파일이 많아지면 `controller/`, `service/`, `domain/`으로 나눠도 돼요.
 
 ## 2. 새 API 추가하기
@@ -311,6 +311,15 @@ class LevelPhoto(
 
 코드에서 환경 변수를 직접 읽지 않고 `@ConfigurationProperties` 클래스로 받아요.
 
+### 실행과 배포
+
+- **VM:** Docker Compose로 컨테이너 두 개(Spring Boot 앱, PostgreSQL)를 띄워요. DB 데이터와 사진 폴더는 볼륨에 둬서 컨테이너를 다시 만들어도 남게 해요.
+- **빌드:** jar는 GitHub Actions에서 `./gradlew bootJar`로 만들어 VM으로 보내요. VM에서는 Gradle 빌드를 돌리지 않아요.
+- **이미지:** `server/Dockerfile`은 JRE 21 이미지에 jar만 올리고, root가 아닌 사용자로 실행해요.
+- **로컬:** Compose로 PostgreSQL만 띄우고 앱은 `./gradlew bootRun`으로 실행해요.
+- PostgreSQL 포트는 VM 밖으로 열지 않아요.
+- Compose 파일, `Dockerfile`, 배포 워크플로(`deploy.yml`)는 김준엽이 관리해요. 이 파일들을 바꾸는 PR은 김준엽을 리뷰어로 지정해요.
+
 ## 8. 테스트
 
 | 대상 | 방식 |
@@ -359,14 +368,6 @@ class LevelPhoto(
 
 ## 11. 아직 정하지 않은 것
 
-뼈대 PR을 만들면서 정하고, 정해지면 이 문서를 고쳐요.
-
 | 항목 | 지금 적어 둔 값 | 정할 사람 |
 |---|---|---|
-| 뼈대 담당 | 미정 (제안: Spring 경험이 있고 스키마를 맡은 이종원) | 전원 |
-| 기능 패키지와 담당 | 1번 표 (예전 서비스 분할을 그대로 옮긴 것) | 전원 |
-| 스키마 관리 | Flyway로 적어 둠 (handoff의 "postgres 초기화 스크립트" 대신) | 이종원 확인 |
-| Dockerfile, 배포 방식 | 미정 (제안: Docker Compose로 앱과 PostgreSQL 두 컨테이너, jar는 GitHub Actions에서 빌드) | 김준엽 |
 | 브랜치·커밋의 영역 이름 | 미정 (`server` 하나로 할지, 패키지 이름을 쓸지) | #5에서 |
-
-정해진 것: 언어(Kotlin), JDK 21, Spring Boot 4.1.2, 기본 패키지 `com.kkulevel`, API 테스트의 DB(Testcontainers PostgreSQL). 0번 표에 있어요.

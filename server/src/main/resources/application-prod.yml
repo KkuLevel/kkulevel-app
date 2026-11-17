@@ -1,0 +1,5 @@
+# VM에서 띄울 때 쓰는 프로필이에요. SPRING_PROFILES_ACTIVE=prod로 켜요.
+# 환경 변수는 모두 실행 환경에서 넣어 줘야 해요. .env 파일을 읽지 않아요.
+logging:
+  level:
+    com.kkulevel: info

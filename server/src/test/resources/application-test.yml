@@ -1,0 +1,8 @@
+# 테스트 전용 값이에요. DB 접속 정보는 Testcontainers가 넣어 줘요 (TestcontainersConfiguration).
+kkulevel:
+  jwt:
+    secret: test-only-jwt-secret-0123456789abcdef
+  fcm:
+    credentials-path: build/test-fcm.json
+  photo:
+    dir: build/test-photos

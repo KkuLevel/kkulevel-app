@@ -62,6 +62,10 @@ class PushService {
       ..add(_messaging.onForeground.listen(_showForeground));
     final initial = await _messaging.initialNotice();
     if (initial != null) _open(initial);
+    if (kDebugMode && await _messaging.permission() == PushPermission.granted) {
+      // Firebase 콘솔 테스트 메시지용. debug 빌드에서만 찍혀요
+      debugPrint('FCM token: ${await _messaging.getToken()}');
+    }
     await syncToken();
   }
 

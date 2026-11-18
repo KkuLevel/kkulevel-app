@@ -9,6 +9,7 @@ import '../../features/appointment/screens/level_input_screen.dart';
 import '../../features/appointment/screens/level_waiting_screen.dart';
 import '../../features/appointment/screens/result_screen.dart';
 import '../../features/auth/screens/login_screen.dart';
+import '../../features/auth/screens/nickname_screen.dart';
 import '../../features/auth/screens/signup_screen.dart';
 import '../../features/dev/screens/dev_menu_screen.dart';
 import '../../features/dev/screens/widget_demo_screen.dart';
@@ -38,6 +39,7 @@ final routerProvider = Provider<GoRouter>((ref) {
 /// ```
 /// /login                                     01-A
 ///   signup                                   01-B
+///   nickname                                 01-C
 /// /onboarding                                02-0
 ///   rate                                     02
 ///   done                                     02-9
@@ -75,7 +77,10 @@ GoRouter createRouter({String initialLocation = '/login'}) {
       _route(
         AppRoute.login,
         (_) => const LoginScreen(),
-        routes: [_route(AppRoute.signup, (_) => const SignupScreen())],
+        routes: [
+          _route(AppRoute.signup, (_) => const SignupScreen()),
+          _route(AppRoute.nickname, (_) => const NicknameScreen()),
+        ],
       ),
       _route(
         AppRoute.onboardingIntro,

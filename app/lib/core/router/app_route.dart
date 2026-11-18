@@ -17,6 +17,7 @@ enum AppRoute {
   // ── 01 인증 (김준엽) ──────────────────────────────
   login('01-A', '로그인', '/login'), // /login
   signup('01-B', '회원가입', 'signup'), // /login/signup
+  nickname('01-C', '닉네임 설정', 'nickname'), // /login/nickname (소셜 첫 가입)
 
   // ── 02 온보딩 (김준엽) ────────────────────────────
   onboardingIntro('02-0', '온보딩 안내', '/onboarding'), // /onboarding

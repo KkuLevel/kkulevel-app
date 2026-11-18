@@ -21,7 +21,8 @@ void main() {
 
   testWidgets('앱을 켜면 01-A 로그인', (tester) async {
     await pumpApp(tester);
-    expect(find.text('01-A'), findsOneWidget);
+    expect(router.state.name, AppRoute.login.name);
+    expect(find.text('꾸레벨'), findsOneWidget);
   });
 
   testWidgets('MVP 화면이 전부 화면 번호 이름으로 등록돼 있음', (tester) async {
@@ -56,19 +57,22 @@ void main() {
             : const {},
       );
       await tester.pumpAndSettle();
+      expect(router.state.name, r.name, reason: r.id);
       // placeholder 화면은 큰 글씨로 화면 번호를 보여 줘요. 개발 화면은 제목만 확인.
+      // 구현이 끝난 화면은 라우트 이름만 확인해요 (내용은 각 기능의 테스트에서).
       if (r.id.startsWith('DEV')) {
         expect(find.text(r.title), findsWidgets, reason: r.id);
-      } else {
+      } else if (find.byType(PlaceholderScreen).evaluate().isNotEmpty) {
         expect(find.text(r.id), findsOneWidget, reason: r.id);
       }
     }
   });
 
-  testWidgets('placeholder 버튼으로 흐름 이동: 01-A → 03 → 04 → 04-C → 10', (
-    tester,
-  ) async {
+  testWidgets('placeholder 버튼으로 흐름 이동: 03 → 04 → 04-C → 10', (tester) async {
     await pumpApp(tester);
+    // 01-A는 실제 화면이 돼서 03 홈에서 시작해요.
+    router.goNamed(AppRoute.home.name);
+    await tester.pumpAndSettle();
 
     Future<void> tapLink(String target) async {
       final button = find.textContaining(RegExp('→  $target\$')).first;
@@ -78,7 +82,6 @@ void main() {
       expect(find.text(target), findsOneWidget);
     }
 
-    await tapLink('03');
     await tapLink('04');
     await tapLink('04-C');
     await tapLink('10');

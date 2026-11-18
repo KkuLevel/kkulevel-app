@@ -107,7 +107,7 @@ appointment/
 | `domain` | `@Entity`, Repository 인터페이스, enum, 계산 로직처럼 Spring 없이 도는 코드 | 아무것도 의존하지 않아요 (`common`만) |
 | `dto` | 요청·응답 `data class` | 같은 기능의 `domain`의 enum |
 
-- 파일이 한두 개뿐이어도 네 하위 패키지 구조를 지켜요. 기능마다 구조가 같아야 남의 코드를 찾기 쉬워요. 해당하는 파일이 없는 하위 패키지는 만들지 않아요 (예: `scale`에 외부 API가 없으면 `controller/` 없음).
+- 파일이 한두 개뿐이어도 네 하위 패키지 구조를 지켜요. 기능마다 구조가 같아야 남의 코드를 찾기 쉬워요. 뼈대에 기능 7개의 네 하위 패키지를 모두 만들어 두었어요. 아직 파일이 없는 하위 패키지에는 git이 빈 폴더를 올리도록 `.gitkeep`만 있어요. 첫 파일을 넣을 때 `.gitkeep`은 지우고, 끝까지 쓰지 않는 하위 패키지(예: 외부 API가 없는 `scale`의 `controller/`)는 폴더째 지워요.
 - `controller`가 `domain`의 Repository를 직접 부르지 않아요. 항상 `service`를 거쳐요.
 - `domain`은 `service`, `controller`, `dto`를 import하지 않아요.
 

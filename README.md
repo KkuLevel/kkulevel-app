@@ -63,7 +63,7 @@ Team KOREA · 중앙대학교 모바일 앱 개발 (Application Development for 
 | 구분 | 기술 |
 |---|---|
 | 클라이언트 | Flutter |
-| 백엔드 | 담당별 서비스(언어 자유, JSON 통신)를 GCP VM 1대에서 docker compose로 실행 · PostgreSQL |
+| 백엔드 | Spring Boot 앱 하나(담당은 기능 패키지로 구분)를 GCP VM 1대에서 실행 · PostgreSQL |
 | 푸시 알림 | Firebase Cloud Messaging (FCM) |
 | 협업 | GitHub, Figma |
 
@@ -71,7 +71,7 @@ Team KOREA · 중앙대학교 모바일 앱 개발 (Application Development for 
 
 - 기능별 브랜치에서 작업한다.
 - PR을 올리고 **1인 이상 리뷰**를 받은 뒤 `main`에 병합한다.
-- 다른 서비스의 API·스키마를 바꾸는 PR은 그 API를 호출하는 쪽 담당자를 리뷰어로 지정한다.
+- 다른 사람이 호출하는 API·Service 메서드나 스키마를 바꾸는 PR은 호출하는 쪽 담당자를 리뷰어로 지정한다.
 
 ### Issue 규칙
 

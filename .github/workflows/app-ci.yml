@@ -6,7 +6,7 @@ on:
       - "app/**"
       - ".github/workflows/app-ci.yml"
   push:
-    branches: [main]
+    branches: [main, dev]
     paths:
       - "app/**"
       - ".github/workflows/app-ci.yml"
@@ -22,7 +22,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          # 로컬과 같은 버전으로 고정해요. 올릴 때는 docs/flutter-conventions.md도 같이 고쳐요.
+          # 로컬과 같은 버전으로 고정해요. 올릴 때는 app/docs/conventions.md도 같이 고쳐요.
           flutter-version: 3.50.0
           cache: true
       - run: flutter pub get

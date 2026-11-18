@@ -2,7 +2,8 @@ name: Deploy
 
 on:
   push:
-    branches: [main]
+    # dev에 병합되면 VM에 배포해요. main은 데모 버전만 담아요.
+    branches: [dev]
     paths:
       - "server/**"
 

@@ -16,7 +16,7 @@ typedef FromJson<T> = T Function(Map<String, dynamic> json);
 /// - 에러: 모든 실패를 [ApiException]으로 바꿔서 던짐
 /// - JSON 필드는 `snake_case` 그대로 받아요. 모델의 `fromJson`에서 `json['appointment_id']`처럼 읽어요.
 ///
-/// 화면에서 직접 쓰지 말고 기능별 repository에서 써요. 사용법은 `docs/flutter-conventions.md`.
+/// 화면에서 직접 쓰지 말고 기능별 repository에서 써요. 사용법은 `app/docs/conventions.md`.
 class ApiClient {
   ApiClient(this._dio);
 

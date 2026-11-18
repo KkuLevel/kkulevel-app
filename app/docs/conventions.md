@@ -1,7 +1,7 @@
 # Flutter 컨벤션
 
 `app/`에서 화면을 만들 때 지킬 규칙이에요. 이 문서만 보고 자기 화면을 붙일 수 있게 썼어요.
-기획은 [`plan/PLAN.md`](../plan/PLAN.md), API 공통 규칙은 PLAN §5를 보세요.
+기획은 [`plan/PLAN.md`](../../plan/PLAN.md), API 공통 규칙은 PLAN §5를 보세요.
 
 ## 0. 시작하기
 
@@ -396,7 +396,6 @@ onPressed: () => ref.read(myPhotosProvider.notifier).delete(photo.id),
 
 ## 7. 커밋·PR
 
-- 브랜치: `feat/<화면 또는 기능>` (예: `feat/home-screen`)
-- 커밋 메시지: `feat: ...`, `fix: ...`, `docs: ...`, `ci: ...` (한국어)
+- 브랜치, 커밋 메시지, 리뷰·병합 규칙은 루트 [README의 협업 규칙](../../README.md#협업-규칙)을 따라요. 앱 작업의 영역 이름은 `app`이에요.
 - PR 전에 `flutter analyze`, `flutter test` 통과. 위젯이 들어간 화면이면 스크린샷을 PR에 붙여요.
 - `core/`, `shared/` 변경은 손의권 리뷰.

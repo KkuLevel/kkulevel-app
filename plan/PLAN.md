@@ -1,6 +1,7 @@
 # 꾸레벨 (KkuLevel) 기획안
 
 > 2026-11-12 팀 회의 결정 반영본. 담당별 작업은 [`handoff/`](./handoff/)를 보세요.
+> 서버 구조는 이후 Issue #6에서 **Spring Boot 앱 하나**로 바뀌었어요 (§3, §5).
 > **(제안)** 이 붙은 항목은 회의에서 확정되지 않은 초안이에요. 바꾸려면 Issue나 PR로 논의해요.
 
 ## 1. 한 줄 요약
@@ -32,8 +33,8 @@
 | 약속 입장 방식 (MVP) | **약속 초대 코드**로 입장. 친구 기능은 확장 범위 |
 | 다른 참여자 레벨 비공개 | 화면에서 숨기는 걸로는 부족해서 **서버에서** 막아야 함. 어디서 막을지는 미정 |
 | 클라이언트 | **Flutter** (Figma → Flutter MCP 활용) |
-| 서버 | GCP VM 1대에서 **docker compose**로 담당자별 서비스를 띄움. 언어 자유, 서비스 간 통신은 **JSON (HTTP)** |
-| 서비스 분할 | **auth**(김준엽) · **appointment**(최서준, 약속 CRUD 포함) · **scale**(이종원) · **notify-photo**(손의권) |
+| 서버 | **Spring Boot 앱 하나**를 GCP VM 1대에서 실행. 담당은 기능 패키지로 나눔 (Issue #6에서 변경. 이전: 담당자별 서비스 4개, 언어 자유) |
+| 기능 분할 | **auth · onboarding**(김준엽) · **appointment**(최서준, 약속 CRUD 포함) · **scale**(이종원) · **feedback · photo · notify**(손의권) |
 | 푸시 | Firebase Cloud Messaging (FCM) |
 
 ## 4. 범위
@@ -67,21 +68,21 @@
 ## 5. 시스템 구성
 
 ```
-Flutter 앱 ──HTTPS/JSON──▶ reverse proxy (경로별 라우팅)
-                              ├─ auth         (김준엽)  /auth, /users, /onboarding
-                              ├─ appointment  (최서준)  /appointments
-                              ├─ scale        (이종원)  /scale, 내부 계산 API
-                              └─ notify-photo (손의권)  /photos, /feedback, /devices, /notifications
-                           PostgreSQL (공용 1개)        사진 볼륨
-                           FCM ◀── notify-photo
+Flutter 앱 ──HTTPS/JSON──▶ Spring Boot 앱 (server/, 기능 패키지로 나눔)
+                              ├─ auth, onboarding        (김준엽)  /auth, /users, /onboarding
+                              ├─ appointment             (최서준)  /appointments
+                              ├─ scale                   (이종원)  /scale, 계산 로직
+                              └─ feedback, photo, notify (손의권)  /photos, /feedback, /devices, /notifications
+                           PostgreSQL (1개)              사진 볼륨
+                           FCM ◀── notify
 ```
 
-- **(제안)** reverse proxy는 nginx 컨테이너가 경로 prefix로 각 서비스에 보내요. 앱은 base URL 하나만 알면 돼요.
-- **(제안)** DB는 PostgreSQL 하나를 같이 쓰고, **테이블마다 쓰기 담당 서비스를 하나로** 정해요(§6의 `소유`). 다른 서비스의 데이터가 필요하면 그 서비스 API를 호출하는 게 원칙이에요.
-- **(제안)** 인증은 auth 서비스가 JWT(access token)를 발급하고, 나머지 서비스는 같은 secret(env)으로 검증만 해요. `sub` = `user_id`.
-- 서비스 간 내부 호출은 compose 네트워크 안에서 `http://<서비스명>:<포트>/internal/...` 형태로 하고, 외부에 노출하지 않아요.
-- 내부 API 요청·응답 예시: [`docs/internal-api.md`](../docs/internal-api.md)
-- 현재 `server/`(FastAPI)와 GitHub Actions 배포(rsync + systemd)는 docker compose 기준으로 바꿔야 해요.
+- 서버는 Spring Boot 앱 하나예요. 담당은 기능 패키지로 나누고, 앱은 base URL 하나만 알면 돼요. 서버 개발 규칙은 [`server/docs/conventions.md`](../server/docs/conventions.md)에 있어요.
+- **(제안)** DB는 PostgreSQL 하나를 쓰고, **테이블마다 쓰기 담당 기능을 하나로** 정해요(§6의 `소유`). 다른 기능의 데이터가 필요하면 그 기능의 Service를 호출하는 게 원칙이에요.
+- **(제안)** 인증은 auth 기능이 JWT(access token)를 발급하고, 공통 필터가 모든 요청에서 검증해요. `sub` = `user_id`.
+- 기능 사이의 호출은 HTTP가 아니라 앱 안의 Service 메서드 호출이에요. 주고받는 값은 [`docs/internal-api.md`](../docs/internal-api.md)의 예시를 따라요.
+- VM에서는 Docker Compose로 Spring Boot 앱과 PostgreSQL 두 컨테이너를 띄워요. jar는 GitHub Actions에서 빌드해요. 현재 `server/`(FastAPI)와 GitHub Actions 배포(rsync + systemd)는 이 기준으로 바꿔야 해요.
+- 서버 뼈대는 이종원이 만들고, 스키마는 Flyway 마이그레이션으로 관리해요.
 
 ### API 공통 규칙 (제안)
 
@@ -89,7 +90,7 @@ Flutter 앱 ──HTTPS/JSON──▶ reverse proxy (경로별 라우팅)
 - 인증: `Authorization: Bearer <access_token>`
 - 에러: HTTP 상태 코드 + `{"error": {"code": "APPOINTMENT_NOT_FOUND", "message": "..."}}`
 - 목록 응답: `{"items": [...]}`
-- 각 서비스는 `GET /health`를 제공해요.
+- 서버는 `GET /health`를 제공해요.
 
 ## 6. 데이터 모델
 
@@ -101,7 +102,7 @@ Flutter 앱 ──HTTPS/JSON──▶ reverse proxy (경로별 라우팅)
 |---|---|---|
 | `users` | id PK, email UQ, password_hash, login_type(`email`/`kakao`/`google`/`apple`), nickname, profile_image_path, friend_code UQ, created_at, deleted_at | MVP는 `email`만 사용 |
 
-**온보딩** · 소유: auth (`reference_outfits`는 시드 데이터)
+**온보딩** · 소유: onboarding (`reference_outfits`는 시드 데이터)
 
 | 테이블 | 컬럼 | 비고 |
 |---|---|---|
@@ -122,7 +123,7 @@ Flutter 앱 ──HTTPS/JSON──▶ reverse proxy (경로별 라우팅)
 | `appointments` | id PK, creator_id, title, starts_at, place(nullable), invite_code UQ, status(`collecting`/`resulted`/`cancelled`/`done`), common_score(공통 스케일, nullable), resulted_at, created_at | |
 | `appointment_participants` | appointment_id, user_id, status(`joined`/`declined`), selected_level(1~5, nullable), submitted_at, result_level(1~5, nullable), joined_at | UQ(appointment_id, user_id). **`selected_level`은 본인 외에는 응답에 넣지 않음** |
 
-**피드백·사진·알림** · 소유: notify-photo
+**피드백·사진·알림** · 소유: feedback · photo · notify
 
 | 테이블 | 컬럼 | 비고 |
 |---|---|---|
@@ -160,11 +161,11 @@ MVP는 초대 코드로 입장하기 때문에 초대 푸시가 없어요. 코�
 |---|---|---|
 | 1 | 전원 제출 전에 누군가 입력하지 않을 때 결과를 어떻게 낼지 (마감 시각, 만든 사람이 강제로 결과 보기 등) | 이종원 · 최서준 |
 | 2 | 온보딩 점수가 전부 같아서 a=0이 되는 경우, 변환한 레벨이 1~5를 벗어날 때 처리, 피드백 보정량 | 이종원 |
-| 3 | 다른 참여자 레벨 비공개를 어디서 막을지 (서비스 응답 필터 vs DB 권한) | 이종원 · 최서준 |
-| 4 | 예약 알림 스케줄러(피드백 요청 등)를 누가 만들지 | 이종원 · 손의권 |
+| 3 | 다른 참여자 레벨 비공개를 어디서 막을지 (제안: 응답 DTO에 필드를 두지 않음. 서버 컨벤션 §5) | 이종원 · 최서준 |
+| 4 | 예약 알림 스케줄러(피드백 요청 등)를 누가 만들지 (앱 안의 스케줄 작업으로 구현) | 이종원 · 손의권 |
 | 5 | 사진 리사이즈·썸네일 규칙과 저장 위치 (VM 볼륨 vs 오브젝트 스토리지) | 손의권 |
 | 6 | 기준 착장 개수 (레벨당 1장 vs 3장)와 착장 선정 | 팀 전체 |
-| 7 | docker compose 구성, 배포 워크플로 변경, 서비스별 포트·경로 | 김준엽 (DevOps) |
+| 7 | Docker Compose 구성(앱 + PostgreSQL), 배포 워크플로 변경 | 김준엽 (DevOps) |
 
 ## 10. 검증 계획
 

@@ -3,7 +3,7 @@
 ## 맡는 것
 
 - **화면 (Flutter):** 03 홈, 04 약속 생성, 04-B 초대 수락, 05 레벨 입력, 05-B 제출 후 대기, 06 결과, 10 약속 상세
-- **서비스:** `appointment` — 약속 CRUD, 초대 코드 입장, 레벨 제출, 결과 계산 트리거
+- **서버 기능:** `appointment` — 약속 CRUD, 초대 코드 입장, 레벨 제출, 결과 계산 트리거
 - **소유 테이블:** `appointments`, `appointment_participants`
 
 ## 화면별 요구사항
@@ -35,10 +35,10 @@
 
 ### 결과 계산 흐름
 
-1. 제출을 받을 때마다 다른 참여자에게 "입력 완료(2/3)" 알림 → notify-photo `POST /internal/notify`
-2. **참여 중인 전원이 제출**하면 scale `POST /internal/common-level` 호출 → `{common_score, results: [{user_id, result_level}]}`
+1. 제출을 받을 때마다 다른 참여자에게 "입력 완료(2/3)" 알림 → `NotifyService.send(...)`
+2. **참여 중인 전원이 제출**하면 `ScaleService.computeCommonLevel(...)` 호출 → `{common_score, results: [{user_id, result_level}]}`
 3. `appointments.common_score`, `status = resulted`, 참여자별 `result_level` 저장
-4. notify-photo `POST /internal/notify`로 참여자 전원에게 결과 푸시
+4. `NotifyService.send(...)`로 참여자 전원에게 결과 푸시
 
 미제출자가 있을 때의 처리는 PLAN §9 Issue 1에서 이종원과 정해요.
 
@@ -59,8 +59,8 @@
 
 ## 맞물리는 사람
 
-- **이종원:** 공통 레벨 계산 API 요청·응답 형식, 미제출자 처리 방식
-- **손의권:** `/internal/notify` 호출 형식, 03 배너용 "피드백 안 남긴 약속" 조회(`GET /feedback/pending`), 05·06에 띄울 레벨 사진 조회(`GET /photos?level=N`)
+- **이종원:** 공통 레벨 계산 메서드의 입력·결과 형식, 미제출자 처리 방식
+- **손의권:** `NotifyService.send` 호출 형식, 03 배너용 "피드백 안 남긴 약속" 조회(`GET /feedback/pending`), 05·06에 띄울 레벨 사진 조회(`GET /photos?level=N`)
 - **김준엽:** JWT 검증, 02-9 → 04-B로 넘어가는 흐름 (초대 코드를 가입 과정 동안 보관)
 
 ## 완료 기준

@@ -187,8 +187,8 @@ Figma에 없어서 임시로 정한 값(에러 색, 비활성 버튼, 탭 활성
 | 규칙 | ApiClient가 해 주는 것 |
 |---|---|
 | base URL | `--dart-define=API_BASE_URL`(기본 `http://localhost:8080`) 앞에 붙임 |
-| 인증 | 저장된 토큰을 `Authorization: Bearer <token>`으로 자동 첨부 |
-| 401 | 토큰을 붙인 요청이 401이면 토큰을 지우고 01-A 로그인으로 이동. 로그인 실패 같은 토큰 없는 요청의 401은 그대로 에러로 줌 |
+| 인증 | 저장된 토큰을 `Authorization: Bearer <token>`으로 자동 첨부. `/auth/**`(로그인, 회원가입)에는 붙이지 않음 |
+| 401 | 토큰을 붙인 요청이 401이면 토큰을 지우고 01-A 로그인으로 이동. 로그인 실패(`/auth/**`의 401)는 기기에 예전 토큰이 남아 있어도 그대로 에러로 줌 |
 | 에러 `{"error": {"code", "message"}}` | `ApiException(statusCode, code, message)`로 바꿔서 던짐. 네트워크 실패는 `statusCode == null`, `code == 'NETWORK_ERROR'` |
 | 목록 `{"items": [...]}` | `getItems(path, Model.fromJson)` |
 | 필드 `snake_case` | 변환하지 않아요. `fromJson`에서 `json['appointment_id']`처럼 그대로 읽어요 |

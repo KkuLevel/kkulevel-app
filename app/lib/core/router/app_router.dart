@@ -139,17 +139,26 @@ GoRouter createRouter({String initialLocation = '/login'}) {
                 AppRoute.mypage,
                 (_) => const MypageScreen(),
                 routes: [
+                  // ?id=7 (누른 사진)
                   route(
                     AppRoute.photoManage,
-                    (_) => const PhotoManageScreen(),
+                    (s) => PhotoManageScreen(photoId: _query(s, 'id')),
                     routes: [
+                      // ?level=3 (빈 칸의 레벨), ?replace=7 (바꿀 사진)
                       route(
                         AppRoute.photoSource,
-                        (_) => const PhotoSourceScreen(),
+                        (s) => PhotoSourceScreen(
+                          level: _query(s, 'level'),
+                          replaceId: _query(s, 'replace'),
+                        ),
                       ),
+                      // ?path=...&level=3 (08-C에서 고른 파일)
                       route(
                         AppRoute.photoRegister,
-                        (_) => const PhotoRegisterScreen(),
+                        (s) => PhotoRegisterScreen(
+                          filePath: s.uri.queryParameters['path'],
+                          initialLevel: _query(s, 'level') ?? 3,
+                        ),
                       ),
                     ],
                   ),
@@ -180,6 +189,9 @@ GoRoute _route(
   builder: (context, state) => build(state),
   routes: routes,
 );
+
+int? _query(GoRouterState state, String key) =>
+    int.tryParse(state.uri.queryParameters[key] ?? '');
 
 int _id(GoRouterState state) =>
     int.tryParse(state.pathParameters['appointmentId'] ?? '') ?? 0;

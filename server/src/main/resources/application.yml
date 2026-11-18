@@ -1,0 +1,45 @@
+# 환경마다 다른 값과 비밀값은 환경 변수로만 받아요. 이 파일에 값을 직접 쓰지 않아요.
+# 필요한 환경 변수 목록은 server/.env.example에 있어요.
+spring:
+  application:
+    name: kkulevel
+  profiles:
+    default: local
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+  jpa:
+    open-in-view: false
+    hibernate:
+      # 스키마는 Flyway 마이그레이션(db/migration)으로만 바꿔요. 엔티티와 테이블이 다르면 앱이 뜨지 않아요
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: Asia/Seoul
+  flyway:
+    locations: classpath:db/migration
+  jackson:
+    property-naming-strategy: SNAKE_CASE
+    time-zone: Asia/Seoul
+
+server:
+  port: 8080
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+
+kkulevel:
+  jwt:
+    secret: ${JWT_SECRET}
+  fcm:
+    credentials-path: ${FCM_CREDENTIALS_PATH}
+  photo:
+    dir: ${PHOTO_DIR}

@@ -90,7 +90,7 @@ Flutter 앱 ──HTTPS/JSON──▶ Spring Boot 앱 (server/, 기능 패키지
 - 인증: `Authorization: Bearer <access_token>`
 - 에러: HTTP 상태 코드 + `{"error": {"code": "APPOINTMENT_NOT_FOUND", "message": "..."}}`
 - 목록 응답: `{"items": [...]}`
-- 서버는 `GET /health`를 제공해요.
+- 서버는 헬스 체크로 `GET /actuator/health`를 제공해요.
 
 ## 6. 데이터 모델
 

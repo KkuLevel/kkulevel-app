@@ -17,6 +17,9 @@ enum class ErrorCode(
     NOT_FOUND(HttpStatus.NOT_FOUND, "resource not found"),
     METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "method not allowed"),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "internal server error"),
+
+    // scale
+    SCALE_NOT_FITTABLE(HttpStatus.UNPROCESSABLE_CONTENT, "scale cannot be fitted"),
     ;
 
     companion object {

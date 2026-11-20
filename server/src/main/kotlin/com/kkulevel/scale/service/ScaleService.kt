@@ -43,6 +43,7 @@ class ScaleService(
         when {
             pairs.size < 2 -> "at least 2 ratings are required"
             pairs.map { it.score }.distinct().size == 1 -> "all scores are identical"
-            else -> "all reference levels are identical"
+            pairs.map { it.refLevel }.distinct().size == 1 -> "all reference levels are identical"
+            else -> "scores do not increase with reference level"
         }
 }

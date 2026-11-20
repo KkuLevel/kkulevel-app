@@ -47,6 +47,12 @@ class ScaleFitterTest {
     }
 
     @Test
+    fun `점수가 기준 레벨과 상관없이 흩어져 a가 0이면 학습할 수 없다`() {
+        // ȳ = 2.6, Sxy = (−2)(0.4) + (−1)(−1.6) + 0 + (1)(−1.6) + (2)(0.4) = 0
+        assertNull(fit(3, 1, 5, 1, 3))
+    }
+
+    @Test
     fun `기준 레벨이 전부 같으면 학습할 수 없다`() {
         assertNull(ScaleFitter.fit(listOf(3 to 1, 3 to 5)))
     }

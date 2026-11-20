@@ -3,11 +3,13 @@ package com.kkulevel.scale.service
 import com.kkulevel.common.error.ApiException
 import com.kkulevel.common.error.ErrorCode
 import com.kkulevel.scale.domain.CommonLevelCalculator
+import com.kkulevel.scale.domain.FeedbackAnswer
 import com.kkulevel.scale.domain.ScaleFitter
 import com.kkulevel.scale.domain.UserScale
 import com.kkulevel.scale.domain.UserScaleRepository
 import com.kkulevel.scale.dto.CommonLevelParticipant
 import com.kkulevel.scale.dto.CommonLevelResult
+import com.kkulevel.scale.dto.FeedbackResult
 import com.kkulevel.scale.dto.ParticipantResultLevel
 import com.kkulevel.scale.dto.ScaleFitPair
 import com.kkulevel.scale.dto.UserScaleResult
@@ -70,6 +72,28 @@ class ScaleService(
             commonScore = result.commonScore,
             results = participants.zip(result.resultLevels) { p, level -> ParticipantResultLevel(p.userId, level) },
         )
+    }
+
+    /**
+     * 약속 후 피드백을 내 피드백 보정값에 반영해요 (F-4, F-5). `feedback`이 피드백을 저장한 뒤 호출해요 (internal-api §4).
+     * 같은 약속의 피드백이 두 번 반영되지 않게 막는 일은 `feedback`이 맡아요(#18 제안). `appointmentId`는 에러 메시지에만 써요.
+     *
+     * @throws ApiException `SCALE_NOT_FOUND`(404). 스케일이 없는 사용자일 때.
+     */
+    @Transactional
+    fun applyFeedback(
+        userId: Long,
+        appointmentId: Long,
+        answer: FeedbackAnswer,
+    ): FeedbackResult {
+        val scale =
+            userScaleRepository.findByIdOrNull(userId)
+                ?: throw ApiException(
+                    ErrorCode.SCALE_NOT_FOUND,
+                    "user $userId has no scale for feedback on appointment $appointmentId",
+                )
+        scale.applyFeedback(answer, OffsetDateTime.now())
+        return FeedbackResult.from(scale)
     }
 
     private fun notFittableMessage(pairs: List<ScaleFitPair>): String =

@@ -2,9 +2,13 @@ package com.kkulevel.scale.service
 
 import com.kkulevel.common.error.ApiException
 import com.kkulevel.common.error.ErrorCode
+import com.kkulevel.scale.domain.CommonLevelCalculator
 import com.kkulevel.scale.domain.ScaleFitter
 import com.kkulevel.scale.domain.UserScale
 import com.kkulevel.scale.domain.UserScaleRepository
+import com.kkulevel.scale.dto.CommonLevelParticipant
+import com.kkulevel.scale.dto.CommonLevelResult
+import com.kkulevel.scale.dto.ParticipantResultLevel
 import com.kkulevel.scale.dto.ScaleFitPair
 import com.kkulevel.scale.dto.UserScaleResult
 import org.springframework.data.repository.findByIdOrNull
@@ -37,6 +41,35 @@ class ScaleService(
             userScaleRepository.findByIdOrNull(userId)?.apply { refit(line.a, line.b, now) }
                 ?: userScaleRepository.save(UserScale(userId = userId, a = line.a, b = line.b, updatedAt = now))
         return UserScaleResult.from(scale)
+    }
+
+    /**
+     * 참여자의 선택 레벨로 공통 레벨과 참여자별 결과 레벨을 계산해요 (C-3~C-5). DB에는 쓰지 않아요 (C-7).
+     * `appointment`가 참여자 전원이 제출했을 때 호출하고, 결과는 `appointment`가 저장해요 (internal-api §2).
+     *
+     * @throws ApiException `SCALE_NOT_FOUND`(404). 스케일이 없는 참여자가 있을 때 (C-8).
+     * @throws ApiException `INVALID_REQUEST`(400). 참여자가 없을 때.
+     */
+    fun computeCommonLevel(
+        appointmentId: Long,
+        participants: List<CommonLevelParticipant>,
+    ): CommonLevelResult {
+        if (participants.isEmpty()) {
+            throw ApiException(ErrorCode.INVALID_REQUEST, "appointment $appointmentId has no participants")
+        }
+        val scales = userScaleRepository.findAllById(participants.map { it.userId }.toSet()).associateBy { it.userId }
+        val inputs =
+            participants.map {
+                val scale = scales[it.userId] ?: throw ApiException(ErrorCode.SCALE_NOT_FOUND, "user ${it.userId} has no scale")
+                scale to it.level
+            }
+
+        val result = CommonLevelCalculator.calculate(inputs)
+        return CommonLevelResult(
+            appointmentId = appointmentId,
+            commonScore = result.commonScore,
+            results = participants.zip(result.resultLevels) { p, level -> ParticipantResultLevel(p.userId, level) },
+        )
     }
 
     private fun notFittableMessage(pairs: List<ScaleFitPair>): String =

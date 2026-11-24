@@ -166,6 +166,7 @@ Container(color: AppColors.surfaceMuted)
 | `LevelSlider` | WF/Slider | 꾸밈 레벨 1~5. `value: null`이면 "아직 안 고름" |
 | `AppTabBar` | WF/TabBar | 하단 탭. `MainShell`이 이미 그려요 |
 | `AppCard`, `AppBadge` | WF/Appointment Card | 카드 틀, 상태 뱃지 / 태그 칩 |
+| `AppAuthImage` | — | 서버 사진(`image_url`, `thumb_url`). base URL과 토큰을 붙여 받고 캐시해요. 불러오는 중·실패 칸 포함 |
 
 ```dart
 import '../../../shared/widgets/widgets.dart';
@@ -271,7 +272,14 @@ final body = await api.post('/auth/login', data: {'email': email, 'password': pa
 await ref.read(tokenStorageProvider).writeToken((body as Map)['access_token'] as String);
 ```
 
-로그아웃은 `ref.read(tokenStorageProvider).deleteToken()` 후 `context.goRoute(AppRoute.login)`.
+로그아웃 순서:
+
+1. `DELETE /devices` (본문 `{token}`)로 이 기기의 푸시 토큰 해제. 인증이 필요해서 토큰을 지우기 **전에** 불러요
+2. `ref.read(tokenStorageProvider).deleteToken()`
+3. `await ref.read(authImageCacheProvider).clear()`: 사진 캐시 지우기. 캐시 키에 토큰이 들어가지 않아서, 안 지우면 같은 기기에서 다음에 로그인한 사람에게 이전 사용자의 사진이 보여요
+4. `context.goRoute(AppRoute.login)`
+
+토큰이 만료돼서(401) 로그인 화면으로 가는 경우는 `dioProvider`가 2·3을 대신 해요.
 
 ### 에러 처리
 
@@ -343,7 +351,7 @@ class LevelPhotosRow extends ConsumerWidget {
     final photos = ref.watch(levelPhotosProvider(level));
     return photos.when(
       data: (items) => Row(
-        children: [for (final p in items) Image.network(p.thumbUrl, width: 64)],
+        children: [for (final p in items) AppAuthImage(url: p.thumbUrl, width: 64, height: 64)],
       ),
       loading: () => const CircularProgressIndicator(),
       error: (e, _) => Text(e is ApiException ? e.code : '불러오지 못했어요'),

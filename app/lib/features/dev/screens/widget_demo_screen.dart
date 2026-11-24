@@ -1,5 +1,7 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/api/api_providers.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/widgets.dart';
 
@@ -16,6 +18,13 @@ class _WidgetDemoScreenState extends State<WidgetDemoScreen> {
   int _tab = 0;
   bool _loading = false;
   bool _showError = false;
+  final _photoId = TextEditingController(text: '1');
+
+  @override
+  void dispose() {
+    _photoId.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -146,6 +155,37 @@ class _WidgetDemoScreenState extends State<WidgetDemoScreen> {
               AppBadge.muted(label: '#셔츠'),
               AppBadge.muted(label: '#슬랙스'),
               AppBadge.muted(label: '#로퍼'),
+            ],
+          ),
+
+          const _Section('서버 사진 · AppAuthImage'),
+          const Text(
+            '로그인한 계정으로 올린 사진 id를 넣어요. 토큰이 없거나 남의 사진이면 회색 칸 + 아이콘이에요.',
+            style: AppTextStyles.helper,
+          ),
+          const SizedBox(height: AppSpacing.m),
+          AppTextField(
+            label: '사진 id',
+            controller: _photoId,
+            keyboardType: TextInputType.number,
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: AppSpacing.m),
+          Row(
+            children: [
+              AppAuthImage(
+                url: '/photos/${_photoId.text}/thumb',
+                width: 96,
+                height: 96,
+                borderRadius: AppRadius.card,
+              ),
+              const SizedBox(width: AppSpacing.m),
+              Consumer(
+                builder: (context, ref, _) => TextButton(
+                  onPressed: () => ref.read(authImageCacheProvider).clear(),
+                  child: const Text('캐시 지우기 (로그아웃 때 부르는 것)'),
+                ),
+              ),
             ],
           ),
 

@@ -35,6 +35,13 @@ dependencies {
     implementation("org.flywaydb:flyway-database-postgresql")
     implementation("org.jetbrains.kotlin:kotlin-reflect")
     implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.0")
+    // FCM 발송(notify)에만 써요. Firestore, Cloud Storage 클라이언트는 쓰지 않아서 뺐어요
+    implementation("com.google.firebase:firebase-admin:9.11.0") {
+        exclude(group = "com.google.cloud", module = "google-cloud-firestore")
+        exclude(group = "com.google.cloud", module = "google-cloud-storage")
+    }
+    // 서비스 계정 키를 읽을 때(FirebaseOptions) 필요해요. 위에서 뺀 라이브러리를 따라 들어오던 의존성이라 직접 넣어요
+    implementation("com.google.http-client:google-http-client-jackson2:2.2.0")
     implementation("tools.jackson.module:jackson-module-kotlin")
     runtimeOnly("org.postgresql:postgresql")
     annotationProcessor("org.springframework.boot:spring-boot-configuration-processor")

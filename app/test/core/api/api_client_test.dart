@@ -216,6 +216,62 @@ void main() {
       );
       expect(unauthorizedCalls, 0);
     });
+
+    test('예전 토큰이 남아 있어도 로그인 실패의 401은 토큰을 지우지 않고 이동하지 않음 (#31)', () async {
+      await storage.writeToken('old-token');
+      final api = build(
+        (_) => _json(401, {
+          'error': {'code': 'INVALID_CREDENTIALS', 'message': 'wrong password'},
+        }),
+      );
+
+      await expectLater(
+        api.client.post(
+          '/auth/login',
+          data: {'email': 'a@b.c', 'password': 'x'},
+        ),
+        throwsA(
+          isA<ApiException>().having(
+            (e) => e.code,
+            'code',
+            'INVALID_CREDENTIALS',
+          ),
+        ),
+      );
+      expect(
+        api.adapter.requests.single.headers.containsKey('Authorization'),
+        isFalse,
+      );
+      expect(await storage.readToken(), 'old-token');
+      expect(unauthorizedCalls, 0);
+    });
+  });
+
+  group('토큰을 붙이지 않는 경로 (/auth/**)', () {
+    test('/auth 아래 요청에는 저장된 토큰을 붙이지 않음', () async {
+      await storage.writeToken('stored');
+      final api = build((_) => _json(200, const <String, Object>{}));
+
+      await api.client.post('/auth/login', data: const {});
+      await api.client.post('/auth/signup', data: const {});
+      await api.client.post('/auth/kakao?from=app', data: const {});
+
+      for (final r in api.adapter.requests) {
+        expect(r.headers.containsKey('Authorization'), isFalse, reason: r.path);
+      }
+    });
+
+    test('이름만 비슷한 경로(/authors)와 다른 API에는 그대로 붙임', () async {
+      await storage.writeToken('stored');
+      final api = build((_) => _json(200, const <String, Object>{}));
+
+      await api.client.get('/authors');
+      await api.client.get('/users/me');
+
+      for (final r in api.adapter.requests) {
+        expect(r.headers['Authorization'], 'Bearer stored', reason: r.path);
+      }
+    });
   });
 
   group('목록 응답 파싱', () {

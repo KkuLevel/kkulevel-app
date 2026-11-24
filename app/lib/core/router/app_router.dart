@@ -103,9 +103,14 @@ GoRouter createRouter({String initialLocation = '/login'}) {
                     AppRoute.appointmentJoin,
                     (_) => const AppointmentJoinScreen(),
                   ),
+                  // ?appointment_id=7 이 있으면 끝난 뒤 10 약속 상세로 가요
                   route(
                     AppRoute.notificationPermission,
-                    (_) => const NotificationPermissionScreen(),
+                    (s) => NotificationPermissionScreen(
+                      appointmentId: int.tryParse(
+                        s.uri.queryParameters['appointment_id'] ?? '',
+                      ),
+                    ),
                   ),
                   route(
                     AppRoute.appointmentDetail,

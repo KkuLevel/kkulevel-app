@@ -189,8 +189,8 @@ Figma에 없어서 임시로 정한 값(에러 색, 비활성 버튼, 탭 활성
 | 규칙 | ApiClient가 해 주는 것 |
 |---|---|
 | base URL | `--dart-define=API_BASE_URL`(기본 `http://localhost:8080`) 앞에 붙임 |
-| 인증 | 저장된 토큰을 `Authorization: Bearer <token>`으로 자동 첨부 |
-| 401 | 토큰을 붙인 요청이 401이면 토큰을 지우고 01-A 로그인으로 이동. 로그인 실패 같은 토큰 없는 요청의 401은 그대로 에러로 줌 |
+| 인증 | 저장된 토큰을 `Authorization: Bearer <token>`으로 자동 첨부. `/auth/**`(로그인, 회원가입)에는 붙이지 않음 |
+| 401 | 토큰을 붙인 요청이 401이면 토큰을 지우고 01-A 로그인으로 이동. 로그인 실패(`/auth/**`의 401)는 기기에 예전 토큰이 남아 있어도 그대로 에러로 줌 |
 | 에러 `{"error": {"code", "message"}}` | `ApiException(statusCode, code, message)`로 바꿔서 던짐. 네트워크 실패는 `statusCode == null`, `code == 'NETWORK_ERROR'` |
 | 목록 `{"items": [...]}` | `getItems(path, Model.fromJson)` |
 | 필드 `snake_case` | 변환하지 않아요. `fromJson`에서 `json['appointment_id']`처럼 그대로 읽어요 |
@@ -305,6 +305,21 @@ try {
 ### 서버가 아직 없을 때
 
 repository 메서드에서 가짜 데이터를 돌려주고 `// TODO(api): 서버 붙이면 교체` 주석을 달아요. 화면 코드는 그대로 두고 repository만 바꾸면 돼요.
+
+### 푸시 알림 (`core/push/`)
+
+FCM 토큰 등록과 푸시 탭 처리는 `pushServiceProvider`가 해요. 앱을 켜면 `KkuLevelApp`이 알아서 시작해요. 다른 기능에서는 아래 세 군데만 부르면 돼요.
+
+| 언제 | 부를 것 | 담당 |
+|---|---|---|
+| 약속을 만들거나(04) 참여한(04-B) 직후 | `await goToAppointmentAfterJoin(context, ref, appointmentId)` · 필요하면 04-C를 거쳐 10으로 가요 | 최서준 |
+| 로그인 성공 직후 | `await ref.read(pushServiceProvider).syncToken()` · 이미 알림을 허용한 기기면 토큰을 등록해요 | 김준엽 |
+| 로그아웃 (토큰을 지우기 **전**) | `await ref.read(pushServiceProvider).unregister()` · `DELETE /devices` | 김준엽 |
+
+- 푸시를 탭하면 서버가 넣은 `data.screen`(`level_input`, `result`, `feedback`)에 맞는 화면으로 `go`해요 (`push_routes.dart`).
+- 앱이 켜져 있을 때 온 푸시는 SnackBar로 보여 줘요.
+- Firebase 초기화에 실패하면(지금은 iOS) 푸시만 꺼지고 나머지는 그대로 동작해요. 테스트도 Firebase 없이 돌아요 (`pushMessagingProvider`를 가짜로 바꿔 끼워요).
+- 개발 메뉴 맨 위에 이 기기의 FCM 토큰이 있어요. 눌러서 복사한 뒤 Firebase 콘솔 → Messaging → 테스트 메시지 전송에 붙여 넣어요.
 
 ## 5. 상태 관리 (Riverpod)
 

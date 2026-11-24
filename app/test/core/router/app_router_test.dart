@@ -5,9 +5,12 @@ import 'package:kkulevel/app.dart';
 import 'package:kkulevel/core/router/app_router.dart';
 import 'package:kkulevel/features/mypage/data/photo_repository.dart';
 import 'package:kkulevel/shared/widgets/widgets.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   late GoRouter router;
+
+  setUp(() => SharedPreferences.setMockInitialValues({}));
 
   Future<void> pumpApp(WidgetTester tester) async {
     router = createRouter();
@@ -73,7 +76,7 @@ void main() {
     }
   });
 
-  testWidgets('placeholder 버튼으로 흐름 이동: 01-A → 03 → 04 → 04-C → 10', (
+  testWidgets('placeholder 버튼으로 흐름 이동: 01-A → 03 → 04 → 04-C → 04', (
     tester,
   ) async {
     await pumpApp(tester);
@@ -88,8 +91,13 @@ void main() {
 
     await tapLink('03');
     await tapLink('04');
-    await tapLink('04-C');
-    await tapLink('10');
-    expect(router.state.uri.path, '/home/appointments/1');
+
+    // 04-C는 실제 화면이라 placeholder 링크 대신 [나중에]로 돌아가요
+    await tester.tap(find.textContaining(RegExp(r'→  04-C$')).first);
+    await tester.pumpAndSettle();
+    expect(router.state.name, AppRoute.notificationPermission.name);
+    await tester.tap(find.text('나중에'));
+    await tester.pumpAndSettle();
+    expect(router.state.name, AppRoute.appointmentCreate.name);
   });
 }

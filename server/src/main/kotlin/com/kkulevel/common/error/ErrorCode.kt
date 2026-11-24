@@ -17,6 +17,13 @@ enum class ErrorCode(
     NOT_FOUND(HttpStatus.NOT_FOUND, "resource not found"),
     METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "method not allowed"),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "internal server error"),
+
+    // photo
+    PHOTO_INVALID_FILE(HttpStatus.BAD_REQUEST, "photo file is not a supported image"),
+    PHOTO_FORBIDDEN(HttpStatus.FORBIDDEN, "photo belongs to another user"),
+    PHOTO_NOT_FOUND(HttpStatus.NOT_FOUND, "photo not found"),
+    PHOTO_SLOT_FULL(HttpStatus.CONFLICT, "photo slots of this level are full"),
+    PHOTO_SLOT_TAKEN(HttpStatus.CONFLICT, "photo slot is taken"),
     ;
 
     companion object {

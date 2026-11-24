@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- API 서버 통신 (release 빌드에도 필요) -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- 푸시 알림 표시 (Android 13 이상은 실행 중에 권한을 물어요. 04-C) -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <application
         android:label="꾸레벨"
         android:name="${applicationName}"

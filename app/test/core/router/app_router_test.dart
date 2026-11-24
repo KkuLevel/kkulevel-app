@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kkulevel/app.dart';
 import 'package:kkulevel/core/router/app_router.dart';
+import 'package:kkulevel/features/mypage/data/photo_repository.dart';
 import 'package:kkulevel/shared/widgets/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -15,7 +16,11 @@ void main() {
     router = createRouter();
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [routerProvider.overrideWithValue(router)],
+        overrides: [
+          routerProvider.overrideWithValue(router),
+          // 08-A가 사진을 불러와요. 실제 서버 대신 빈 목록으로 바로 끝나게 해요
+          photoRepositoryProvider.overrideWithValue(FakePhotoRepository()),
+        ],
         child: const KkuLevelApp(),
       ),
     );

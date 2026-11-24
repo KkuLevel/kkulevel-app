@@ -53,6 +53,24 @@ class ScaleFitterTest {
     }
 
     @Test
+    fun `기준 레벨과 반대로 매겨 a가 음수면 학습할 수 없다`() {
+        // a = −1.0
+        assertNull(fit(5, 4, 3, 2, 1))
+    }
+
+    @Test
+    fun `a가 0·3보다 작으면 학습할 수 없다`() {
+        // ȳ = 3.2, Sxy = 2 → a = 0.2
+        assertNull(fit(3, 3, 3, 3, 4))
+    }
+
+    @Test
+    fun `a가 딱 0·3이면 학습한다`() {
+        // ȳ = 3.4, Sxy = 3 → a = 0.3, b = 3.4 − 0.9 = 2.5
+        assertLine(0.3, 2.5, fit(3, 3, 3, 4, 4))
+    }
+
+    @Test
     fun `기준 레벨이 전부 같으면 학습할 수 없다`() {
         assertNull(ScaleFitter.fit(listOf(3 to 1, 3 to 5)))
     }

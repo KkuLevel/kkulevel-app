@@ -23,8 +23,8 @@
 
 | 메서드 | 경로 | 설명 |
 |---|---|---|
-| POST | `/devices` | `{token, platform}` 등록·갱신 |
-| DELETE | `/devices/{token}` | 로그아웃 시 해제 |
+| POST | `/devices` | `{token, platform}` 등록·갱신. 다른 사용자의 토큰이면(같은 기기에서 계정 전환) 지금 사용자로 옮겨요. 204 |
+| DELETE | `/devices` | 본문 `{token}`. 로그아웃 시 해제 (토큰을 지우기 전에 호출). 내 토큰만 지우고, 없어도 204. 토큰은 길고 `:`가 들어 있고 URL은 접근 로그에 남아서 경로에 넣지 않아요 |
 | GET | `/photos` | 내 사진 전체 (`?level=N`으로 필터). `[{id, level, slot, image_url, thumb_url}]` |
 | POST | `/photos` | multipart `{level, slot?, file}`. slot을 비우면 빈 칸에 넣고, 3장이 다 차 있으면 409 |
 | PATCH | `/photos/{id}` | `{level?, slot?}` 레벨 이동 |

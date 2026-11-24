@@ -16,6 +16,7 @@ cd app
 flutter pub get
 flutter run                                                    # 서버 주소 기본값 http://localhost:8080
 flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8080     # Android 에뮬레이터에서 내 PC 서버
+flutter run --dart-define=FAKE_FEEDBACK=true                   # 피드백 API 없이 07-B 확인 (샘플 약속 1번)
 ```
 
 - Android 에뮬레이터에서 `localhost`는 에뮬레이터 자기 자신이에요. 내 PC 서버에 붙으려면 `10.0.2.2`를 쓰거나 `adb reverse tcp:8080 tcp:8080`을 한 번 실행해요.

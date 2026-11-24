@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kkulevel/app.dart';
 import 'package:kkulevel/core/router/app_router.dart';
+import 'package:kkulevel/features/feedback/data/feedback_repository.dart';
 import 'package:kkulevel/features/mypage/data/photo_repository.dart';
 import 'package:kkulevel/shared/widgets/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -18,6 +19,10 @@ void main() {
       ProviderScope(
         overrides: [
           routerProvider.overrideWithValue(router),
+          // 07-B가 피드백 대상을 불러와요. 실제 서버 대신 가짜로 바로 끝나게 해요
+          feedbackRepositoryProvider.overrideWithValue(
+            FakeFeedbackRepository(),
+          ),
           // 08-A가 사진을 불러와요. 실제 서버 대신 빈 목록으로 바로 끝나게 해요
           photoRepositoryProvider.overrideWithValue(FakePhotoRepository()),
         ],
@@ -64,7 +69,6 @@ void main() {
             : const {},
       );
       await tester.pumpAndSettle();
-      // placeholder 화면은 큰 글씨로 화면 번호를 보여 줘요. 개발 화면은 제목만 확인.
       expect(router.state.name, r.name, reason: r.id);
       // placeholder 화면은 큰 글씨로 화면 번호를 보여 줘요. 개발 화면은 제목만 확인.
       // 구현이 끝난 화면은 라우트 이름만 확인해요 (내용은 각 기능의 테스트에서).

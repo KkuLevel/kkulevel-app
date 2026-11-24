@@ -1,0 +1,156 @@
+package com.kkulevel.notify.service
+
+import com.kkulevel.notify.domain.DevicePlatform
+import com.kkulevel.notify.domain.NotificationRepository
+import com.kkulevel.notify.dto.NotificationContent
+import com.kkulevel.support.IntegrationTest
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.transaction.PlatformTransactionManager
+import org.springframework.transaction.support.TransactionTemplate
+
+/**
+ * 실제 PostgreSQL과 트랜잭션으로 "커밋 뒤에 보낸다"를 확인해요.
+ * 공통 컨텍스트를 바꾸지 않으려고 NotifyService는 가짜 발송기를 넣어 직접 만들어요.
+ */
+@IntegrationTest
+class NotifyServiceTest(
+    @Autowired private val notificationRepository: NotificationRepository,
+    @Autowired private val deviceTokenService: DeviceTokenService,
+    @Autowired private val transactionManager: PlatformTransactionManager,
+    @Autowired private val jdbcTemplate: JdbcTemplate,
+) {
+    private val pushSender = RecordingPushSender()
+    private val notifyService = NotifyService(notificationRepository, deviceTokenService, pushSender, transactionManager)
+    private val transaction = TransactionTemplate(transactionManager)
+    private val result = NotificationContent.Result(appointmentTitle = "토요일 성수 브런치")
+
+    @AfterEach
+    fun cleanUp() {
+        jdbcTemplate.update("DELETE FROM notifications")
+        jdbcTemplate.update("DELETE FROM device_tokens")
+    }
+
+    @Test
+    fun `트랜잭션 안에서 부르면 기록은 바로 남기고 푸시는 커밋 뒤에 보낸다`() {
+        deviceTokenService.register(USER, "token-1", DevicePlatform.ANDROID)
+        deviceTokenService.register(OTHER_USER, "token-2", DevicePlatform.IOS)
+
+        transaction.executeWithoutResult {
+            notifyService.send(listOf(USER, OTHER_USER), APPOINTMENT, result)
+            assertThat(pushSender.calls).isEmpty()
+        }
+
+        assertThat(pushSender.calls).hasSize(1)
+        val (tokens, message) = pushSender.calls.single()
+        assertThat(tokens).containsExactlyInAnyOrder("token-1", "token-2")
+        assertThat(message.title).isEqualTo("결과가 나왔어요")
+        assertThat(message.body).isEqualTo("'토요일 성수 브런치' 꾸밈 레벨을 확인해 보세요")
+        assertThat(message.data).isEqualTo(mapOf("type" to "result", "appointment_id" to "7", "screen" to "result"))
+        assertThat(rows()).containsExactlyInAnyOrder(
+            Row(USER, "result", APPOINTMENT, "결과가 나왔어요"),
+            Row(OTHER_USER, "result", APPOINTMENT, "결과가 나왔어요"),
+        )
+    }
+
+    @Test
+    fun `호출한 쪽이 롤백되면 기록도 푸시도 남지 않는다`() {
+        deviceTokenService.register(USER, "token-1", DevicePlatform.ANDROID)
+
+        transaction.executeWithoutResult { status ->
+            notifyService.send(listOf(USER), APPOINTMENT, result)
+            status.setRollbackOnly()
+        }
+
+        assertThat(rows()).isEmpty()
+        assertThat(pushSender.calls).isEmpty()
+    }
+
+    @Test
+    fun `트랜잭션 없이 부르면 바로 저장하고 보낸다`() {
+        deviceTokenService.register(USER, "token-1", DevicePlatform.ANDROID)
+
+        notifyService.send(listOf(USER), APPOINTMENT, NotificationContent.FeedbackRequest("토요일 성수 브런치"))
+
+        assertThat(rows()).containsExactly(Row(USER, "feedback_request", APPOINTMENT, "어제 약속은 어땠어요?"))
+        assertThat(
+            pushSender.calls
+                .single()
+                .second.data["screen"],
+        ).isEqualTo("feedback")
+    }
+
+    @Test
+    fun `발송이 예외를 던져도 send와 호출한 쪽의 커밋은 성공한다`() {
+        deviceTokenService.register(USER, "token-1", DevicePlatform.ANDROID)
+        pushSender.failWith = IllegalStateException("FCM down")
+
+        transaction.executeWithoutResult { notifyService.send(listOf(USER), APPOINTMENT, result) }
+
+        assertThat(rows()).hasSize(1)
+    }
+
+    @Test
+    fun `FCM이 무효라고 알려 준 토큰은 커밋 뒤에 지운다`() {
+        deviceTokenService.register(USER, "token-1", DevicePlatform.ANDROID)
+        deviceTokenService.register(OTHER_USER, "token-2", DevicePlatform.ANDROID)
+        pushSender.invalidTokens = listOf("token-2")
+
+        transaction.executeWithoutResult { notifyService.send(listOf(USER, OTHER_USER), APPOINTMENT, result) }
+
+        assertThat(deviceTokenService.findTokens(listOf(USER, OTHER_USER))).containsExactly("token-1")
+    }
+
+    @Test
+    fun `토큰이 없는 사용자도 기록은 남기고 같은 사용자가 겹치면 한 번만 남긴다`() {
+        notifyService.send(listOf(USER, USER), APPOINTMENT, result)
+
+        assertThat(rows()).hasSize(1)
+        assertThat(pushSender.calls.single().first).isEmpty()
+    }
+
+    @Test
+    fun `받는 사람이 없으면 아무것도 하지 않는다`() {
+        notifyService.send(emptyList(), APPOINTMENT, result)
+
+        assertThat(rows()).isEmpty()
+        assertThat(pushSender.calls).isEmpty()
+    }
+
+    private fun rows(): List<Row> =
+        jdbcTemplate.query("SELECT user_id, type, appointment_id, title FROM notifications") { rs, _ ->
+            Row(rs.getLong("user_id"), rs.getString("type"), rs.getLong("appointment_id"), rs.getString("title"))
+        }
+
+    private data class Row(
+        val userId: Long,
+        val type: String,
+        val appointmentId: Long,
+        val title: String,
+    )
+
+    /** 보낸 내용을 기록만 하는 발송기. [invalidTokens]와 [failWith]로 FCM 응답을 흉내 내요 */
+    private class RecordingPushSender : PushSender {
+        val calls = mutableListOf<Pair<List<String>, PushMessage>>()
+        var invalidTokens: List<String> = emptyList()
+        var failWith: RuntimeException? = null
+
+        override fun send(
+            tokens: List<String>,
+            message: PushMessage,
+        ): PushResult {
+            calls += tokens to message
+            failWith?.let { throw it }
+            return PushResult(sent = tokens.size - invalidTokens.size, invalidTokens = invalidTokens)
+        }
+    }
+
+    companion object {
+        private const val USER = 1L
+        private const val OTHER_USER = 2L
+        private const val APPOINTMENT = 7L
+    }
+}

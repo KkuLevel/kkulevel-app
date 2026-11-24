@@ -61,12 +61,24 @@ class ScaleServiceTest(
     }
 
     @Test
-    fun `이미 스케일이 있으면 덮어쓴다`() {
+    fun `이미 스케일이 있으면 덮어쓰고 피드백 보정값은 0으로 되돌린다`() {
         scaleService.fit(1, pairs(1, 2, 3, 4, 5))
+        // 피드백이 쌓여 있던 상태로 만들어요
+        userScaleRepository.save(assertNotNull(userScaleRepository.findByIdOrNull(1)).apply { feedbackOffset = 0.6 })
+
         scaleService.fit(1, pairs(2, 3, 4, 5, 5))
 
+        // assertStored가 feedback_offset이 0인지도 확인해요
         assertStored(1, 0.8, 1.4)
         assertEquals(1, userScaleRepository.count())
+    }
+
+    @Test
+    fun `a가 0·3보다 작으면 SCALE_NOT_FITTABLE을 던진다`() {
+        val e = assertFailsWith<ApiException> { scaleService.fit(1, pairs(5, 4, 3, 2, 1)) }
+
+        assertEquals(ErrorCode.SCALE_NOT_FITTABLE, e.errorCode)
+        assertEquals("slope is below 0.3", e.message)
     }
 
     @Test

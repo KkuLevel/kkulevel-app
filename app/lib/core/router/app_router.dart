@@ -99,9 +99,12 @@ GoRouter createRouter({String initialLocation = '/login'}) {
                     AppRoute.appointmentCreate,
                     (_) => const AppointmentCreateScreen(),
                   ),
+                  // ?code=K7Q2MX 가 있으면 바로 미리보기 (링크, 02-9 가입 흐름)
                   route(
                     AppRoute.appointmentJoin,
-                    (_) => const AppointmentJoinScreen(),
+                    (s) => AppointmentJoinScreen(
+                      initialCode: s.uri.queryParameters['code'],
+                    ),
                   ),
                   // ?appointment_id=7 이 있으면 끝난 뒤 10 약속 상세로 가요
                   route(

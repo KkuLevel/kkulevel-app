@@ -1,0 +1,102 @@
+package com.kkulevel.scale.service
+
+import com.kkulevel.common.error.ApiException
+import com.kkulevel.common.error.ErrorCode
+import com.kkulevel.scale.domain.UserScaleRepository
+import com.kkulevel.scale.dto.ScaleFitPair
+import com.kkulevel.support.IntegrationTest
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.data.repository.findByIdOrNull
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
+
+/** 마이그레이션으로 만든 `user_scales`에 실제로 저장되는지 PostgreSQL로 확인해요. */
+@IntegrationTest
+class ScaleServiceTest(
+    @Autowired private val scaleService: ScaleService,
+    @Autowired private val userScaleRepository: UserScaleRepository,
+) {
+    @BeforeEach
+    fun clean() {
+        userScaleRepository.deleteAll()
+    }
+
+    /** 기준 레벨 1~5에 한 장씩, 정책서 §7 계산 예시 1과 같은 구성이에요. */
+    private fun pairs(vararg scores: Int) =
+        scores.mapIndexed { i, score -> ScaleFitPair(outfitId = i + 1L, refLevel = i + 1, score = score) }
+
+    private fun assertStored(
+        userId: Long,
+        expectedA: Double,
+        expectedB: Double,
+    ) {
+        val stored = assertNotNull(userScaleRepository.findByIdOrNull(userId))
+        assertEquals(expectedA, stored.a, 1e-9)
+        assertEquals(expectedB, stored.b, 1e-9)
+        assertEquals(0.0, stored.feedbackOffset)
+    }
+
+    @Test
+    fun `계산 예시 1의 세 사용자의 스케일이 저장된다`() {
+        scaleService.fit(1, pairs(1, 2, 3, 4, 5))
+        scaleService.fit(2, pairs(1, 1, 2, 3, 4))
+        scaleService.fit(3, pairs(2, 3, 4, 5, 5))
+
+        assertStored(1, 1.0, 0.0)
+        assertStored(2, 0.8, -0.2)
+        assertStored(3, 0.8, 1.4)
+    }
+
+    @Test
+    fun `결과에 저장한 값과 user_id가 들어 있다`() {
+        val result = scaleService.fit(42, pairs(1, 1, 2, 3, 4))
+
+        assertEquals(42, result.userId)
+        assertEquals(0.8, result.a, 1e-9)
+        assertEquals(-0.2, result.b, 1e-9)
+        assertEquals(0.0, result.feedbackOffset)
+    }
+
+    @Test
+    fun `이미 스케일이 있으면 덮어쓰고 피드백 보정값은 0으로 되돌린다`() {
+        scaleService.fit(1, pairs(1, 2, 3, 4, 5))
+        // 피드백이 쌓여 있던 상태로 만들어요
+        userScaleRepository.save(assertNotNull(userScaleRepository.findByIdOrNull(1)).apply { feedbackOffset = 0.6 })
+
+        scaleService.fit(1, pairs(2, 3, 4, 5, 5))
+
+        // assertStored가 feedback_offset이 0인지도 확인해요
+        assertStored(1, 0.8, 1.4)
+        assertEquals(1, userScaleRepository.count())
+    }
+
+    @Test
+    fun `a가 0·3보다 작으면 SCALE_NOT_FITTABLE을 던진다`() {
+        val e = assertFailsWith<ApiException> { scaleService.fit(1, pairs(5, 4, 3, 2, 1)) }
+
+        assertEquals(ErrorCode.SCALE_NOT_FITTABLE, e.errorCode)
+        assertEquals("slope is below 0.3", e.message)
+    }
+
+    @Test
+    fun `내 점수가 전부 같으면 SCALE_NOT_FITTABLE을 던지고 기존 스케일은 그대로다`() {
+        scaleService.fit(1, pairs(1, 1, 2, 3, 4))
+
+        val e = assertFailsWith<ApiException> { scaleService.fit(1, pairs(3, 3, 3, 3, 3)) }
+
+        assertEquals(ErrorCode.SCALE_NOT_FITTABLE, e.errorCode)
+        assertEquals(422, e.errorCode.status.value())
+        assertEquals("all scores are identical", e.message)
+        assertStored(1, 0.8, -0.2)
+    }
+
+    @Test
+    fun `스케일이 없는 사용자가 학습에 실패하면 스케일이 생기지 않는다`() {
+        assertFailsWith<ApiException> { scaleService.fit(1, pairs(4, 4, 4, 4, 4)) }
+
+        assertEquals(0, userScaleRepository.count())
+    }
+}

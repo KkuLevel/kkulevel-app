@@ -24,6 +24,9 @@ enum class ErrorCode(
     PHOTO_NOT_FOUND(HttpStatus.NOT_FOUND, "photo not found"),
     PHOTO_SLOT_FULL(HttpStatus.CONFLICT, "photo slots of this level are full"),
     PHOTO_SLOT_TAKEN(HttpStatus.CONFLICT, "photo slot is taken"),
+
+    // scale
+    SCALE_NOT_FITTABLE(HttpStatus.UNPROCESSABLE_CONTENT, "scale cannot be fitted"),
     ;
 
     companion object {

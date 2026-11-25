@@ -5,6 +5,7 @@ import 'package:kkulevel/app.dart';
 import 'package:kkulevel/core/router/app_router.dart';
 import 'package:kkulevel/features/feedback/data/feedback_repository.dart';
 import 'package:kkulevel/features/mypage/data/photo_repository.dart';
+import 'package:kkulevel/shared/appointment/appointment_repository.dart';
 import 'package:kkulevel/shared/widgets/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -25,6 +26,10 @@ void main() {
           ),
           // 08-A가 사진을 불러와요. 실제 서버 대신 빈 목록으로 바로 끝나게 해요
           photoRepositoryProvider.overrideWithValue(FakePhotoRepository()),
+          // 03 홈과 05·05-B·10이 약속을 불러와요. 샘플 약속(id 1)이 있는 가짜로 바꿔요
+          appointmentRepositoryProvider.overrideWithValue(
+            FakeAppointmentRepository.sample(),
+          ),
         ],
         child: const KkuLevelApp(),
       ),
@@ -80,28 +85,30 @@ void main() {
     }
   });
 
-  testWidgets('placeholder 버튼으로 흐름 이동: 01-A → 03 → 04 → 04-C → 04', (
+  testWidgets('placeholder 버튼으로 흐름 이동: 01-A → 03, 홈의 [+]로 04와 04-B', (
     tester,
   ) async {
     await pumpApp(tester);
 
-    Future<void> tapLink(String target) async {
-      final button = find.textContaining(RegExp('→  $target\$')).first;
-      await tester.ensureVisible(button);
-      await tester.tap(button);
-      await tester.pumpAndSettle();
-      expect(find.text(target), findsOneWidget);
-    }
-
-    await tapLink('03');
-    await tapLink('04');
-
-    // 04-C는 실제 화면이라 placeholder 링크 대신 [나중에]로 돌아가요
-    await tester.tap(find.textContaining(RegExp(r'→  04-C$')).first);
+    final toHome = find.textContaining(RegExp(r'→  03$')).first;
+    await tester.ensureVisible(toHome);
+    await tester.tap(toHome);
     await tester.pumpAndSettle();
-    expect(router.state.name, AppRoute.notificationPermission.name);
-    await tester.tap(find.text('나중에'));
+    expect(router.state.name, AppRoute.home.name);
+
+    // 03은 실제 화면이라 placeholder 링크 대신 [+] 시트로 가요
+    await tester.tap(find.byTooltip('약속 추가'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('약속 만들기'));
     await tester.pumpAndSettle();
     expect(router.state.name, AppRoute.appointmentCreate.name);
+
+    router.pop();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('약속 추가'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('초대 코드로 입장'));
+    await tester.pumpAndSettle();
+    expect(router.state.name, AppRoute.appointmentJoin.name);
   });
 }

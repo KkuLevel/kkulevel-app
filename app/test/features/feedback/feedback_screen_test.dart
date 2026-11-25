@@ -7,6 +7,7 @@ import 'package:kkulevel/core/router/app_router.dart';
 import 'package:kkulevel/features/feedback/data/feedback_answer.dart';
 import 'package:kkulevel/features/feedback/data/feedback_repository.dart';
 import 'package:kkulevel/features/feedback/data/pending_feedback.dart';
+import 'package:kkulevel/shared/appointment/appointment_repository.dart';
 import 'package:material_ui/material_ui.dart';
 
 PendingFeedback _item({
@@ -58,6 +59,10 @@ void main() {
         overrides: [
           routerProvider.overrideWithValue(router),
           feedbackRepositoryProvider.overrideWithValue(repo),
+          // 끝나면 03 홈으로 가요. 홈이 약속을 불러오지 않고 바로 끝나게 해요
+          appointmentRepositoryProvider.overrideWithValue(
+            FakeAppointmentRepository(),
+          ),
         ],
         child: const KkuLevelApp(),
       ),

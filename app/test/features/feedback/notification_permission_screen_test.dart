@@ -5,6 +5,7 @@ import 'package:kkulevel/app.dart';
 import 'package:kkulevel/core/api/api_providers.dart';
 import 'package:kkulevel/core/push/push_service.dart';
 import 'package:kkulevel/core/router/app_router.dart';
+import 'package:kkulevel/shared/appointment/appointment_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/push/fake_push_messaging.dart';
@@ -25,6 +26,10 @@ void main() {
         pushMessagingProvider.overrideWithValue(messaging),
         // 로그인 전이라 토큰 등록 요청은 보내지 않아요 (화면 동작만 확인)
         tokenStorageProvider.overrideWithValue(InMemoryTokenStorage()),
+        // 끝나면 10 약속 상세로 가요. 약속을 불러오지 않고 바로 끝나게 해요
+        appointmentRepositoryProvider.overrideWithValue(
+          FakeAppointmentRepository(),
+        ),
       ],
     );
     addTearDown(container.dispose);

@@ -11,7 +11,9 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.data.repository.findByIdOrNull
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 
 /** 마이그레이션으로 만든 `user_scales`에 실제로 저장되는지 PostgreSQL로 확인해요. */
 @IntegrationTest
@@ -98,5 +100,20 @@ class ScaleServiceTest(
         assertFailsWith<ApiException> { scaleService.fit(1, pairs(4, 4, 4, 4, 4)) }
 
         assertEquals(0, userScaleRepository.count())
+    }
+
+    @Test
+    fun `기준 착장 평가로 스케일이 생긴 사용자만 hasScale이 true다`() {
+        scaleService.fit(1, pairs(1, 2, 3, 4, 5))
+
+        assertTrue(scaleService.hasScale(1))
+        assertFalse(scaleService.hasScale(2))
+    }
+
+    @Test
+    fun `학습에 실패한 사용자는 hasScale이 false다`() {
+        assertFailsWith<ApiException> { scaleService.fit(1, pairs(3, 3, 3, 3, 3)) }
+
+        assertFalse(scaleService.hasScale(1))
     }
 }

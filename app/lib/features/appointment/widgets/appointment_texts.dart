@@ -33,6 +33,7 @@ String appointmentErrorText(Object error) {
     AppointmentErrorCode.alreadyCancelled => '이미 취소된 약속이에요',
     AppointmentErrorCode.alreadyJoined => '이미 참여 중인 약속이에요',
     AppointmentErrorCode.inviteCodeNotFound => '없는 초대 코드예요',
+    AppointmentErrorCode.notResulted => '아직 결과가 나오지 않았어요',
     ApiErrorCode.network || ApiErrorCode.timeout => '인터넷 연결을 확인해 주세요',
     _ => '잠시 후 다시 시도해 주세요',
   };

@@ -19,6 +19,11 @@ interface AppointmentParticipantRepository : JpaRepository<AppointmentParticipan
         status: ParticipantStatus,
     ): List<AppointmentParticipant>
 
+    fun findAllByAppointmentIdInAndStatus(
+        appointmentIds: Collection<Long>,
+        status: ParticipantStatus,
+    ): List<AppointmentParticipant>
+
     fun countByAppointmentIdAndStatus(
         appointmentId: Long,
         status: ParticipantStatus,

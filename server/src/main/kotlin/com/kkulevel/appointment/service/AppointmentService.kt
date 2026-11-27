@@ -45,12 +45,16 @@ class AppointmentService(
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
-    /** 약속을 만들고 만든 사람도 참여자로 넣어요. 초대 코드는 응답에 들어 있어요. */
+    /**
+     * 약속을 만들고 만든 사람도 참여자로 넣어요. 초대 코드는 응답에 들어 있어요.
+     * 스케일이 없으면 409 `SCALE_REQUIRED`예요 (#17 제안).
+     */
     @Transactional
     fun create(
         userId: Long,
         request: CreateAppointmentRequest,
     ): AppointmentResponse {
+        requireScale(userId)
         val now = OffsetDateTime.now()
         val appointment =
             appointmentRepository.save(
@@ -151,7 +155,7 @@ class AppointmentService(
 
     /**
      * 초대 코드로 참여해요. 이미 참여 중이면 그대로 돌려주고, 거절했던 사람은 다시 참여해요.
-     * 레벨을 입력받는 중인 약속에만 들어갈 수 있어요.
+     * 레벨을 입력받는 중인 약속에만 들어갈 수 있고, 스케일이 없으면 409 `SCALE_REQUIRED`예요 (#17 제안).
      */
     @Transactional
     fun join(
@@ -163,13 +167,13 @@ class AppointmentService(
         if (me?.isJoined() == true) return toResponse(appointment, userId)
 
         requireCollecting(appointment)
+        requireScale(userId)
         val now = OffsetDateTime.now()
         if (me == null) {
             participantRepository.save(AppointmentParticipant.joined(appointment.id, userId, now))
         } else {
             me.join(now)
         }
-        // TODO(api): 스케일이 없는 사용자를 막을지 #17 결론에 맞춰 추가
         return toResponse(appointment, userId)
     }
 
@@ -434,6 +438,17 @@ class AppointmentService(
     private fun requireCollecting(appointment: Appointment) {
         if (!appointment.isCollecting()) {
             throw ApiException(ErrorCode.APPOINTMENT_NOT_COLLECTING, "appointment ${appointment.id} is ${appointment.status.value}")
+        }
+    }
+
+    /**
+     * 기준 착장 평가로 스케일이 생긴 사용자만 약속을 만들거나 새로 들어와요 (#17 제안).
+     * 스케일이 없는 참여자가 레벨을 내면 결과 계산이 실패해요 (C-8). 앱은 이 코드를 받으면 온보딩(02-0)으로 보내요.
+     * 스케일은 한 번 생기면 없어지지 않아서 제출할 때는 다시 확인하지 않아요.
+     */
+    private fun requireScale(userId: Long) {
+        if (!scaleService.hasScale(userId)) {
+            throw ApiException(ErrorCode.SCALE_REQUIRED, "user $userId has no scale")
         }
     }
 

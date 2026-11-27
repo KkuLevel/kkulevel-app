@@ -5,6 +5,7 @@ import com.kkulevel.support.TestTokens
 import org.assertj.core.api.Assertions.assertThat
 import org.hamcrest.Matchers.matchesPattern
 import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.MediaType
@@ -23,6 +24,12 @@ class AppointmentControllerTest(
     @Autowired private val jdbcTemplate: JdbcTemplate,
     @Autowired private val objectMapper: ObjectMapper,
 ) {
+    /** 약속을 만들거나 들어오려면 스케일이 있어야 해요 (#17). 스케일이 없는 사람은 [NO_SCALE]이에요 */
+    @BeforeEach
+    fun setUpScales() {
+        listOf(CREATOR, FRIEND, OTHER_FRIEND, STRANGER).forEach { saveScale(it, a = 1.0, b = 0.0) }
+    }
+
     @AfterEach
     fun cleanUp() {
         jdbcTemplate.update("DELETE FROM notifications")
@@ -321,9 +328,10 @@ class AppointmentControllerTest(
 
     @Test
     fun `스케일이 없는 참여자가 있으면 제출은 저장되고 결과는 나오지 않으며, 다시 내면 계산한다`() {
-        saveScale(CREATOR, a = 1.0, b = 0.0)
         val id = createAndGetId(CREATOR)
         join(FRIEND, inviteCodeOf(id))
+        // 입장에서 막지만(SCALE_REQUIRED), 그래도 스케일 없는 참여자가 생긴 경우예요
+        deleteScale(FRIEND)
         submitLevel(CREATOR, id, 3)
 
         submitLevel(FRIEND, id, 5).andExpect {
@@ -437,11 +445,11 @@ class AppointmentControllerTest(
 
     @Test
     fun `스케일이 없는 제출자가 있으면 결과를 내지 못하고 약속은 그대로다`() {
-        saveScale(CREATOR, a = 1.0, b = 0.0)
         val id = createAndGetId(CREATOR)
         val code = inviteCodeOf(id)
         join(FRIEND, code)
         join(OTHER_FRIEND, code)
+        deleteScale(FRIEND)
         submitLevel(CREATOR, id, 3)
         submitLevel(FRIEND, id, 4)
 
@@ -453,6 +461,28 @@ class AppointmentControllerTest(
             jsonPath("$.status") { value("collecting") }
             jsonPath("$.submitted_count") { value(2) }
         }
+    }
+
+    // 스케일 없는 사용자 (#17)
+
+    @Test
+    fun `스케일이 없으면 약속을 만들거나 새로 참여할 수 없고, 미리보기와 거절은 할 수 있다`() {
+        val id = createAndGetId(CREATOR)
+        val code = inviteCodeOf(id)
+
+        post(NO_SCALE, "/appointments", """{"title": "브런치", "starts_at": "$STARTS_AT"}""").andExpect {
+            status { isConflict() }
+            jsonPath("$.error.code") { value("SCALE_REQUIRED") }
+        }
+        join(NO_SCALE, code).andExpect {
+            status { isConflict() }
+            jsonPath("$.error.code") { value("SCALE_REQUIRED") }
+        }
+        get(NO_SCALE, "/appointments/invites/$code").andExpect { jsonPath("$.participant_count") { value(1) } }
+        post(NO_SCALE, "/appointments/$id/decline").andExpect { status { isNoContent() } }
+        // 거절했다가 다시 들어오는 것도 막아요
+        join(NO_SCALE, code).andExpect { jsonPath("$.error.code") { value("SCALE_REQUIRED") } }
+        get(CREATOR, "/appointments/$id").andExpect { jsonPath("$.participant_count") { value(1) } }
     }
 
     // 수정·취소
@@ -593,6 +623,10 @@ class AppointmentControllerTest(
         )
     }
 
+    private fun deleteScale(userId: Long) {
+        jdbcTemplate.update("DELETE FROM user_scales WHERE user_id = ?", userId)
+    }
+
     /** 보낸 순서대로 (받는 사람, 종류, 제목) */
     private fun notificationsOf(appointmentId: Long): List<Triple<Long, String, String>> =
         jdbcTemplate.query("SELECT user_id, type, title FROM notifications WHERE appointment_id = ? ORDER BY id", { rs, _ ->
@@ -662,6 +696,9 @@ class AppointmentControllerTest(
         private const val FRIEND = 2L
         private const val OTHER_FRIEND = 3L
         private const val STRANGER = 4L
+
+        /** 기준 착장 평가를 하지 않은 사용자 */
+        private const val NO_SCALE = 5L
         private const val STARTS_AT = "2026-12-05T11:30:00+09:00"
     }
 }

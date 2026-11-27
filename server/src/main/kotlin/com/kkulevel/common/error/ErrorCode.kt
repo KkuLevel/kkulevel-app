@@ -38,6 +38,7 @@ enum class ErrorCode(
     // scale
     SCALE_NOT_FITTABLE(HttpStatus.UNPROCESSABLE_CONTENT, "scale cannot be fitted"),
     SCALE_NOT_FOUND(HttpStatus.NOT_FOUND, "scale not found"),
+    SCALE_REQUIRED(HttpStatus.CONFLICT, "reference outfit rating is required first"),
     ;
 
     companion object {

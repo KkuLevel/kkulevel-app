@@ -15,7 +15,8 @@ final levelPhotoLookupProvider = Provider<LevelPhotoLookup>(
 ///
 /// 사진 관리(08)는 `mypage`의 `PhotoRepository`가 맡아요. 다른 기능 폴더를 import하지 않으려고
 /// 여기서는 `GET /photos?level=N`의 첫 장 주소만 읽어요.
-// TODO(api): 사진 모델을 shared/로 옮기면 그걸 쓰도록 바꿔요.
+// TODO(api): 지금은 사진 API가 바뀌면 여기와 mypage 두 곳을 고쳐야 해요.
+//   사진을 여러 기능이 쓰게 되면 mypage의 사진 조회와 합쳐 shared/photo/로 옮겨요.
 abstract interface class LevelPhotoLookup {
   /// 그 레벨 사진의 `image_url`. 사진이 없으면 `null`.
   Future<String?> firstImageUrl(int level);

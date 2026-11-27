@@ -3,6 +3,8 @@ package com.kkulevel.scale.service
 import com.kkulevel.common.error.ApiException
 import com.kkulevel.common.error.ErrorCode
 import com.kkulevel.scale.domain.UserScaleRepository
+import com.kkulevel.scale.dto.CommonLevelParticipant
+import com.kkulevel.scale.dto.ParticipantResultLevel
 import com.kkulevel.scale.dto.ScaleFitPair
 import com.kkulevel.support.IntegrationTest
 import org.junit.jupiter.api.BeforeEach
@@ -100,6 +102,48 @@ class ScaleServiceTest(
         assertFailsWith<ApiException> { scaleService.fit(1, pairs(4, 4, 4, 4, 4)) }
 
         assertEquals(0, userScaleRepository.count())
+    }
+
+    @Test
+    fun `저장된 스케일로 계산 예시 1의 공통 레벨과 결과 레벨을 돌려준다`() {
+        scaleService.fit(1, pairs(1, 2, 3, 4, 5))
+        scaleService.fit(2, pairs(1, 1, 2, 3, 4))
+        scaleService.fit(3, pairs(2, 3, 4, 5, 5))
+
+        val result =
+            scaleService.computeCommonLevel(
+                appointmentId = 7,
+                participants = listOf(3L, 1L, 2L).map { CommonLevelParticipant(userId = it, level = 3) },
+            )
+
+        assertEquals(7, result.appointmentId)
+        assertEquals(3.0, result.commonScore, 1e-9)
+        // 입력 순서(다, 가, 나) 그대로 돌려줘요
+        assertEquals(
+            listOf(ParticipantResultLevel(3, 4), ParticipantResultLevel(1, 3), ParticipantResultLevel(2, 2)),
+            result.results,
+        )
+    }
+
+    @Test
+    fun `스케일이 없는 참여자가 있으면 SCALE_NOT_FOUND를 던진다`() {
+        scaleService.fit(1, pairs(1, 2, 3, 4, 5))
+
+        val e =
+            assertFailsWith<ApiException> {
+                scaleService.computeCommonLevel(7, listOf(CommonLevelParticipant(1, 3), CommonLevelParticipant(63, 4)))
+            }
+
+        assertEquals(ErrorCode.SCALE_NOT_FOUND, e.errorCode)
+        assertEquals(404, e.errorCode.status.value())
+        assertEquals("user 63 has no scale", e.message)
+    }
+
+    @Test
+    fun `참여자가 없으면 INVALID_REQUEST를 던진다`() {
+        val e = assertFailsWith<ApiException> { scaleService.computeCommonLevel(7, emptyList()) }
+
+        assertEquals(ErrorCode.INVALID_REQUEST, e.errorCode)
     }
 
     @Test

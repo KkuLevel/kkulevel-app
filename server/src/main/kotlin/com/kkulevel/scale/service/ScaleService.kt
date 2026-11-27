@@ -76,7 +76,7 @@ class ScaleService(
 
     /**
      * 약속 후 피드백을 내 피드백 보정값에 반영해요 (F-4, F-5). `feedback`이 피드백을 저장한 뒤 호출해요 (internal-api §4).
-     * 같은 약속의 피드백이 두 번 반영되지 않게 막는 일은 `feedback`이 맡아요(#18 제안). `appointmentId`는 에러 메시지에만 써요.
+     * 같은 약속의 피드백이 두 번 반영되지 않게 막는 일은 `feedback`이 맡아요 (#18). `appointmentId`는 에러 메시지에만 써요.
      *
      * @throws ApiException `SCALE_NOT_FOUND`(404). 스케일이 없는 사용자일 때.
      */
@@ -96,11 +96,17 @@ class ScaleService(
         return FeedbackResult.from(scale)
     }
 
+    /**
+     * 내 스케일이 있는지 알려 줘요. 기준 착장 평가를 마친 사용자만 true예요.
+     * `appointment`가 약속 생성과 입장에서 스케일이 없는 사용자를 막을 때 호출해요 (#17).
+     */
+    fun hasScale(userId: Long): Boolean = userScaleRepository.existsById(userId)
+
     private fun notFittableMessage(pairs: List<ScaleFitPair>): String =
         when {
             pairs.size < 2 -> "at least 2 ratings are required"
             pairs.map { it.score }.distinct().size == 1 -> "all scores are identical"
             pairs.map { it.refLevel }.distinct().size == 1 -> "all reference levels are identical"
-            else -> "scores do not increase with reference level"
+            else -> "slope is below ${ScaleFitter.MIN_A}"
         }
 }

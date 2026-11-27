@@ -3,8 +3,7 @@ package com.kkulevel.scale.domain
 import kotlin.math.floor
 
 /**
- * 정책서에서 값이 아직 미정인 규칙을 한 곳에 모았어요. 지금 값은 #35의 제안이에요.
- * #35가 확정되면 이 파일만 고치면 돼요.
+ * #35에서 정한 계산 값을 한 곳에 모았어요 (정책서 C-6).
  */
 object ScalePolicy {
     const val MIN_LEVEL = 1

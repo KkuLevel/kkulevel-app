@@ -87,4 +87,38 @@ void main() {
     await pumpTestApp(tester, start: AppRoute.nickname);
     expect(find.textContaining('가입 중'), findsNothing);
   });
+
+  testWidgets('뒤로 가기로 01-A에 돌아가지 않고 안내만 보여 줌', (tester) async {
+    final app = await pumpTestApp(tester, start: AppRoute.nickname);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    expect(app.router.state.name, AppRoute.nickname.name);
+    expect(find.text('닉네임을 정하고 약관에 동의하면 다음으로 넘어가요'), findsOneWidget);
+  });
+
+  testWidgets('예상하지 못한 오류가 나도 안내를 보여 주고 다시 누를 수 있음', (tester) async {
+    await pumpTestApp(
+      tester,
+      start: AppRoute.nickname,
+      overrides: [
+        authRepositoryProvider.overrideWithValue(_BrokenAuthRepository()),
+      ],
+    );
+
+    await tester.enterText(find.byType(TextField), '꾸밈초보');
+    await tester.tap(agree());
+    await tester.pump();
+    await tapText(tester, '다음');
+
+    expect(find.text('저장하지 못했어요. 잠시 후 다시 시도해 주세요'), findsOneWidget);
+    expect(isEnabled(tester, '다음'), isTrue);
+  });
+}
+
+/// 응답 형식이 달라서 모델 변환에서 터지는 상황을 흉내 내요.
+class _BrokenAuthRepository extends _RecordingAuthRepository {
+  @override
+  Future<AuthUser> updateNickname(String nickname) async => throw TypeError();
 }

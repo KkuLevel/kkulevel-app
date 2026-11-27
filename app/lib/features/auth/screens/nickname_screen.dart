@@ -57,23 +57,40 @@ class _NicknameScreenState extends ConsumerState<NicknameScreen> {
       if (!mounted) return;
       context.goRoute(AppRoute.onboardingIntro);
     } on ApiException catch (e) {
-      if (!mounted) return;
-      final text = switch (e.code) {
+      _showMessage(switch (e.code) {
         'VALIDATION_FAILED' => '사용할 수 없는 닉네임이에요. 다른 닉네임을 입력해 주세요',
         ApiErrorCode.network || ApiErrorCode.timeout => '인터넷 연결을 확인해 주세요',
         _ => '저장하지 못했어요. 잠시 후 다시 시도해 주세요',
-      };
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(text)));
+      });
+    } catch (_) {
+      // 예상하지 못한 응답(형식이 다른 JSON 등). 버튼만 다시 켜지고 아무 안내가 없으면 멈춘 것처럼 보여요.
+      _showMessage('저장하지 못했어요. 잠시 후 다시 시도해 주세요');
     } finally {
       if (mounted) setState(() => _saving = false);
     }
   }
 
+  void _showMessage(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+  }
+
   @override
   Widget build(BuildContext context) {
     final provider = ref.watch(sessionProvider)?.provider;
+    // 로그인(세션 저장)은 이미 끝났어요. 뒤로 가서 01-A에 남으면 닉네임·약관 없이 멈추니까 막아요.
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _showMessage('닉네임을 정하고 약관에 동의하면 다음으로 넘어가요');
+      },
+      child: _buildScaffold(provider),
+    );
+  }
+
+  Widget _buildScaffold(SocialProvider? provider) {
     return Scaffold(
       body: SafeArea(
         child: Column(

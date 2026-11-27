@@ -88,7 +88,7 @@ class _ScaleBar extends StatelessWidget {
   final double position;
   final String semanticLabel;
 
-  static const _height = 56.0;
+  static const _height = 74.0;
   static const _dot = 16.0;
   static const _trackTop = 24.0;
   static const _track = 6.0;
@@ -105,7 +105,9 @@ class _ScaleBar extends StatelessWidget {
             final average = width / 2;
             final me = average + position * (average - _dot / 2);
             const dotTop = _trackTop + _track / 2 - _dot / 2;
-            const bottomTop = 40.0;
+            // '나'는 점 바로 아래, 양 끝 문구는 그 아래 줄에 둬서 차이가 커도 겹치지 않게 해요
+            const meLabelTop = 40.0;
+            const endLabelTop = 58.0;
             return SizedBox(
               height: _height,
               child: Stack(
@@ -125,16 +127,17 @@ class _ScaleBar extends StatelessWidget {
                   ),
                   const Positioned(
                     left: 0,
-                    top: bottomTop,
+                    top: endLabelTop,
                     child: Text('덜 꾸민 걸로 봄', style: AppTextStyles.tick),
                   ),
                   const Positioned(
                     right: 0,
-                    top: bottomTop,
+                    top: endLabelTop,
                     child: Text('더 꾸민 걸로 봄', style: AppTextStyles.tick),
                   ),
                   _label(
                     center: average,
+                    width: width,
                     top: 0,
                     text: '평균',
                     style: AppTextStyles.helper.copyWith(
@@ -145,7 +148,8 @@ class _ScaleBar extends StatelessWidget {
                   _dotAt(center: me, top: dotTop, filled: true),
                   _label(
                     center: me,
-                    top: bottomTop,
+                    width: width,
+                    top: meLabelTop,
                     text: '나',
                     style: AppTextStyles.helper.copyWith(
                       color: AppColors.textPrimary,
@@ -179,13 +183,15 @@ class _ScaleBar extends StatelessWidget {
     ),
   );
 
+  /// [center] 아래 가운데 정렬 글자. 막대 끝에서도 카드 밖으로 나가지 않게 [width] 안으로 맞춰요.
   Widget _label({
     required double center,
+    required double width,
     required double top,
     required String text,
     required TextStyle style,
   }) => Positioned(
-    left: center - _labelWidth / 2,
+    left: (center - _labelWidth / 2).clamp(0.0, width - _labelWidth),
     top: top,
     width: _labelWidth,
     child: Text(text, textAlign: TextAlign.center, style: style),

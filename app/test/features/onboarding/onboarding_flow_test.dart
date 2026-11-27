@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kkulevel/core/api/api_providers.dart';
 import 'package:kkulevel/core/router/app_router.dart';
+import 'package:kkulevel/features/mypage/data/photo_repository.dart';
 import 'package:kkulevel/features/onboarding/data/onboarding_models.dart';
 import 'package:kkulevel/features/onboarding/data/onboarding_repository.dart';
 import 'package:kkulevel/features/onboarding/providers/onboarding_providers.dart';
+import 'package:kkulevel/features/onboarding/widgets/scale_summary_card.dart';
 import 'package:kkulevel/shared/widgets/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -14,7 +18,9 @@ class _ScriptedOnboardingRepository implements OnboardingRepository {
   _ScriptedOnboardingRepository({this.summary, this.error});
 
   final OnboardingSummary? summary;
-  final ApiException? error;
+
+  /// 제출할 때 던질 에러 ([ApiException] 또는 예상하지 못한 오류).
+  final Object? error;
   final submitted = <Map<int, int>>[];
 
   @override
@@ -163,6 +169,52 @@ void main() {
       expect(app.router.state.name, AppRoute.onboardingRate.name);
       expect(find.text('3 / 3'), findsOneWidget);
     });
+
+    testWidgets('예상하지 못한 오류가 나도 안내를 보여 주고 02에 머묾', (tester) async {
+      final repo = _ScriptedOnboardingRepository(error: TypeError());
+      final app = await pumpTestApp(
+        tester,
+        start: AppRoute.onboardingRate,
+        overrides: [onboardingRepositoryProvider.overrideWithValue(repo)],
+      );
+
+      for (var i = 0; i < 3; i++) {
+        await pickLevel(tester, i + 1);
+        await tapText(tester, i < 2 ? '다음' : '완료');
+      }
+
+      expect(find.text('저장하지 못했어요. 잠시 후 다시 시도해 주세요'), findsOneWidget);
+      expect(app.router.state.name, AppRoute.onboardingRate.name);
+      expect(isEnabled(tester, '완료'), isTrue);
+    });
+
+    testWidgets('08-A에서 다시 매기러 오면(?from=mypage) 제출 후 08-A로 돌아감', (
+      tester,
+    ) async {
+      final repo = _ScriptedOnboardingRepository(
+        summary: const OnboardingSummary(meanOffset: 0),
+      );
+      final app = await pumpTestApp(
+        tester,
+        start: AppRoute.mypage,
+        overrides: [
+          onboardingRepositoryProvider.overrideWithValue(repo),
+          photoRepositoryProvider.overrideWithValue(FakePhotoRepository()),
+        ],
+      );
+
+      unawaited(app.router.push('/onboarding/rate?from=mypage'));
+      await tester.pumpAndSettle();
+      for (var i = 0; i < 3; i++) {
+        await pickLevel(tester, i + 1);
+        await tapText(tester, i < 2 ? '다음' : '완료');
+      }
+
+      expect(repo.submitted, hasLength(1));
+      expect(app.router.state.name, AppRoute.mypage.name);
+      expect(find.text('내 꾸밈 기준을 다시 매겼어요'), findsOneWidget);
+      expect(find.text('내 꾸밈 기준이 완성됐어요'), findsNothing);
+    });
   });
 
   group('02-9 온보딩 완료', () {
@@ -182,6 +234,22 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.textContaining('평균 2점 높게'), findsOneWidget);
+    });
+
+    testWidgets('차이가 커도 "나" 표시가 끝 문구와 겹치지 않고 카드 안에 있음', (tester) async {
+      final app = await pumpTestApp(tester, start: AppRoute.login);
+      app.container
+          .read(onboardingSummaryProvider.notifier)
+          .set(const OnboardingSummary(meanOffset: 4));
+      app.router.goNamed(AppRoute.onboardingDone.name);
+      await tester.pumpAndSettle();
+
+      final card = tester.getRect(find.byType(ScaleSummaryCard));
+      final me = tester.getRect(find.text('나'));
+      final end = tester.getRect(find.text('더 꾸민 걸로 봄'));
+
+      expect(me.right, lessThanOrEqualTo(card.right));
+      expect(me.overlaps(end), isFalse);
     });
 
     testWidgets('[첫 약속 만들기] → 04, [홈으로] → 03', (tester) async {

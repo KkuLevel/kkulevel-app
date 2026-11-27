@@ -86,7 +86,15 @@ GoRouter createRouter({String initialLocation = '/login'}) {
         AppRoute.onboardingIntro,
         (_) => const OnboardingIntroScreen(),
         routes: [
-          _route(AppRoute.onboardingRate, (_) => const OnboardingRateScreen()),
+          _route(
+            AppRoute.onboardingRate,
+            (s) => OnboardingRateScreen(
+              // 08-A [기준 레벨 다시 매기기]는 ?from=mypage로 들어와요
+              fromMypage:
+                  s.uri.queryParameters['from'] ==
+                  OnboardingRateScreen.fromMypageQuery,
+            ),
+          ),
           _route(AppRoute.onboardingDone, (_) => const OnboardingDoneScreen()),
         ],
       ),

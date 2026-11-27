@@ -46,8 +46,8 @@ class ScaleServiceTest(
         scaleService.fit(3, pairs(2, 3, 4, 5, 5))
 
         assertStored(1, 1.0, 0.0)
-        assertStored(2, 0.8, -0.2)
-        assertStored(3, 0.8, 1.4)
+        assertStored(2, 13.0 / 15, -0.4)
+        assertStored(3, 13.0 / 15, 1.2)
     }
 
     @Test
@@ -55,8 +55,8 @@ class ScaleServiceTest(
         val result = scaleService.fit(42, pairs(1, 1, 2, 3, 4))
 
         assertEquals(42, result.userId)
-        assertEquals(0.8, result.a, 1e-9)
-        assertEquals(-0.2, result.b, 1e-9)
+        assertEquals(13.0 / 15, result.a, 1e-9)
+        assertEquals(-0.4, result.b, 1e-9)
         assertEquals(0.0, result.feedbackOffset)
     }
 
@@ -69,7 +69,7 @@ class ScaleServiceTest(
         scaleService.fit(1, pairs(2, 3, 4, 5, 5))
 
         // assertStored가 feedback_offset이 0인지도 확인해요
-        assertStored(1, 0.8, 1.4)
+        assertStored(1, 13.0 / 15, 1.2)
         assertEquals(1, userScaleRepository.count())
     }
 
@@ -90,7 +90,7 @@ class ScaleServiceTest(
         assertEquals(ErrorCode.SCALE_NOT_FITTABLE, e.errorCode)
         assertEquals(422, e.errorCode.status.value())
         assertEquals("all scores are identical", e.message)
-        assertStored(1, 0.8, -0.2)
+        assertStored(1, 13.0 / 15, -0.4)
     }
 
     @Test

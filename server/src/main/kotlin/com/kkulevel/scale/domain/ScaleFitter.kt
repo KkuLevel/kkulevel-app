@@ -1,7 +1,9 @@
 package com.kkulevel.scale.domain
 
 /**
- * (기준 레벨 x, 내 점수 y) 쌍에 최소제곱으로 `y = a·x + b`를 맞춰요 (정책서 S-6).
+ * (기준 레벨 x, 내 점수 y) 쌍에 수축 최소제곱으로 `y = a·x + b`를 맞춰요 (정책서 S-6, #44).
+ *
+ * `a = (Sxy + λ) / (Sxx + λ)`, `b = ȳ − a·x̄`예요. λ가 0이면 최소제곱과 같고, 클수록 a가 1에 가까워져요.
  *
  * 학습할 수 없으면 null을 돌려줘요.
  * - 내 점수가 전부 같을 때 (S-8)
@@ -10,6 +12,9 @@ package com.kkulevel.scale.domain
  *   a가 0에 가까우면 값이 1~5를 크게 벗어나고 음수면 레벨 순서가 뒤집혀요.
  */
 object ScaleFitter {
+    /** a를 1 쪽으로 당기는 정도예요 (#44). */
+    const val LAMBDA = 5.0
+
     /** 학습을 받아 주는 a의 하한이에요 (#20). */
     const val MIN_A = 0.3
 
@@ -36,7 +41,7 @@ object ScaleFitter {
         // 입력이 1~5 정수라 분산이 0이 아니면 0.1 이상이에요. 오차 때문에 0이 아닌 값이 나와도 거를 수 있게 비교해요
         if (sxx < EPSILON || syy < EPSILON) return null
 
-        val a = sxy / sxx
+        val a = (sxy + LAMBDA) / (sxx + LAMBDA)
         // a가 딱 0.3일 때 계산 오차로 0.29999…가 나와도 받아 줘요
         if (a < MIN_A - EPSILON) return null
         return Line(a = a, b = meanY - a * meanX)

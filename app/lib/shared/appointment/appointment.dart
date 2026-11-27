@@ -190,6 +190,33 @@ class InvitePreview {
   final ParticipantStatus? myStatus;
 }
 
+/// `GET /appointments/{id}/result` (06). 내 결과만 있어요 (A-9).
+///
+/// 결과 레벨은 공통 레벨을 내 스케일로 되돌린 값이라, 같은 약속이어도 사람마다 달라요 (C-5).
+/// 다른 참여자의 결과 레벨은 서버가 보내지 않아요.
+///
+/// ```json
+/// { "result_level": 4, "participant_count": 3 }
+/// ```
+class AppointmentResult {
+  const AppointmentResult({
+    required this.resultLevel,
+    required this.participantCount,
+  });
+
+  factory AppointmentResult.fromJson(Map<String, dynamic> json) =>
+      AppointmentResult(
+        resultLevel: json['result_level'] as int?,
+        participantCount: json['participant_count'] as int? ?? 0,
+      );
+
+  /// 1~5. 내가 레벨을 내지 않았는데 결과가 나왔으면 `null`이에요 (#36).
+  final int? resultLevel;
+
+  /// 결과 계산에 들어간 인원. 전원이 제출했으면 참여 인원과 같아요.
+  final int participantCount;
+}
+
 /// 약속 날짜와 시각: "11.7 (토) 오후 1:00" (Figma 카드 메타 정보).
 String formatAppointmentDateTime(DateTime dateTime) =>
     '${formatAppointmentDate(dateTime)} ${formatAppointmentTime(dateTime)}';

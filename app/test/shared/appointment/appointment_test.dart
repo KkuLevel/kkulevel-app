@@ -184,5 +184,58 @@ void main() {
       );
       expect(await codeOf(2), 'DNG24H');
     });
+
+    test('결과는 결과가 나온 약속에서만 보고, 입력받는 중이면 409', () async {
+      // 을지로 저녁: 나 4, 만든 사람 4
+      final result = await repo.fetchResult(3);
+      expect(result.resultLevel, 4);
+      expect(result.participantCount, 2);
+
+      await expectLater(
+        repo.fetchResult(1),
+        throwsA(
+          isA<ApiException>().having(
+            (e) => e.code,
+            'code',
+            AppointmentErrorCode.notResulted,
+          ),
+        ),
+      );
+    });
+
+    test('레벨을 내지 않고 결과가 나온 약속은 내 결과가 없고, 계산 인원에서 빠진다', () async {
+      repo.addSample(
+        id: 9,
+        title: '미제출',
+        startsAt: DateTime.now(),
+        inviteCode: 'NOSUB9',
+        creator: 2,
+        levels: {2: 2, 3: 5, 1: null},
+        status: AppointmentStatus.resulted,
+      );
+
+      final result = await repo.fetchResult(9);
+      expect(result.resultLevel, isNull);
+      expect(result.participantCount, 2);
+    });
+  });
+
+  group('결과 모델', () {
+    test('내 결과 레벨과 계산 인원을 읽고, 레벨이 없으면 null', () {
+      final result = AppointmentResult.fromJson({
+        'result_level': 4,
+        'participant_count': 3,
+      });
+      expect(result.resultLevel, 4);
+      expect(result.participantCount, 3);
+
+      expect(
+        AppointmentResult.fromJson({
+          'result_level': null,
+          'participant_count': 2,
+        }).resultLevel,
+        isNull,
+      );
+    });
   });
 }

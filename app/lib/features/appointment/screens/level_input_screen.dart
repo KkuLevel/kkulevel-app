@@ -11,6 +11,7 @@ import '../../../shared/widgets/widgets.dart';
 import '../providers/level_photo_provider.dart';
 import '../widgets/appointment_parts.dart';
 import '../widgets/appointment_texts.dart';
+import '../widgets/level_photo_card.dart';
 
 /// 05 레벨 입력
 ///
@@ -86,7 +87,16 @@ class _LevelInputScreenState extends ConsumerState<LevelInputScreen> {
               const SizedBox(height: AppSpacing.xxl),
               const Text('이번 약속에 얼마나 꾸미고 갈까?', style: AppTextStyles.title),
               const SizedBox(height: AppSpacing.l),
-              _LevelImage(level: level),
+              LevelPhotoCard(
+                level: level,
+                photoUrl: level == null
+                    ? null
+                    : ref.watch(levelPhotoUrlProvider(level)).value,
+                emptyTitle: level == null ? '레벨을 골라 주세요' : '내 기준 Lv $level 착장',
+                emptySubtitle: level == null
+                    ? '슬라이더를 움직이면 사진이 바뀌어요'
+                    : '레벨 사진을 등록하면 여기에 보여요',
+              ),
               const SizedBox(height: AppSpacing.xl),
               _ScoreLine(level: level),
               const SizedBox(height: AppSpacing.l),
@@ -129,66 +139,6 @@ class _LevelInputScreenState extends ConsumerState<LevelInputScreen> {
           ],
         ),
       ],
-    );
-  }
-}
-
-/// 슬라이더 값에 맞춘 내 Lv N 사진. 없으면 그 레벨의 기준 착장 자리를 보여 줘요 (P-4).
-class _LevelImage extends ConsumerWidget {
-  const _LevelImage({required this.level});
-
-  final int? level;
-
-  static const _height = 200.0;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final level = this.level;
-    final photoUrl = level == null
-        ? null
-        : ref.watch(levelPhotoUrlProvider(level)).value;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(AppRadius.image),
-      child: SizedBox(
-        height: _height,
-        width: double.infinity,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            if (photoUrl != null)
-              AppAuthImage(url: photoUrl, height: _height)
-            else
-              ColoredBox(
-                color: AppColors.surfaceMuted,
-                child: Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        level == null ? '레벨을 골라 주세요' : '내 기준 Lv $level 착장',
-                        style: AppTextStyles.body,
-                      ),
-                      const SizedBox(height: AppSpacing.xs),
-                      Text(
-                        level == null
-                            ? '슬라이더를 움직이면 사진이 바뀌어요'
-                            : '레벨 사진을 등록하면 여기에 보여요',
-                        style: AppTextStyles.helper,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            // TODO(api): 내 사진이 없으면 온보딩 기준 착장 중 그 레벨에 가까운 것 (기준 착장 API가 생기면)
-            if (level != null)
-              Positioned(
-                left: AppSpacing.l,
-                top: AppSpacing.l,
-                child: AppBadge(label: 'Lv $level'),
-              ),
-          ],
-        ),
-      ),
     );
   }
 }

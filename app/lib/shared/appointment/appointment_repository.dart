@@ -34,6 +34,10 @@ abstract final class AppointmentErrorCode {
 
   /// 404. 없는 초대 코드
   static const inviteCodeNotFound = 'INVITE_CODE_NOT_FOUND';
+
+  /// 409. 결과가 아직 나오지 않은 약속의 결과를 봄
+  // TODO(api): 서버 결과 API(`GET /appointments/{id}/result`)를 만들 때 같은 코드로 추가해요.
+  static const notResulted = 'APPOINTMENT_NOT_RESULTED';
 }
 
 /// 약속 API (#52). 실패하면 `ApiException`을 던져요. 에러 코드는 [AppointmentErrorCode].
@@ -73,6 +77,10 @@ abstract interface class AppointmentRepository {
 
   /// PUT /appointments/{id}/my-level `{level}`. 처음 제출과 수정이 같아요.
   Future<AppointmentDetail> submitLevel(int id, int level);
+
+  /// GET /appointments/{id}/result → 내 결과 레벨과 계산 인원.
+  /// 결과가 나오기 전이면 409 [AppointmentErrorCode.notResulted].
+  Future<AppointmentResult> fetchResult(int id);
 }
 
 class ApiAppointmentRepository implements AppointmentRepository {
@@ -135,6 +143,10 @@ class ApiAppointmentRepository implements AppointmentRepository {
   Future<AppointmentDetail> submitLevel(int id, int level) async => _detail(
     await _api.put('/appointments/$id/my-level', data: {'level': level}),
   );
+
+  @override
+  Future<AppointmentResult> fetchResult(int id) =>
+      _api.getObject('/appointments/$id/result', AppointmentResult.fromJson);
 
   static AppointmentDetail _detail(Object? body) =>
       ApiClient.parseObject(body, AppointmentDetail.fromJson);
@@ -379,6 +391,26 @@ class FakeAppointmentRepository implements AppointmentRepository {
     _requireCollecting(a);
     mine.level = level;
     return _detail(a);
+  }
+
+  @override
+  Future<AppointmentResult> fetchResult(int id) async {
+    final a = _get(id);
+    final mine = _requireJoined(a);
+    if (a.status != AppointmentStatus.resulted &&
+        a.status != AppointmentStatus.done) {
+      throw _error(409, AppointmentErrorCode.notResulted);
+    }
+    // 가짜 스케일은 모두 a=1, b=0이라, 결과 레벨은 제출한 레벨 평균을 반올림한 값이에요
+    // (internal-api §2의 가짜 Service와 같아요). 레벨을 내지 않은 사람은 결과가 없어요.
+    final levels = [for (final m in a.joined) ?m.level];
+    final common = levels.isEmpty
+        ? null
+        : (levels.reduce((x, y) => x + y) / levels.length + 0.5).floor();
+    return AppointmentResult(
+      resultLevel: mine.level == null ? null : common,
+      participantCount: levels.length,
+    );
   }
 
   AppointmentDetail _detail(_FakeAppointment a) => AppointmentDetail(

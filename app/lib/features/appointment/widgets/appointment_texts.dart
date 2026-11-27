@@ -28,6 +28,7 @@ String appointmentErrorText(Object error) {
   if (error is! ApiException) return '잠시 후 다시 시도해 주세요';
   return switch (error.code) {
     AppointmentErrorCode.notFound => '없는 약속이에요',
+    AppointmentErrorCode.scaleRequired => '기준 착장 평가를 먼저 해 주세요',
     AppointmentErrorCode.forbidden => '참여 중인 약속이 아니에요',
     AppointmentErrorCode.notCollecting => '레벨을 받는 중인 약속이 아니에요',
     AppointmentErrorCode.alreadyCancelled => '이미 취소된 약속이에요',

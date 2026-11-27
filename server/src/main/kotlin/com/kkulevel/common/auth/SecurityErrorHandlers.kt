@@ -8,13 +8,12 @@ import org.springframework.http.HttpHeaders
 import org.springframework.http.MediaType
 import org.springframework.security.access.AccessDeniedException
 import org.springframework.security.core.AuthenticationException
-import org.springframework.security.oauth2.server.resource.InvalidBearerTokenException
 import org.springframework.security.web.AuthenticationEntryPoint
 import org.springframework.security.web.access.AccessDeniedHandler
 import org.springframework.stereotype.Component
 import tools.jackson.databind.ObjectMapper
 
-/** 토큰이 없거나 유효하지 않을 때 401과 우리 에러 형식을 돌려줘요. */
+/** 토큰(세션 ID)이 없거나 유효하지 않을 때 401과 우리 에러 형식을 돌려줘요. */
 @Component
 class ApiAuthenticationEntryPoint(
     private val objectMapper: ObjectMapper,
@@ -24,10 +23,12 @@ class ApiAuthenticationEntryPoint(
         response: HttpServletResponse,
         authException: AuthenticationException,
     ) {
+        // 헤더를 보냈는데 401이면 없는·만료된·폐기된 세션이거나 형식이 틀린 경우예요
         val message =
-            when (authException) {
-                is InvalidBearerTokenException -> "invalid or expired token"
-                else -> ErrorCode.UNAUTHORIZED.defaultMessage
+            if (request.getHeader(HttpHeaders.AUTHORIZATION) != null) {
+                "invalid or expired token"
+            } else {
+                ErrorCode.UNAUTHORIZED.defaultMessage
             }
         response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer")
         writeError(response, objectMapper, ErrorResponse.of(ErrorCode.UNAUTHORIZED, message), ErrorCode.UNAUTHORIZED)

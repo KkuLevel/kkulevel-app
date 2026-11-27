@@ -16,11 +16,13 @@ import '../../core/push/fake_push_messaging.dart';
 ///
 /// 알림 권한은 이미 허용한 상태라 04-C 없이 바로 다음 화면으로 가요.
 /// [askNotification]을 켜면 첫 약속처럼 04-C를 거쳐요.
+/// 레벨 사진은 기본으로 하나도 없어요. 있게 하려면 [photoLookup]을 넘겨요.
 Future<({GoRouter router, FakeAppointmentRepository repo})> pumpAppointmentApp(
   WidgetTester tester,
   String location, {
   FakeAppointmentRepository? repo,
   bool askNotification = false,
+  LevelPhotoLookup photoLookup = const NoLevelPhotoLookup(),
 }) async {
   SharedPreferences.setMockInitialValues({});
   // Figma 프레임과 같은 393×852 화면. 기본 800×600이면 긴 목록의 아래쪽을 그리지 않아요
@@ -35,7 +37,7 @@ Future<({GoRouter router, FakeAppointmentRepository repo})> pumpAppointmentApp(
       overrides: [
         routerProvider.overrideWithValue(router),
         appointmentRepositoryProvider.overrideWithValue(fake),
-        levelPhotoLookupProvider.overrideWithValue(const NoLevelPhotoLookup()),
+        levelPhotoLookupProvider.overrideWithValue(photoLookup),
         pushMessagingProvider.overrideWithValue(
           FakePushMessaging(
             current: askNotification

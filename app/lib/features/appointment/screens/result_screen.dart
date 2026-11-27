@@ -1,24 +1,265 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/router/app_route.dart';
-import '../../../shared/widgets/placeholder_screen.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../shared/appointment/appointment.dart';
+import '../../../shared/appointment/appointment_providers.dart';
+import '../../../shared/widgets/widgets.dart';
+import '../providers/appointment_result_provider.dart';
+import '../providers/level_photo_provider.dart';
+import '../widgets/appointment_parts.dart';
+import '../widgets/appointment_texts.dart';
+import '../widgets/level_photo_card.dart';
 
 /// 06 결과
-class ResultScreen extends StatelessWidget {
+///
+/// 내 스케일로 바꾼 결과 레벨, 그 레벨의 내 사진, 계산에 들어간 인원수만 보여 줘요 (A-9).
+/// 결과 레벨은 같은 약속이어도 사람마다 달라요 (C-5). 다른 참여자의 레벨이나 결과는 서버가 보내지 않아요 (A-8).
+class ResultScreen extends ConsumerWidget {
   const ResultScreen({super.key, required this.appointmentId});
 
   final int appointmentId;
 
   @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final appointment = ref.watch(appointmentProvider(appointmentId));
+    return Scaffold(
+      appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.close),
+          tooltip: '닫기',
+          onPressed: () => _close(context),
+        ),
+        title: const Text('결과'),
+        centerTitle: false,
+      ),
+      body: AppointmentLoader(
+        value: appointment,
+        onRetry: () => refreshAppointments(ref, id: appointmentId),
+        builder: (a) => switch (a.status) {
+          AppointmentStatus.resulted ||
+          AppointmentStatus.done => _ResultBody(appointment: a),
+          _ => _NoResult(appointment: a),
+        },
+      ),
+    );
+  }
+}
+
+/// 들어온 화면(홈, 10 상세)으로 돌아가요. 돌아갈 곳이 없으면 홈으로 가요.
+void _close(BuildContext context) {
+  if (context.canPop()) {
+    context.pop();
+  } else {
+    context.goRoute(AppRoute.home);
+  }
+}
+
+class _ResultBody extends ConsumerWidget {
+  const _ResultBody({required this.appointment});
+
+  final AppointmentDetail appointment;
+
+  /// 결과 숫자 (Figma 06의 큰 "4").
+  static final _levelStyle = AppTextStyles.display.copyWith(
+    fontSize: 96,
+    height: 1.15,
+  );
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final result = ref.watch(appointmentResultProvider(appointment.id));
+    return switch (result) {
+      AsyncValue(:final value?, hasValue: true) => _content(context, value),
+      AsyncValue(:final error?) => ErrorRetry(
+        message: appointmentErrorText(error),
+        onRetry: () =>
+            ref.invalidate(appointmentResultProvider(appointment.id)),
+      ),
+      _ => const Center(child: CircularProgressIndicator()),
+    };
+  }
+
+  Widget _content(BuildContext context, AppointmentResult result) {
+    final level = result.resultLevel;
+    return Column(
+      children: [
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.screenHorizontal,
+              AppSpacing.xl,
+              AppSpacing.screenHorizontal,
+              AppSpacing.xl,
+            ),
+            children: [
+              Text(
+                '${appointment.title} · '
+                '${formatAppointmentDateTime(appointment.startsAt)}',
+                style: AppTextStyles.caption,
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: AppSpacing.xxxl),
+              if (level != null) ...[
+                const Text(
+                  '오늘은 너 기준',
+                  style: AppTextStyles.title,
+                  textAlign: TextAlign.center,
+                ),
+                Text('$level', style: _levelStyle, textAlign: TextAlign.center),
+                Text(
+                  '꾸밈 레벨 (1~5) · ${levelLabels[level]}',
+                  style: AppTextStyles.body,
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: AppSpacing.xxxl),
+                _MyLevelPhoto(level: level),
+              ] else ...[
+                const Text(
+                  '레벨을 입력하지 않아서\n내 결과가 없어요',
+                  style: AppTextStyles.title,
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: AppSpacing.m),
+                const Text(
+                  '결과는 레벨을 입력한 사람에게만 보여요',
+                  style: AppTextStyles.body,
+                  textAlign: TextAlign.center,
+                ),
+              ],
+              const SizedBox(height: AppSpacing.xxl),
+              Center(
+                child: _InfoPill('참여자 ${result.participantCount}명 기준으로 계산했어요'),
+              ),
+            ],
+          ),
+        ),
+        BottomActions(
+          children: [
+            AppPrimaryButton(label: '확인', onPressed: () => _close(context)),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// 결과 레벨의 내 사진. 없으면 자리 표시와 [내 사진 등록하기] → 08-C (그 레벨 칸).
+class _MyLevelPhoto extends ConsumerWidget {
+  const _MyLevelPhoto({required this.level});
+
+  final int level;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final photo = ref.watch(levelPhotoUrlProvider(level));
+    final url = photo.value;
+    return Column(
+      children: [
+        LevelPhotoCard(
+          level: level,
+          photoUrl: url,
+          height: 270,
+          emptyTitle: '내 Lv $level 사진이 아직 없어요',
+          emptySubtitle: '마이페이지에서 등록하면 여기에 보여요',
+        ),
+        if (photo.hasValue && url == null) ...[
+          const SizedBox(height: AppSpacing.s),
+          TextButton(
+            onPressed: () => context.pushNamed(
+              AppRoute.photoSource.name,
+              queryParameters: {'level': '$level'},
+            ),
+            child: const Text('내 사진 등록하기'),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// "참여자 3명 기준으로 계산했어요" 회색 알약.
+class _InfoPill extends StatelessWidget {
+  const _InfoPill(this.text);
+
+  final String text;
+
+  @override
   Widget build(BuildContext context) {
-    // TODO: 화면 구현 (placeholder)
-    return PlaceholderScreen(
-      route: AppRoute.result,
-      appointmentId: appointmentId,
-      note: '담당 최서준 · "오늘은 너 기준 4". 결과 푸시를 탭하면 여기로.',
-      links: const [
-        PlaceholderLink('홈으로', AppRoute.home, replace: true),
-        PlaceholderLink('다음 날 피드백', AppRoute.feedback),
+    return DecoratedBox(
+      decoration: const ShapeDecoration(
+        color: AppColors.chipBackground,
+        shape: StadiumBorder(),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.l,
+          vertical: AppSpacing.s,
+        ),
+        child: Text(text, style: AppTextStyles.label),
+      ),
+    );
+  }
+}
+
+/// 결과가 아직 없는 약속(입력받는 중, 취소)으로 들어왔을 때.
+class _NoResult extends StatelessWidget {
+  const _NoResult({required this.appointment});
+
+  final AppointmentDetail appointment;
+
+  @override
+  Widget build(BuildContext context) {
+    final collecting = appointment.isCollecting;
+    final params = {'appointmentId': '${appointment.id}'};
+    return Column(
+      children: [
+        Expanded(
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.screenHorizontal),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    closedNotice(appointment.status) ?? '아직 결과가 나오지 않았어요',
+                    style: AppTextStyles.title,
+                    textAlign: TextAlign.center,
+                  ),
+                  if (collecting) ...[
+                    const SizedBox(height: AppSpacing.m),
+                    const Text(
+                      '참여자가 모두 레벨을 입력하면 결과가 나와요',
+                      style: AppTextStyles.body,
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+        BottomActions(
+          children: [
+            if (collecting)
+              AppPrimaryButton(
+                label: appointment.mySubmitted ? '입력 현황 보기' : '레벨 입력하기',
+                onPressed: () => context.goRoute(
+                  appointment.mySubmitted
+                      ? AppRoute.levelWaiting
+                      : AppRoute.levelInput,
+                  params: params,
+                ),
+              )
+            else
+              AppPrimaryButton(
+                label: '홈으로',
+                onPressed: () => context.goRoute(AppRoute.home),
+              ),
+          ],
+        ),
       ],
     );
   }

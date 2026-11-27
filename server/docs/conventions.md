@@ -53,7 +53,7 @@ Initializr 결과에 더한 것:
 
 ```sh
 cd server
-cp .env.example .env                           # 처음 한 번. JWT_SECRET을 채워요
+cp .env.example .env                           # 처음 한 번. 값을 채워요
 docker compose -f compose.local.yml up -d      # 로컬 PostgreSQL
 ./gradlew bootRun     # 로컬 실행 (local 프로필, server/.env를 읽어요)
 ./gradlew check       # 린트 + 테스트. PR을 올리기 전에 통과해야 해요
@@ -71,7 +71,7 @@ server/src/main/kotlin/com/kkulevel/
 ├── KkulevelApplication.kt
 ├── common/                 # 모든 기능이 쓰는 기반
 │   ├── config/             #   Security, OpenAPI, 환경 변수(KkulevelProperties)
-│   ├── auth/               #   JWT 검증, @LoginUser
+│   ├── auth/               #   로그인 세션(발급·폐기, Bearer 헤더), @LoginUser
 │   ├── dto/                #   ItemsResponse
 │   └── error/              #   ApiException, ErrorCode, 전역 예외 처리
 └── <기능>/
@@ -113,7 +113,7 @@ appointment/
 
 | 기능 패키지 | 맡는 것 | 쓰기 담당 테이블 (PLAN §6) | 담당 |
 |---|---|---|---|
-| `auth` | 가입, 로그인, 토큰 발급, 내 정보 | `users` | 김준엽 |
+| `auth` | 가입, 로그인, 세션 발급·폐기, 내 정보 | `users`, `spring_session` | 김준엽 |
 | `onboarding` | 기준 착장 조회, 평가 저장 | `reference_outfits`, `onboarding_ratings`, `level_labels` | 김준엽 |
 | `appointment` | 약속 CRUD, 초대 코드, 레벨 입력, 결과 | `appointments`, `appointment_participants` | 최서준 |
 | `scale` | 스케일 학습, 공통 레벨 계산, 피드백 보정 | `user_scales` | 이종원 |
@@ -284,9 +284,11 @@ API를 추가하거나 바꾸면 앱 담당자가 알 수 있게 PR 설명에 �
 
 ## 5. 인증과 권한
 
-- `/auth/**`, `/actuator/health`, Swagger 경로(`/swagger-ui/**`, `/v3/api-docs/**`)를 뺀 모든 API는 토큰이 필요해요. 새 API는 기본적으로 인증이 걸려요.
-- 토큰은 `auth` 기능만 발급해요. HS256으로 서명하고, `sub`는 `user_id`(숫자), `exp`는 꼭 넣어요. 서명 키는 `common/auth/JwtConfig.kt`의 `jwtSecretKey` 빈을 그대로 써요.
-- 토큰이 없거나, 서명이 다르거나, 만료됐거나, `exp`가 없거나, `sub`가 숫자가 아니면 401(`UNAUTHORIZED`)이에요.
+- 로그인(`/auth/oauth/**`), `/actuator/health`, Swagger 경로(`/swagger-ui/**`, `/v3/api-docs/**`)를 뺀 모든 API는 토큰이 필요해요. 새 API는 기본적으로 인증이 걸려요. 로그아웃처럼 로그인한 사람이 부르는 `/auth` API도 인증이 필요해요.
+- 토큰은 **서버 세션 ID**예요 (Spring Session JDBC, `spring_session` 테이블). 앱은 로그인 응답의 `access_token`을 `Authorization: Bearer <access_token>`으로 보내요. 쿠키는 쓰지 않아요.
+- 세션은 `auth` 기능만 만들고 지워요. `common/auth/SessionTokenService`의 `issue(userId)`(로그인), `revoke(sessionId)`(로그아웃), `revokeAll(userId)`(탈퇴)를 써요. 로그인할 때마다 새 세션을 만들어요.
+- 세션은 14일 동안 쓰지 않거나(`spring.session.timeout`), 로그인한 지 30일이 지나면(`kkulevel.session.absolute-timeout`) 끝나요.
+- 토큰이 없거나, 없는·만료된·폐기된 세션이거나, 헤더 형식이 틀리면 401(`UNAUTHORIZED`)이에요.
 - 로그인한 사용자는 Controller 파라미터 `@LoginUser userId: Long`으로 받아요. **요청 본문이나 쿼리로 받은 `user_id`를 믿지 않아요.**
 - "내 것인지", "이 약속의 참여자인지"는 Service에서 확인하고, 아니면 403을 내요.
 - **다른 참여자의 `selected_level`은 어떤 응답에도 넣지 않아요** (PLAN §3). 화면에서 숨기는 걸로는 부족해서 응답 DTO에 필드를 두지 않는 방식으로 막아요. 참여자 목록 DTO에는 제출 여부(`submitted`)만 넣어요.
@@ -346,8 +348,7 @@ class LevelPhoto(
 
 | 환경 변수 | 용도 |
 |---|---|
-| `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | PostgreSQL 접속 |
-| `JWT_SECRET` | 토큰 서명 |
+| `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | PostgreSQL 접속 (로그인 세션도 여기에 저장해요) |
 | `FCM_CREDENTIALS_PATH` | Firebase 서비스 계정 키 파일 위치 |
 | `PHOTO_DIR` | 사진 저장 폴더 |
 
@@ -378,7 +379,7 @@ class LevelPhoto(
   ```
 
 - API 테스트의 DB는 H2가 아니라 **실제 PostgreSQL**(Testcontainers)을 써요. `CHECK` 제약, `timestamptz`, Flyway 마이그레이션이 VM과 똑같이 동작해야 해서예요. 컨테이너 설정은 뼈대의 공통 테스트 설정 하나에 두고, 테스트마다 따로 띄우지 않아요.
-- API 테스트 클래스에는 `@IntegrationTest`(`src/test/kotlin/com/kkulevel/support/`)만 붙여요. 앱, MockMvc, PostgreSQL 컨테이너를 모든 테스트가 같이 써요. 인증이 필요한 API는 `TestTokens.bearer(userId)`로 토큰을 만들어 `Authorization` 헤더에 넣어요.
+- API 테스트 클래스에는 `@IntegrationTest`(`src/test/kotlin/com/kkulevel/support/`)만 붙여요. 앱, MockMvc, PostgreSQL 컨테이너를 모든 테스트가 같이 써요. 인증이 필요한 API는 `TestTokens.bearer(userId)`로 토큰을 만들어 `Authorization` 헤더에 넣어요. 실제 로그인과 같은 방식으로 그 사용자의 세션을 만들어 줘요.
 
   ```kotlin
   @IntegrationTest

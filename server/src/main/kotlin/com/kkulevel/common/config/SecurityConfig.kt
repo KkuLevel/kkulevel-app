@@ -53,6 +53,9 @@ class SecurityConfig(
             listOf(
                 // 로그인만 열어요. 로그아웃(/auth/logout)처럼 로그인한 사람이 부르는 auth API는 인증이 필요해요
                 "/auth/oauth/**",
+                // 이메일 가입·로그인 (01-B, 01-A)
+                "/auth/signup",
+                "/auth/login",
                 "/actuator/health",
                 "/swagger-ui.html",
                 "/swagger-ui/**",

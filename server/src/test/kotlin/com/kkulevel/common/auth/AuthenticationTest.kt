@@ -129,9 +129,9 @@ class AuthenticationTest(
 
     @Test
     fun `로그인 경로는 토큰 없이 열려 있다`() {
-        // 아직 로그인 API가 없어서 404예요. 401이 아니면 인증 없이 통과한 거예요
+        // 바디가 없어서 400이에요. 401이 아니면 인증 없이 통과한 거예요
         mockMvc.post("/auth/oauth/kakao").andExpect {
-            status { isNotFound() }
+            status { isBadRequest() }
         }
     }
 

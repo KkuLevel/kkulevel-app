@@ -31,6 +31,8 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-security")
     // 로그인 세션을 PostgreSQL에 저장해요. 세션 ID를 Authorization: Bearer 헤더로 주고받아요 (common/auth)
     implementation("org.springframework.boot:spring-boot-starter-session-jdbc")
+    // 카카오·구글 ID Token 검증 (NimbusJwtDecoder). 우리 서비스 토큰(세션)에는 쓰지 않아요
+    implementation("org.springframework.security:spring-security-oauth2-jose")
     implementation("org.springframework.boot:spring-boot-starter-validation")
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
     implementation("org.flywaydb:flyway-database-postgresql")

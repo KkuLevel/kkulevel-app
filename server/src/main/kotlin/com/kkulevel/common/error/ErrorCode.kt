@@ -18,6 +18,13 @@ enum class ErrorCode(
     METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "method not allowed"),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "internal server error"),
 
+    // auth
+    AUTH_PROVIDER_UNSUPPORTED(HttpStatus.BAD_REQUEST, "login provider is not supported"),
+    AUTH_PROVIDER_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "login provider is unavailable"),
+    AUTH_ID_TOKEN_INVALID(HttpStatus.UNAUTHORIZED, "id token is invalid"),
+    AUTH_INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "email or password is incorrect"),
+    AUTH_EMAIL_TAKEN(HttpStatus.CONFLICT, "email is already registered"),
+
     // appointment
     APPOINTMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "appointment not found"),
     APPOINTMENT_FORBIDDEN(HttpStatus.FORBIDDEN, "access to this appointment is denied"),

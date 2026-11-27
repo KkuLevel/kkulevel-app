@@ -4,3 +4,9 @@ kkulevel:
     credentials-path: build/test-fcm.json
   photo:
     dir: build/test-photos
+  # 테스트용 ID Token의 aud (support/TestIdTokens). 발급자와 키 주소는 application.yml 값을 써요
+  oauth:
+    kakao:
+      client-ids: test-kakao-app-key
+    google:
+      client-ids: test-google-client-id

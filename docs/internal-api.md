@@ -75,7 +75,7 @@
 
 `ScaleService.computeCommonLevel(participants)` (예전: `POST /internal/common-level`)
 
-참여자 전원이 제출하면 호출해요. scale은 DB에 쓰지 않고 계산 결과만 돌려줘요. 저장은 appointment가 해요.
+참여 중인 참여자 전원이 제출하거나, 약속을 만든 사람이 결과를 내면(#36) 제출한 참여자만 넣어 호출해요. scale은 DB에 쓰지 않고 계산 결과만 돌려줘요. 저장은 appointment가 해요.
 
 입력:
 

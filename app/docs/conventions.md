@@ -46,7 +46,9 @@ app/lib/
 │   ├── router/                #   AppRoute(화면 목록), app_router(라우트 트리), 탭 셸
 │   ├── theme/                 #   AppColors, AppTextStyles, AppSpacing, AppRadius, AppSizes
 │   └── config/                #   --dart-define 값 (API_BASE_URL)
-├── shared/widgets/            # 공통 위젯 (Figma _Components)
+├── shared/
+│   ├── widgets/               #   공통 위젯 (Figma _Components)
+│   └── <도메인>/              #   두 기능 이상이 쓰는 데이터: 모델·repository·provider (예: appointment/)
 └── features/<기능>/           # 기능별 코드
     ├── screens/               #   라우트에 등록되는 화면 (<이름>_screen.dart)
     ├── widgets/               #   그 기능에서만 쓰는 위젯
@@ -67,8 +69,10 @@ app/lib/
 규칙:
 
 - 지금은 `screens/`만 있어요. `widgets/`, `data/`, `providers/`는 필요할 때 만들어요.
-- **다른 기능 폴더의 파일을 import하지 않아요.** 두 기능 이상이 쓰게 되면 `shared/`로 옮겨요 (모델이면 `shared/models/`).
-- `core/`와 `shared/widgets/`를 바꾸면 모두에게 영향이 가요. PR에 손의권을 리뷰어로 넣어요.
+- **다른 기능 폴더의 파일을 import하지 않아요.** 두 기능 이상이 쓰게 되면 `shared/`로 옮겨요.
+  - 데이터는 `shared/<도메인>/`에 모델·repository·provider를 같이 둬요 (예: `shared/appointment/`).
+  - `shared/widgets/`에는 지금처럼 공통 위젯만 둬요.
+- `core/`와 `shared/`를 바꾸면 모두에게 영향이 가요. PR에 손의권을 리뷰어로 넣어요.
 - 화면 하나가 길어지면(300줄 정도) 부분을 `widgets/`로 나눠요.
 
 ## 2. 새 화면 추가하기

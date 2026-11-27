@@ -34,4 +34,13 @@ class UserScale(
         this.feedbackOffset = 0.0
         this.updatedAt = now
     }
+
+    /** 피드백을 피드백 보정값에 반영해요. a와 b는 바꾸지 않아요 (F-4). */
+    fun applyFeedback(
+        answer: FeedbackAnswer,
+        now: OffsetDateTime,
+    ) {
+        this.feedbackOffset = answer.nextOffset(feedbackOffset)
+        this.updatedAt = now
+    }
 }

@@ -2,6 +2,7 @@ package com.kkulevel.scale.service
 
 import com.kkulevel.common.error.ApiException
 import com.kkulevel.common.error.ErrorCode
+import com.kkulevel.scale.domain.FeedbackAnswer
 import com.kkulevel.scale.domain.UserScaleRepository
 import com.kkulevel.scale.dto.CommonLevelParticipant
 import com.kkulevel.scale.dto.ParticipantResultLevel
@@ -144,6 +145,39 @@ class ScaleServiceTest(
         val e = assertFailsWith<ApiException> { scaleService.computeCommonLevel(7, emptyList()) }
 
         assertEquals(ErrorCode.INVALID_REQUEST, e.errorCode)
+    }
+
+    @Test
+    fun `피드백을 반영하면 피드백 보정값만 바뀌고 a와 b는 그대로다`() {
+        scaleService.fit(1, pairs(1, 1, 2, 3, 4))
+
+        val result = scaleService.applyFeedback(1, 7, FeedbackAnswer.MORE)
+
+        assertEquals(1, result.userId)
+        assertEquals(0.2, result.feedbackOffset)
+        val stored = assertNotNull(userScaleRepository.findByIdOrNull(1))
+        assertEquals(0.2, stored.feedbackOffset)
+        assertEquals(13.0 / 15, stored.a, 1e-9)
+        assertEquals(-0.4, stored.b, 1e-9)
+    }
+
+    @Test
+    fun `피드백 보정값은 공통 레벨 계산에 들어간다`() {
+        scaleService.fit(1, pairs(1, 2, 3, 4, 5))
+        repeat(3) { scaleService.applyFeedback(1, it.toLong(), FeedbackAnswer.MORE) }
+
+        // x = (3 − 0 − 0.6) / 1.0 = 2.4, 결과 레벨 = round(2.4 + 0.6) = 3
+        val result = scaleService.computeCommonLevel(7, listOf(CommonLevelParticipant(1, 3)))
+
+        assertEquals(2.4, result.commonScore, 1e-9)
+        assertEquals(3, result.results.single().resultLevel)
+    }
+
+    @Test
+    fun `스케일이 없는 사용자의 피드백은 SCALE_NOT_FOUND를 던진다`() {
+        val e = assertFailsWith<ApiException> { scaleService.applyFeedback(63, 7, FeedbackAnswer.LESS) }
+
+        assertEquals(ErrorCode.SCALE_NOT_FOUND, e.errorCode)
     }
 
     @Test

@@ -329,7 +329,7 @@ Future<void> showAppointmentError(
   final go = await showDialog<bool>(
     context: context,
     builder: (dialogContext) => AlertDialog(
-      title: const Text('기준 착장 평가를 먼저 해 주세요'),
+      title: const Text('기준 착장 평가가 필요해요'),
       content: const Text('약속에 들어가려면 내 꾸밈 기준이 필요해요. 기준 착장 몇 개에 점수를 매기면 돼요.'),
       actions: [
         TextButton(

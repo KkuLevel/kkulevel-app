@@ -59,7 +59,7 @@ void main() {
 
       await tester.tap(find.widgetWithText(FilledButton, '약속 만들기'));
       await tester.pumpAndSettle();
-      expect(find.text('기준 착장 평가를 먼저 해 주세요'), findsOneWidget);
+      expect(find.text('기준 착장 평가가 필요해요'), findsOneWidget);
       await tester.tap(find.text('평가하러 가기'));
       await tester.pumpAndSettle();
 
@@ -124,7 +124,7 @@ void main() {
 
       await tester.tap(find.text('참여하고 레벨 입력'));
       await tester.pumpAndSettle();
-      expect(find.text('기준 착장 평가를 먼저 해 주세요'), findsOneWidget);
+      expect(find.text('기준 착장 평가가 필요해요'), findsOneWidget);
       await tester.tap(find.text('나중에'));
       await tester.pumpAndSettle();
 

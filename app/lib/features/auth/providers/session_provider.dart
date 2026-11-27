@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_providers.dart';
+import '../../../core/push/push_service.dart';
 import '../../../core/router/app_route.dart';
 import '../data/auth_repository.dart';
 import '../data/auth_user.dart';
@@ -63,14 +64,21 @@ class SessionNotifier extends Notifier<Session?> {
     required SocialProvider? provider,
   }) async {
     await ref.read(tokenStorageProvider).writeToken(result.accessToken);
+    // 이 기기의 FCM 토큰을 서버에 등록해요. 알림을 허용하지 않았으면 아무것도 안 하고, 실패해도 에러를 내지 않아요.
+    await ref.read(pushServiceProvider).syncToken();
     state = Session(user: result.user, provider: provider);
     return result.user;
   }
 }
 
 /// 로그인 직후 갈 화면 (auth-contract §4).
+///
+/// 닉네임이 없으면 `is_new`가 아니어도 01-C로 보내요. 처음 가입한 사람이 01-C를 끝내지 않고
+/// 앱을 끄면 다음 로그인에는 `is_new=false`가 와서, `is_new`만 보면 닉네임·약관을 건너뛰게 돼요.
+/// TODO(api): 약관 동의 기록(auth-contract Q5)이 생기면 그것도 같이 확인해요.
 AppRoute routeAfterLogin(AuthUser user) {
-  if (user.isNew) return AppRoute.nickname;
+  final hasNickname = user.nickname?.trim().isNotEmpty ?? false;
+  if (user.isNew || !hasNickname) return AppRoute.nickname;
   if (!user.onboarded) return AppRoute.onboardingIntro;
   return AppRoute.home;
 }

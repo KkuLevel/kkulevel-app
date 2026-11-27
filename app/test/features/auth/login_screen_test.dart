@@ -167,6 +167,23 @@ void main() {
     expect(app.router.state.name, AppRoute.onboardingIntro.name);
   });
 
+  testWidgets('is_new가 아니어도 닉네임이 없으면 01-C (첫 가입 때 01-C를 끝내지 않은 사람)', (
+    tester,
+  ) async {
+    final repo = _ScriptedAuthRepository(
+      user: const AuthUser(id: 4, onboarded: false),
+    );
+    final app = await pumpTestApp(
+      tester,
+      start: AppRoute.login,
+      overrides: [authRepositoryProvider.overrideWithValue(repo)],
+    );
+
+    await tapText(tester, '카카오로 계속하기');
+
+    expect(app.router.state.name, AppRoute.nickname.name);
+  });
+
   testWidgets('소셜 로그인 창을 닫으면 서버에 보내지 않고 에러도 없음', (tester) async {
     final repo = _ScriptedAuthRepository(user: _onboarded);
     final app = await pumpTestApp(

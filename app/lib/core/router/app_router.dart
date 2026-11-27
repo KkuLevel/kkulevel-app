@@ -104,13 +104,21 @@ GoRouter createRouter({String initialLocation = '/login'}) {
                     AppRoute.appointmentCreate,
                     (_) => const AppointmentCreateScreen(),
                   ),
+                  // ?code=K7Q2MX 가 있으면 바로 미리보기 (링크, 02-9 가입 흐름)
                   route(
                     AppRoute.appointmentJoin,
-                    (_) => const AppointmentJoinScreen(),
+                    (s) => AppointmentJoinScreen(
+                      initialCode: s.uri.queryParameters['code'],
+                    ),
                   ),
+                  // ?appointment_id=7 이 있으면 끝난 뒤 10 약속 상세로 가요
                   route(
                     AppRoute.notificationPermission,
-                    (_) => const NotificationPermissionScreen(),
+                    (s) => NotificationPermissionScreen(
+                      appointmentId: int.tryParse(
+                        s.uri.queryParameters['appointment_id'] ?? '',
+                      ),
+                    ),
                   ),
                   route(
                     AppRoute.appointmentDetail,
@@ -144,17 +152,26 @@ GoRouter createRouter({String initialLocation = '/login'}) {
                 AppRoute.mypage,
                 (_) => const MypageScreen(),
                 routes: [
+                  // ?id=7 (누른 사진)
                   route(
                     AppRoute.photoManage,
-                    (_) => const PhotoManageScreen(),
+                    (s) => PhotoManageScreen(photoId: _query(s, 'id')),
                     routes: [
+                      // ?level=3 (빈 칸의 레벨), ?replace=7 (바꿀 사진)
                       route(
                         AppRoute.photoSource,
-                        (_) => const PhotoSourceScreen(),
+                        (s) => PhotoSourceScreen(
+                          level: _query(s, 'level'),
+                          replaceId: _query(s, 'replace'),
+                        ),
                       ),
+                      // ?path=...&level=3 (08-C에서 고른 파일)
                       route(
                         AppRoute.photoRegister,
-                        (_) => const PhotoRegisterScreen(),
+                        (s) => PhotoRegisterScreen(
+                          filePath: s.uri.queryParameters['path'],
+                          initialLevel: _query(s, 'level') ?? 3,
+                        ),
                       ),
                     ],
                   ),
@@ -185,6 +202,9 @@ GoRoute _route(
   builder: (context, state) => build(state),
   routes: routes,
 );
+
+int? _query(GoRouterState state, String key) =>
+    int.tryParse(state.uri.queryParameters[key] ?? '');
 
 int _id(GoRouterState state) =>
     int.tryParse(state.pathParameters['appointmentId'] ?? '') ?? 0;

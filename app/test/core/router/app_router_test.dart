@@ -3,16 +3,34 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kkulevel/app.dart';
 import 'package:kkulevel/core/router/app_router.dart';
+import 'package:kkulevel/features/feedback/data/feedback_repository.dart';
+import 'package:kkulevel/features/mypage/data/photo_repository.dart';
+import 'package:kkulevel/shared/appointment/appointment_repository.dart';
 import 'package:kkulevel/shared/widgets/widgets.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   late GoRouter router;
+
+  setUp(() => SharedPreferences.setMockInitialValues({}));
 
   Future<void> pumpApp(WidgetTester tester) async {
     router = createRouter();
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [routerProvider.overrideWithValue(router)],
+        overrides: [
+          routerProvider.overrideWithValue(router),
+          // 07-B가 피드백 대상을 불러와요. 실제 서버 대신 가짜로 바로 끝나게 해요
+          feedbackRepositoryProvider.overrideWithValue(
+            FakeFeedbackRepository(),
+          ),
+          // 08-A가 사진을 불러와요. 실제 서버 대신 빈 목록으로 바로 끝나게 해요
+          photoRepositoryProvider.overrideWithValue(FakePhotoRepository()),
+          // 03 홈과 05·05-B·10이 약속을 불러와요. 샘플 약속(id 1)이 있는 가짜로 바꿔요
+          appointmentRepositoryProvider.overrideWithValue(
+            FakeAppointmentRepository.sample(),
+          ),
+        ],
         child: const KkuLevelApp(),
       ),
     );
@@ -68,23 +86,26 @@ void main() {
     }
   });
 
-  testWidgets('placeholder 버튼으로 흐름 이동: 03 → 04 → 04-C → 10', (tester) async {
+  testWidgets('홈의 [+]로 04와 04-B', (tester) async {
     await pumpApp(tester);
-    // 01-A는 실제 화면이 돼서 03 홈에서 시작해요.
+    // 01-A가 실제 화면이 돼서 placeholder 링크 대신 03 홈에서 바로 시작해요.
     router.goNamed(AppRoute.home.name);
     await tester.pumpAndSettle();
+    expect(router.state.name, AppRoute.home.name);
 
-    Future<void> tapLink(String target) async {
-      final button = find.textContaining(RegExp('→  $target\$')).first;
-      await tester.ensureVisible(button);
-      await tester.tap(button);
-      await tester.pumpAndSettle();
-      expect(find.text(target), findsOneWidget);
-    }
+    // 03은 실제 화면이라 placeholder 링크 대신 [+] 시트로 가요
+    await tester.tap(find.byTooltip('약속 추가'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('약속 만들기'));
+    await tester.pumpAndSettle();
+    expect(router.state.name, AppRoute.appointmentCreate.name);
 
-    await tapLink('04');
-    await tapLink('04-C');
-    await tapLink('10');
-    expect(router.state.uri.path, '/home/appointments/1');
+    router.pop();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('약속 추가'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('초대 코드로 입장'));
+    await tester.pumpAndSettle();
+    expect(router.state.name, AppRoute.appointmentJoin.name);
   });
 }

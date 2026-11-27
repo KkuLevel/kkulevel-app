@@ -1,5 +1,8 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/push/push_service.dart';
 import '../../../core/router/app_route.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/placeholder_screen.dart';
@@ -28,6 +31,7 @@ class DevMenuScreen extends StatelessWidget {
             trailing: const Icon(Icons.chevron_right),
             onTap: () => context.pushRoute(AppRoute.widgetDemo),
           ),
+          const _PushTokenTile(),
           const Divider(),
           for (final r in screens)
             ListTile(
@@ -46,6 +50,45 @@ class DevMenuScreen extends StatelessWidget {
             ),
         ],
       ),
+    );
+  }
+}
+
+/// 이 기기의 FCM 토큰. Firebase 콘솔 → Messaging → 테스트 메시지 전송에 붙여 넣어요.
+class _PushTokenTile extends ConsumerWidget {
+  const _PushTokenTile();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return FutureBuilder<String?>(
+      future: ref.read(pushServiceProvider).currentToken(),
+      builder: (context, snapshot) {
+        final token = snapshot.data;
+        return ListTile(
+          leading: const Icon(Icons.notifications_outlined),
+          title: const Text('FCM 토큰', style: AppTextStyles.subtitle),
+          subtitle: Text(
+            switch (snapshot.connectionState) {
+              ConnectionState.done when token != null => token,
+              ConnectionState.done => '토큰 없음 (Firebase 미설정 또는 권한 없음)',
+              _ => '불러오는 중…',
+            },
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+          trailing: token == null ? null : const Icon(Icons.copy),
+          onTap: token == null
+              ? null
+              : () async {
+                  await Clipboard.setData(ClipboardData(text: token));
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(
+                      context,
+                    ).showSnackBar(const SnackBar(content: Text('토큰을 복사했어요')));
+                  }
+                },
+        );
+      },
     );
   }
 }

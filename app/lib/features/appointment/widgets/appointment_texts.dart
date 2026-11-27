@@ -1,0 +1,48 @@
+import '../../../core/api/api_exception.dart';
+import '../../../shared/appointment/appointment.dart';
+import '../../../shared/appointment/appointment_repository.dart';
+
+/// 레벨 구간 설명 (S-4, S-5). 서버 시드(`level_labels`)와 같은 임시 문구예요.
+// TODO(api): 2~4 문구가 확정되고 온보딩 API로 받게 되면 교체.
+const levelLabels = {
+  1: '집 앞 편의점',
+  2: '동네 마실',
+  3: '친구 약속',
+  4: '기념일 데이트',
+  5: '꾸꾸꾸꾸꾸',
+};
+
+/// 참여자를 부르는 이름. 닉네임 API가 없어서 순서로 불러요.
+/// 나는 "나", 만든 사람은 "만든 사람", 나머지는 참여한 순서대로 "참여자 1", "참여자 2".
+// TODO(api): 참여자 닉네임이 응답에 생기면 교체 (auth의 사용자 조회 이후).
+List<String> participantNames(List<Participant> participants) {
+  var n = 0;
+  return [
+    for (final p in participants)
+      if (p.isMe) '나' else if (p.isCreator) '만든 사람' else '참여자 ${++n}',
+  ];
+}
+
+/// API 에러를 사용자에게 보여 줄 문구로 바꿔요. `e.message`는 보여 주지 않아요.
+String appointmentErrorText(Object error) {
+  if (error is! ApiException) return '잠시 후 다시 시도해 주세요';
+  return switch (error.code) {
+    AppointmentErrorCode.notFound => '없는 약속이에요',
+    AppointmentErrorCode.forbidden => '참여 중인 약속이 아니에요',
+    AppointmentErrorCode.notCollecting => '레벨을 받는 중인 약속이 아니에요',
+    AppointmentErrorCode.alreadyCancelled => '이미 취소된 약속이에요',
+    AppointmentErrorCode.alreadyJoined => '이미 참여 중인 약속이에요',
+    AppointmentErrorCode.inviteCodeNotFound => '없는 초대 코드예요',
+    AppointmentErrorCode.notResulted => '아직 결과가 나오지 않았어요',
+    ApiErrorCode.network || ApiErrorCode.timeout => '인터넷 연결을 확인해 주세요',
+    _ => '잠시 후 다시 시도해 주세요',
+  };
+}
+
+/// 입력받는 중이 아닌 약속의 안내 문구. 입력받는 중이면 `null`.
+String? closedNotice(AppointmentStatus status) => switch (status) {
+  AppointmentStatus.collecting => null,
+  AppointmentStatus.resulted => '결과가 나온 약속이에요',
+  AppointmentStatus.cancelled => '취소된 약속이에요',
+  AppointmentStatus.done => '끝난 약속이에요',
+};

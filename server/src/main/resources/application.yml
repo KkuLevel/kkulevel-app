@@ -23,6 +23,11 @@ spring:
   jackson:
     property-naming-strategy: SNAKE_CASE
     time-zone: Asia/Seoul
+  servlet:
+    multipart:
+      # 사진 업로드 (photo). 기본값 1MB는 휴대폰 사진에 작아요. 서버가 긴 변 1280px JPEG로 줄여서 저장해요
+      max-file-size: 15MB
+      max-request-size: 16MB
 
 server:
   port: 8080

@@ -17,6 +17,25 @@ enum class ErrorCode(
     NOT_FOUND(HttpStatus.NOT_FOUND, "resource not found"),
     METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "method not allowed"),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "internal server error"),
+
+    // appointment
+    APPOINTMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "appointment not found"),
+    APPOINTMENT_FORBIDDEN(HttpStatus.FORBIDDEN, "access to this appointment is denied"),
+    APPOINTMENT_NOT_COLLECTING(HttpStatus.CONFLICT, "appointment is not collecting levels"),
+    APPOINTMENT_ALREADY_CANCELLED(HttpStatus.CONFLICT, "appointment is already cancelled"),
+    APPOINTMENT_ALREADY_JOINED(HttpStatus.CONFLICT, "already joined this appointment"),
+    INVITE_CODE_NOT_FOUND(HttpStatus.NOT_FOUND, "invite code not found"),
+
+    // photo
+    PHOTO_INVALID_FILE(HttpStatus.BAD_REQUEST, "photo file is not a supported image"),
+    PHOTO_FORBIDDEN(HttpStatus.FORBIDDEN, "photo belongs to another user"),
+    PHOTO_NOT_FOUND(HttpStatus.NOT_FOUND, "photo not found"),
+    PHOTO_SLOT_FULL(HttpStatus.CONFLICT, "photo slots of this level are full"),
+    PHOTO_SLOT_TAKEN(HttpStatus.CONFLICT, "photo slot is taken"),
+
+    // scale
+    SCALE_NOT_FITTABLE(HttpStatus.UNPROCESSABLE_CONTENT, "scale cannot be fitted"),
+    SCALE_NOT_FOUND(HttpStatus.NOT_FOUND, "scale not found"),
     ;
 
     companion object {

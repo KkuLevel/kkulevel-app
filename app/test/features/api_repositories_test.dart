@@ -150,9 +150,8 @@ void main() {
     test('PUT /onboarding/ratings {ratings:[...]}, 204면 요약 없음', () async {
       final c = _client((_) => ResponseBody.fromString('', 204));
 
-      final summary = await ApiOnboardingRepository(
-        c.api,
-      ).submitRatings({1: 3, 2: 5});
+      final summary = await ApiOnboardingRepository(c.api)
+          .submitRatings({1: 3, 2: 5});
 
       final req = c.adapter.requests.single;
       expect(req.method, 'PUT');

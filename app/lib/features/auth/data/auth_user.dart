@@ -57,6 +57,7 @@ class AuthResult {
 enum SocialProvider {
   kakao('kakao', '카카오'),
   google('google', 'Google');
+
   // TODO(auth): Apple은 나중에 추가 (CLAUDE.md §5).
 
   const SocialProvider(this.id, this.label);

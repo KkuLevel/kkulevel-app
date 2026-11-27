@@ -36,8 +36,13 @@ abstract final class AppointmentErrorCode {
   static const inviteCodeNotFound = 'INVITE_CODE_NOT_FOUND';
 
   /// 409. 결과가 아직 나오지 않은 약속의 결과를 봄
-  // TODO(api): 서버 결과 API(`GET /appointments/{id}/result`)를 만들 때 같은 코드로 추가해요.
   static const notResulted = 'APPOINTMENT_NOT_RESULTED';
+
+  /// 409. 레벨을 낸 사람이 2명보다 적은데 만든 사람이 결과를 냄 (#36)
+  static const tooFewSubmissions = 'APPOINTMENT_TOO_FEW_SUBMISSIONS';
+
+  /// 404. 만든 사람이 결과를 낼 때 스케일이 없는 제출자가 있음 (scale 코드, C-8)
+  static const scaleNotFound = 'SCALE_NOT_FOUND';
 }
 
 /// 약속 API (#52). 실패하면 `ApiException`을 던져요. 에러 코드는 [AppointmentErrorCode].
@@ -77,6 +82,10 @@ abstract interface class AppointmentRepository {
 
   /// PUT /appointments/{id}/my-level `{level}`. 처음 제출과 수정이 같아요.
   Future<AppointmentDetail> submitLevel(int id, int level);
+
+  /// POST /appointments/{id}/close. 만든 사람이 레벨을 낸 사람만으로 결과를 내요 (C-2, #36).
+  /// 내지 않은 사람은 결과 레벨 없이 끝나요. 낸 사람이 2명보다 적으면 409 [AppointmentErrorCode.tooFewSubmissions].
+  Future<AppointmentDetail> close(int id);
 
   /// GET /appointments/{id}/result → 내 결과 레벨과 계산 인원.
   /// 결과가 나오기 전이면 409 [AppointmentErrorCode.notResulted].
@@ -143,6 +152,10 @@ class ApiAppointmentRepository implements AppointmentRepository {
   Future<AppointmentDetail> submitLevel(int id, int level) async => _detail(
     await _api.put('/appointments/$id/my-level', data: {'level': level}),
   );
+
+  @override
+  Future<AppointmentDetail> close(int id) async =>
+      _detail(await _api.post('/appointments/$id/close'));
 
   @override
   Future<AppointmentResult> fetchResult(int id) =>
@@ -390,6 +403,22 @@ class FakeAppointmentRepository implements AppointmentRepository {
     final mine = _requireJoined(a);
     _requireCollecting(a);
     mine.level = level;
+    // 서버처럼 참여 중인 사람이 2명 이상이고 전원이 냈으면 결과가 나와요 (#80)
+    final joined = a.joined.toList();
+    if (joined.length >= 2 && joined.every((m) => m.level != null)) {
+      a.status = AppointmentStatus.resulted;
+    }
+    return _detail(a);
+  }
+
+  @override
+  Future<AppointmentDetail> close(int id) async {
+    final a = _createdByMe(id);
+    _requireCollecting(a);
+    if (a.joined.where((m) => m.level != null).length < 2) {
+      throw _error(409, AppointmentErrorCode.tooFewSubmissions);
+    }
+    a.status = AppointmentStatus.resulted;
     return _detail(a);
   }
 

@@ -20,9 +20,10 @@ interface AppointmentRepository : JpaRepository<Appointment, Long> {
         startsAt: OffsetDateTime,
     ): List<Appointment>
 
-    /** [statuses]이고 시작 시각이 [startsAt]보다 이른 약속을 오래된 순으로 */
-    fun findAllByStatusInAndStartsAtBeforeOrderByStartsAtAscIdAsc(
+    /** [statuses]이고 시작 시각이 [startsAtFrom] 이후(같은 시각 포함), [startsAtTo]보다 이른 약속을 오래된 순으로 */
+    fun findAllByStatusInAndStartsAtGreaterThanEqualAndStartsAtBeforeOrderByStartsAtAscIdAsc(
         statuses: Collection<AppointmentStatus>,
-        startsAt: OffsetDateTime,
+        startsAtFrom: OffsetDateTime,
+        startsAtTo: OffsetDateTime,
     ): List<Appointment>
 }

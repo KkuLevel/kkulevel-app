@@ -77,26 +77,35 @@ class AppointmentServiceTest(
     // findFeedbackTargets
 
     @Test
-    fun `startedBefore보다 먼저 시작한 결과 나온 약속과 참여 중인 사람 전원을 오래된 순으로 돌려준다`() {
+    fun `startedAfter부터 startedBefore 전까지 시작한 결과 나온 약속과 참여 중인 사람 전원을 오래된 순으로 돌려준다`() {
         val brunch = save("성수 브런치", STARTED_BEFORE.minusHours(1), joined = mapOf(ME to 4, FRIEND to null), declined = listOf(STRANGER))
         val dinner = save("을지로 저녁", STARTED_BEFORE.minusDays(2), AppointmentStatus.DONE, joined = mapOf(FRIEND to 3))
-        save("딱 그 시각에 시작", STARTED_BEFORE, joined = mapOf(ME to 4))
+        val earliest = save("딱 startedAfter에 시작", STARTED_AFTER, joined = mapOf(ME to 2))
+        save("startedAfter보다 먼저 시작", STARTED_AFTER.minusMinutes(1), joined = mapOf(ME to 4))
+        save("딱 startedBefore에 시작", STARTED_BEFORE, joined = mapOf(ME to 4))
         save("입력받는 중", STARTED_BEFORE.minusHours(1), AppointmentStatus.COLLECTING, joined = mapOf(ME to 2))
         save("취소됨", STARTED_BEFORE.minusHours(1), AppointmentStatus.CANCELLED, joined = mapOf(ME to null))
 
-        val targets = appointmentService.findFeedbackTargets(STARTED_BEFORE)
+        val targets = appointmentService.findFeedbackTargets(STARTED_AFTER, STARTED_BEFORE)
 
-        assertThat(targets.map { it.appointmentId }).containsExactly(dinner.id, brunch.id)
-        assertThat(targets[0]).isEqualTo(FeedbackTarget(dinner.id, "을지로 저녁", listOf(FRIEND)))
-        assertThat(targets[1].title).isEqualTo("성수 브런치")
-        assertThat(targets[1].userIds).containsExactlyInAnyOrder(ME, FRIEND)
+        assertThat(targets.map { it.appointmentId }).containsExactly(earliest.id, dinner.id, brunch.id)
+        assertThat(targets[1]).isEqualTo(FeedbackTarget(dinner.id, "을지로 저녁", listOf(FRIEND)))
+        assertThat(targets[2].title).isEqualTo("성수 브런치")
+        assertThat(targets[2].userIds).containsExactlyInAnyOrder(ME, FRIEND)
     }
 
     @Test
     fun `대상 약속이 없으면 빈 목록이다`() {
         save("성수 브런치", STARTED_BEFORE.plusHours(1), joined = mapOf(ME to 4))
 
-        assertThat(appointmentService.findFeedbackTargets(STARTED_BEFORE)).isEmpty()
+        assertThat(appointmentService.findFeedbackTargets(STARTED_AFTER, STARTED_BEFORE)).isEmpty()
+    }
+
+    @Test
+    fun `startedAfter가 startedBefore보다 늦으면 빈 목록이다`() {
+        save("성수 브런치", STARTED_BEFORE.minusHours(1), joined = mapOf(ME to 4))
+
+        assertThat(appointmentService.findFeedbackTargets(STARTED_BEFORE, STARTED_AFTER)).isEmpty()
     }
 
     /**
@@ -148,5 +157,8 @@ class AppointmentServiceTest(
         private const val STRANGER = 3L
         private val SEOUL = ZoneOffset.ofHours(9)
         private val STARTED_BEFORE = OffsetDateTime.of(2026, 11, 27, 0, 0, 0, 0, SEOUL)
+
+        // 스케줄러가 넘길 값처럼 3일 전이에요
+        private val STARTED_AFTER = STARTED_BEFORE.minusDays(3)
     }
 }

@@ -9,6 +9,7 @@ import 'package:kkulevel/core/api/api_providers.dart';
 import 'package:kkulevel/core/push/push_routes.dart';
 import 'package:kkulevel/core/push/push_service.dart';
 import 'package:kkulevel/core/router/app_router.dart';
+import 'package:kkulevel/shared/appointment/appointment_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fake_push_messaging.dart';
@@ -63,6 +64,10 @@ void main() {
         pushMessagingProvider.overrideWithValue(messaging),
         tokenStorageProvider.overrideWithValue(authTokens),
         apiClientProvider.overrideWithValue(ApiClient(dio)),
+        // 03 홈이 약속 목록을 불러와요. 이 테스트가 기록하는 요청에 섞이지 않게 가짜로 바꿔요
+        appointmentRepositoryProvider.overrideWithValue(
+          FakeAppointmentRepository(),
+        ),
         routerProvider.overrideWithValue(
           createRouter(initialLocation: '/home'),
         ),

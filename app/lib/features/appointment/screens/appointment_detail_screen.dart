@@ -1,26 +1,338 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/api/api_exception.dart';
 import '../../../core/router/app_route.dart';
-import '../../../shared/widgets/placeholder_screen.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../shared/appointment/appointment.dart';
+import '../../../shared/appointment/appointment_providers.dart';
+import '../../../shared/appointment/appointment_repository.dart';
+import '../../../shared/widgets/widgets.dart';
+import '../widgets/appointment_form.dart';
+import '../widgets/appointment_parts.dart';
+import '../widgets/appointment_texts.dart';
 
 /// 10 약속 상세
-class AppointmentDetailScreen extends StatelessWidget {
+///
+/// 약속 정보, 초대 코드, 참여자 제출 여부를 보여 줘요. 레벨은 내 것만 보여요 (A-8).
+/// [수정]·[약속 취소]는 만든 사람에게만 보여요 (A-3). 04 생성과 04-B 참여(04-C를 거친 경우) 뒤에도 여기로 와요.
+class AppointmentDetailScreen extends ConsumerWidget {
   const AppointmentDetailScreen({super.key, required this.appointmentId});
 
   final int appointmentId;
 
   @override
-  Widget build(BuildContext context) {
-    // TODO: 화면 구현 (placeholder)
-    return PlaceholderScreen(
-      route: AppRoute.appointmentDetail,
-      appointmentId: appointmentId,
-      note: '담당 최서준 · 약속 정보, 수정·취소, 초대 코드 공유.',
-      links: const [
-        PlaceholderLink('레벨 입력', AppRoute.levelInput),
-        PlaceholderLink('결과 보기', AppRoute.result),
-        PlaceholderLink('피드백', AppRoute.feedback),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final appointment = ref.watch(appointmentProvider(appointmentId));
+    final loaded = appointment.value;
+    final canEdit =
+        loaded != null &&
+        loaded.createdByMe &&
+        loaded.status != AppointmentStatus.cancelled;
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('약속 상세'),
+        centerTitle: false,
+        actions: [
+          if (canEdit)
+            TextButton(
+              onPressed: () => _openEdit(context, ref, loaded),
+              child: const Text('수정'),
+            ),
+        ],
+      ),
+      body: AppointmentLoader(
+        value: appointment,
+        onRetry: () => refreshAppointments(ref, id: appointmentId),
+        builder: (a) => _Content(appointment: a),
+      ),
+    );
+  }
+
+  Future<void> _openEdit(
+    BuildContext context,
+    WidgetRef ref,
+    AppointmentDetail appointment,
+  ) => showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    showDragHandle: true,
+    builder: (sheetContext) => Padding(
+      // 키보드가 올라와도 저장 버튼이 보이게 해요
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.viewInsetsOf(sheetContext).bottom,
+      ),
+      child: SizedBox(
+        height: MediaQuery.sizeOf(sheetContext).height * 0.75,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: AppSpacing.screenHorizontal,
+              ),
+              child: Text('약속 수정', style: AppTextStyles.title),
+            ),
+            Expanded(
+              child: AppointmentForm(
+                submitLabel: '저장',
+                initialTitle: appointment.title,
+                initialStartsAt: appointment.startsAt,
+                initialPlace: appointment.place,
+                onSubmit: (title, startsAt, place) async {
+                  try {
+                    await ref
+                        .read(appointmentRepositoryProvider)
+                        .update(
+                          appointment.id,
+                          title: title,
+                          startsAt: startsAt,
+                          place: place,
+                        );
+                    refreshAppointments(ref, id: appointment.id);
+                    if (sheetContext.mounted) Navigator.of(sheetContext).pop();
+                  } on ApiException catch (e) {
+                    if (sheetContext.mounted) {
+                      showAppointmentMessage(
+                        sheetContext,
+                        appointmentErrorText(e),
+                      );
+                    }
+                  }
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _Content extends ConsumerWidget {
+  const _Content({required this.appointment});
+
+  final AppointmentDetail appointment;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final a = appointment;
+    final names = participantNames(a.participants);
+    final notice = closedNotice(a.status);
+    final params = {'appointmentId': '${a.id}'};
+    return Column(
+      children: [
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: () => ref.refresh(appointmentProvider(a.id).future),
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.screenHorizontal,
+                AppSpacing.l,
+                AppSpacing.screenHorizontal,
+                AppSpacing.xl,
+              ),
+              children: [
+                Text(a.title, style: AppTextStyles.title),
+                const SizedBox(height: AppSpacing.l),
+                InfoRow(
+                  label: '날짜',
+                  value: formatAppointmentDateTime(a.startsAt),
+                ),
+                if (a.place != null) InfoRow(label: '장소', value: a.place!),
+                if (notice != null) InfoRow(label: '상태', value: notice),
+                if (a.isCollecting) ...[
+                  const SizedBox(height: AppSpacing.xxl),
+                  _InviteCodeCard(code: a.inviteCode),
+                ],
+                const SizedBox(height: AppSpacing.xxl),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      '참여자 ${a.participantCount}',
+                      style: AppTextStyles.subtitle,
+                    ),
+                    Text(
+                      '${a.submittedCount}/${a.participantCount} 입력 완료',
+                      style: AppTextStyles.caption,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.m),
+                for (var i = 0; i < a.participants.length; i++)
+                  _ParticipantRow(
+                    name: a.participants[i].isMe && a.participants[i].isCreator
+                        ? '나 (만든 사람)'
+                        : names[i],
+                    submitted: a.participants[i].submitted,
+                    myLevel: a.participants[i].isMe ? a.myLevel : null,
+                    isLast: i == a.participants.length - 1,
+                  ),
+              ],
+            ),
+          ),
+        ),
+        BottomActions(
+          children: [
+            switch (a.status) {
+              AppointmentStatus.collecting when !a.mySubmitted =>
+                AppPrimaryButton(
+                  label: '레벨 입력하기',
+                  onPressed: () =>
+                      context.pushRoute(AppRoute.levelInput, params: params),
+                ),
+              AppointmentStatus.collecting => AppSecondaryButton(
+                label: '내 레벨 다시 입력',
+                onPressed: () =>
+                    context.pushRoute(AppRoute.levelInput, params: params),
+              ),
+              AppointmentStatus.resulted ||
+              AppointmentStatus.done => AppPrimaryButton(
+                label: '결과 보기',
+                onPressed: () =>
+                    context.pushRoute(AppRoute.result, params: params),
+              ),
+              AppointmentStatus.cancelled => AppSecondaryButton(
+                label: '홈으로',
+                onPressed: () => context.goRoute(AppRoute.home),
+              ),
+            },
+            if (a.createdByMe && a.status != AppointmentStatus.cancelled)
+              TextButton(
+                onPressed: () => _confirmCancel(context, ref, a.id),
+                style: TextButton.styleFrom(foregroundColor: AppColors.error),
+                child: const Text('약속 취소'),
+              ),
+          ],
+        ),
       ],
+    );
+  }
+
+  Future<void> _confirmCancel(
+    BuildContext context,
+    WidgetRef ref,
+    int id,
+  ) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('약속을 취소할까요?'),
+        content: const Text('참여자 모두의 약속 목록에서 사라지고, 되돌릴 수 없어요.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('그만두기'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: TextButton.styleFrom(foregroundColor: AppColors.error),
+            child: const Text('약속 취소'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await ref.read(appointmentRepositoryProvider).cancel(id);
+      refreshAppointments(ref, id: id);
+      if (context.mounted) {
+        showAppointmentMessage(context, '약속을 취소했어요');
+        context.goRoute(AppRoute.home);
+      }
+    } on ApiException catch (e) {
+      if (context.mounted) {
+        showAppointmentMessage(context, appointmentErrorText(e));
+      }
+    }
+  }
+}
+
+/// 초대 코드 + [복사]. 링크 공유는 확장 범위라 코드만 보내요.
+class _InviteCodeCard extends StatelessWidget {
+  const _InviteCodeCard({required this.code});
+
+  final String code;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('초대 코드', style: AppTextStyles.label),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  code,
+                  style: AppTextStyles.title.copyWith(letterSpacing: 2),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                const Text(
+                  '코드를 보내면 홈 > + > 초대 코드로 입장에서 들어올 수 있어요',
+                  style: AppTextStyles.helper,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: AppSpacing.m),
+          OutlinedButton(
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: code));
+              if (context.mounted) {
+                showAppointmentMessage(context, '초대 코드를 복사했어요');
+              }
+            },
+            child: const Text('복사'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "나 (만든 사람)    [완료 · Lv 5]" / "참여자 1    [대기]"
+class _ParticipantRow extends StatelessWidget {
+  const _ParticipantRow({
+    required this.name,
+    required this.submitted,
+    required this.myLevel,
+    required this.isLast,
+  });
+
+  final String name;
+  final bool submitted;
+
+  /// 내 줄에만 내 레벨을 붙여요. 다른 사람 줄은 항상 `null`이에요.
+  final int? myLevel;
+  final bool isLast;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.l),
+      decoration: BoxDecoration(
+        border: isLast
+            ? null
+            : const Border(bottom: BorderSide(color: AppColors.divider)),
+      ),
+      child: Row(
+        children: [
+          const CheckAvatar(checked: false, size: 32),
+          const SizedBox(width: AppSpacing.l),
+          Expanded(child: Text(name, style: AppTextStyles.input)),
+          if (submitted)
+            AppBadge(label: myLevel == null ? '완료' : '완료 · Lv $myLevel')
+          else
+            const AppBadge.muted(label: '대기'),
+        ],
+      ),
     );
   }
 }

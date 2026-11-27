@@ -1,13 +1,64 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kkulevel/core/router/app_route.dart';
+import 'package:kkulevel/features/appointment/data/level_photo_lookup.dart';
 import 'package:kkulevel/shared/appointment/appointment.dart';
 import 'package:kkulevel/shared/appointment/appointment_repository.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'appointment_test_app.dart';
 
+/// 사진은 없고, 몇 번 불렀는지만 세요.
+class _CountingPhotoLookup implements LevelPhotoLookup {
+  final calls = <int>[];
+
+  @override
+  Future<String?> firstImageUrl(int level) async {
+    calls.add(level);
+    return null;
+  }
+}
+
 void main() {
   group('06 결과', () {
+    testWidgets('05-B에서 불러 둔 약속이 결과 전 상태여도, 06에 들어오면 다시 불러 결과를 보여 준다', (
+      tester,
+    ) async {
+      // 토요일 성수 브런치를 05-B에서 보는 중 (아직 입력받는 중)
+      final app = await pumpAppointmentApp(
+        tester,
+        '/home/appointments/1/waiting',
+      );
+      // 그사이 내가 내고 결과가 나와요 (나 3, 참여자 4 → 가짜 스케일로 4)
+      await app.repo.submitLevel(1, 3);
+      app.repo.setStatus(1, AppointmentStatus.resulted);
+
+      // 결과 푸시를 탭한 것처럼 06으로 가요
+      app.router.go('/home/appointments/1/result');
+      await tester.pumpAndSettle();
+
+      expect(find.text('아직 결과가 나오지 않았어요'), findsNothing);
+      expect(find.text('오늘은 너 기준'), findsOneWidget);
+      expect(find.text('참여자 2명 기준으로 계산했어요'), findsOneWidget);
+    });
+
+    testWidgets('[내 사진 등록하기]에서 돌아오면 그 레벨 사진을 다시 불러온다', (tester) async {
+      final lookup = _CountingPhotoLookup();
+      final app = await pumpAppointmentApp(
+        tester,
+        '/home/appointments/3/result',
+        photoLookup: lookup,
+      );
+      expect(lookup.calls, [4]);
+
+      await tester.tap(find.text('내 사진 등록하기'));
+      await tester.pumpAndSettle();
+      app.router.pop();
+      await tester.pumpAndSettle();
+
+      expect(app.router.state.name, AppRoute.result.name);
+      expect(lookup.calls, [4, 4]);
+    });
+
     testWidgets('내 결과 레벨, 그 레벨 구간 문구, 계산 인원만 보여 준다', (tester) async {
       await pumpAppointmentApp(tester, '/home/appointments/3/result');
 

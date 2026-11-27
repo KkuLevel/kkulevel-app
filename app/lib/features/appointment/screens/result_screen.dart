@@ -17,13 +17,38 @@ import '../widgets/level_photo_card.dart';
 ///
 /// 내 스케일로 바꾼 결과 레벨, 그 레벨의 내 사진, 계산에 들어간 인원수만 보여 줘요 (A-9).
 /// 결과 레벨은 같은 약속이어도 사람마다 달라요 (C-5). 다른 참여자의 레벨이나 결과는 서버가 보내지 않아요 (A-8).
-class ResultScreen extends ConsumerWidget {
+class ResultScreen extends ConsumerStatefulWidget {
   const ResultScreen({super.key, required this.appointmentId});
 
   final int appointmentId;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ResultScreen> createState() => _ResultScreenState();
+}
+
+class _ResultScreenState extends ConsumerState<ResultScreen> {
+  int get appointmentId => widget.appointmentId;
+
+  /// 들어온 뒤 약속과 결과를 다시 부르기 시작했는지.
+  var _refreshed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // 05-B나 홈에서 불러 둔 약속은 결과가 나오기 전 상태일 수 있어요.
+    // 결과 푸시, 홈 카드, 10 어디서 들어와도 맞도록 들어올 때 다시 불러요.
+    // 화면을 그리는 중에는 provider를 바꿀 수 없어서 첫 프레임 뒤에 불러요.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref
+        ..invalidate(appointmentProvider(appointmentId))
+        ..invalidate(appointmentResultProvider(appointmentId));
+      setState(() => _refreshed = true);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final appointment = ref.watch(appointmentProvider(appointmentId));
     return Scaffold(
       appBar: AppBar(
@@ -41,6 +66,10 @@ class ResultScreen extends ConsumerWidget {
         builder: (a) => switch (a.status) {
           AppointmentStatus.resulted ||
           AppointmentStatus.done => _ResultBody(appointment: a),
+          // 다시 불러오는 동안 예전 상태로 "아직 결과가 나오지 않았어요"를 잠깐 보여 주지 않아요
+          _ when !_refreshed || appointment.isLoading => const Center(
+            child: CircularProgressIndicator(),
+          ),
           _ => _NoResult(appointment: a),
         },
       ),
@@ -73,6 +102,9 @@ class _ResultBody extends ConsumerWidget {
     final result = ref.watch(appointmentResultProvider(appointment.id));
     return switch (result) {
       AsyncValue(:final value?, hasValue: true) => _content(context, value),
+      AsyncValue(isLoading: true) => const Center(
+        child: CircularProgressIndicator(),
+      ),
       AsyncValue(:final error?) => ErrorRetry(
         message: appointmentErrorText(error),
         onRetry: () =>
@@ -152,6 +184,15 @@ class _MyLevelPhoto extends ConsumerWidget {
 
   final int level;
 
+  /// 08-C·08-D에서 돌아오면 방금 등록한 사진이 보이도록 다시 불러요.
+  Future<void> _register(BuildContext context, WidgetRef ref) async {
+    await context.pushNamed(
+      AppRoute.photoSource.name,
+      queryParameters: {'level': '$level'},
+    );
+    if (context.mounted) ref.invalidate(levelPhotoUrlProvider(level));
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final photo = ref.watch(levelPhotoUrlProvider(level));
@@ -168,10 +209,7 @@ class _MyLevelPhoto extends ConsumerWidget {
         if (photo.hasValue && url == null) ...[
           const SizedBox(height: AppSpacing.s),
           TextButton(
-            onPressed: () => context.pushNamed(
-              AppRoute.photoSource.name,
-              queryParameters: {'level': '$level'},
-            ),
+            onPressed: () => _register(context, ref),
             child: const Text('내 사진 등록하기'),
           ),
         ],

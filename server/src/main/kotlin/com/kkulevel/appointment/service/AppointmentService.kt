@@ -224,6 +224,33 @@ class AppointmentService(
         return toResponse(appointment, userId, joined)
     }
 
+    /**
+     * 만든 사람이 제출한 사람만으로 결과를 내요 (10, C-2, #36). 응답의 `status`가 `resulted`로 와요.
+     * 제출하지 않은 사람은 결과 레벨 없이 끝나고 이후에는 제출할 수 없어요 (A-7). 결과 알림은 이 사람들에게도 가요.
+     *
+     * 제출한 사람이 2명보다 적으면 409예요 (#17 제안). 스케일이 없는 제출자가 있으면 `SCALE_NOT_FOUND`이고 약속은 그대로예요.
+     */
+    @Transactional
+    fun close(
+        userId: Long,
+        appointmentId: Long,
+    ): AppointmentResponse {
+        val appointment = getCreatedBy(appointmentId, userId)
+        requireCollecting(appointment)
+        val joined = findJoined(appointment.id)
+        val submittedCount = joined.count { it.isSubmitted() }
+        if (submittedCount < MIN_RESULT_PARTICIPANTS) {
+            throw ApiException(
+                ErrorCode.APPOINTMENT_TOO_FEW_SUBMISSIONS,
+                "$submittedCount submitted, at least $MIN_RESULT_PARTICIPANTS required",
+            )
+        }
+        if (!calculateResult(appointment, joined, OffsetDateTime.now())) {
+            throw ApiException(ErrorCode.SCALE_NOT_FOUND, "a participant of appointment $appointmentId has no scale")
+        }
+        return toResponse(appointment, userId, joined)
+    }
+
     /** 내 결과 레벨과 결과 계산에 들어간 인원이에요 (06). 다른 참여자의 결과 레벨은 담지 않아요 (A-9). */
     fun getResult(
         userId: Long,
@@ -305,7 +332,7 @@ class AppointmentService(
 
     /**
      * [joined] 중 레벨을 낸 사람의 선택 레벨로 결과를 계산해 저장하고, [joined] 전원에게 결과 알림을 보내요 (C-3~C-7).
-     * 내지 않은 사람은 결과 레벨 없이 남아요. 만든 사람이 결과를 내는 경우(C-2, #36)도 이 메서드를 쓸 수 있어요.
+     * 내지 않은 사람은 결과 레벨 없이 남아요. 만든 사람이 결과를 낼 때(C-2, #36)도 이 메서드를 써요.
      *
      * 스케일이 없는 참여자가 있으면 계산하지 않고 false를 돌려줘요. 제출은 그대로 저장되고 약속은 `collecting`으로 남아요 (#17).
      * `computeCommonLevel`이 `SCALE_NOT_FOUND`를 던지게 두면, 잡더라도 이 트랜잭션이 rollback-only가 돼서 제출까지 취소돼요.
@@ -426,7 +453,7 @@ class AppointmentService(
         private const val INVITE_CODE_ATTEMPTS = 10
 
         /**
-         * 전원 제출로 결과를 낼 수 있는 최소 참여 인원이에요 (#17 제안).
+         * 결과를 낼 수 있는 최소 인원이에요 (#17 제안). 전원 제출이면 참여 중인 인원, 만든 사람이 낼 때는 제출한 인원으로 봐요.
          * 1명이면 만든 사람이 친구가 들어오기 전에 먼저 내는 순간 결과가 나와서 약속이 닫혀요.
          */
         private const val MIN_RESULT_PARTICIPANTS = 2

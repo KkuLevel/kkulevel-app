@@ -100,6 +100,16 @@ class AppointmentController(
         @Valid @RequestBody request: SubmitLevelRequest,
     ): AppointmentResponse = appointmentService.submitLevel(userId, id, request.level)
 
+    @Operation(
+        summary = "결과 내기",
+        description = "만든 사람만. 제출한 사람만으로 결과를 내요. 제출한 사람이 2명보다 적거나 collecting이 아니면 409예요.",
+    )
+    @PostMapping("/{id}/close")
+    fun close(
+        @LoginUser userId: Long,
+        @PathVariable id: Long,
+    ): AppointmentResponse = appointmentService.close(userId, id)
+
     @Operation(summary = "내 결과", description = "참여 중인 사람만. 내 결과 레벨과 계산에 들어간 인원이에요. 결과 전이면 409예요.")
     @GetMapping("/{id}/result")
     fun getResult(

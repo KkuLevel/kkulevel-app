@@ -72,11 +72,17 @@ class ScaleService(
         )
     }
 
+    /**
+     * 내 스케일이 있는지 알려 줘요. 기준 착장 평가를 마친 사용자만 true예요.
+     * `appointment`가 약속 생성과 입장에서 스케일이 없는 사용자를 막을 때 호출해요 (#17).
+     */
+    fun hasScale(userId: Long): Boolean = userScaleRepository.existsById(userId)
+
     private fun notFittableMessage(pairs: List<ScaleFitPair>): String =
         when {
             pairs.size < 2 -> "at least 2 ratings are required"
             pairs.map { it.score }.distinct().size == 1 -> "all scores are identical"
             pairs.map { it.refLevel }.distinct().size == 1 -> "all reference levels are identical"
-            else -> "scores do not increase with reference level"
+            else -> "slope is below ${ScaleFitter.MIN_A}"
         }
 }

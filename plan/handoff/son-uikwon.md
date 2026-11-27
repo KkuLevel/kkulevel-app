@@ -23,8 +23,8 @@
 
 | 메서드 | 경로 | 설명 |
 |---|---|---|
-| POST | `/devices` | `{token, platform}` 등록·갱신 |
-| DELETE | `/devices/{token}` | 로그아웃 시 해제 |
+| POST | `/devices` | `{token, platform}` 등록·갱신. 다른 사용자의 토큰이면(같은 기기에서 계정 전환) 지금 사용자로 옮겨요. 204 |
+| DELETE | `/devices` | 본문 `{token}`. 로그아웃 시 해제 (토큰을 지우기 전에 호출). 내 토큰만 지우고, 없어도 204. 토큰은 길고 `:`가 들어 있고 URL은 접근 로그에 남아서 경로에 넣지 않아요 |
 | GET | `/photos` | 내 사진 전체 (`?level=N`으로 필터). `[{id, level, slot, image_url, thumb_url}]` |
 | POST | `/photos` | multipart `{level, slot?, file}`. slot을 비우면 빈 칸에 넣고, 3장이 다 차 있으면 409 |
 | PATCH | `/photos/{id}` | `{level?, slot?}` 레벨 이동 |
@@ -51,7 +51,7 @@
 ## 먼저 확인할 것
 
 1. **예약 알림 스케줄러 (PLAN §9 #4):** 피드백 요청은 "약속 다음 날 오전"처럼 시간에 맞춰 보내야 해요. 이종원과 담당을 정해요. 내가 맡으면 `notify` 안에 주기 작업(`@Scheduled`, 예: 10분마다 대상 약속 조회)을 두는 방식이에요.
-2. **사진 저장 (PLAN §9 #5):** 업로드할 때 원본을 줄이고(예: 긴 변 1280px) 썸네일(예: 긴 변 320px)을 같이 만들어요. 저장 경로는 `photos/{user_id}/{photo_id}.webp`와 `_thumb.webp`로 해요. 08-A 썸네일 15개는 thumb만 불러와요. 저장 위치는 VM 볼륨으로 시작해요. 사진 파일을 서버가 직접 내려줄지 웹 서버를 따로 둘지는 김준엽과 정해요.
+2. **사진 저장 (PLAN §9 #5):** 업로드할 때 원본을 줄이고(예: 긴 변 1280px) 썸네일(예: 긴 변 320px)을 같이 만들어요. 원본과 썸네일 모두 JPEG로 저장해요 (JVM ImageIO에는 WebP 쓰기 기능이 없어요). 저장 경로는 `photos/{user_id}/{photo_id}.jpg`와 `_thumb.jpg`로 해요. 08-A 썸네일 15개는 thumb만 불러와요. 저장 위치는 VM 볼륨으로 시작해요. 사진 파일을 서버가 직접 내려줄지 웹 서버를 따로 둘지는 김준엽과 정해요.
 3. **FCM:** Firebase 프로젝트 생성, Android·iOS 앱 등록, 서버 키를 env로 관리해요.
 
 ## 맞물리는 사람

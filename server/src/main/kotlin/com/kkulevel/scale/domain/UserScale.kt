@@ -22,7 +22,7 @@ class UserScale(
 ) {
     /**
      * 재평가로 다시 학습한 a, b로 덮어써요 (S-7).
-     * 피드백 보정값을 유지할지 0으로 되돌릴지(F-12)는 #35에서 정하는 중이라 지금은 그대로 둬요.
+     * 피드백 보정값은 0으로 되돌려요 (F-12, #35). 예전 보정값은 예전 a, b를 전제로 쌓인 값이에요.
      */
     fun refit(
         a: Double,
@@ -31,6 +31,7 @@ class UserScale(
     ) {
         this.a = a
         this.b = b
+        this.feedbackOffset = 0.0
         this.updatedAt = now
     }
 }

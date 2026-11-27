@@ -13,7 +13,9 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.data.repository.findByIdOrNull
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 
 /** 마이그레이션으로 만든 `user_scales`에 실제로 저장되는지 PostgreSQL로 확인해요. */
 @IntegrationTest
@@ -48,8 +50,8 @@ class ScaleServiceTest(
         scaleService.fit(3, pairs(2, 3, 4, 5, 5))
 
         assertStored(1, 1.0, 0.0)
-        assertStored(2, 0.8, -0.2)
-        assertStored(3, 0.8, 1.4)
+        assertStored(2, 13.0 / 15, -0.4)
+        assertStored(3, 13.0 / 15, 1.2)
     }
 
     @Test
@@ -57,18 +59,30 @@ class ScaleServiceTest(
         val result = scaleService.fit(42, pairs(1, 1, 2, 3, 4))
 
         assertEquals(42, result.userId)
-        assertEquals(0.8, result.a, 1e-9)
-        assertEquals(-0.2, result.b, 1e-9)
+        assertEquals(13.0 / 15, result.a, 1e-9)
+        assertEquals(-0.4, result.b, 1e-9)
         assertEquals(0.0, result.feedbackOffset)
     }
 
     @Test
-    fun `이미 스케일이 있으면 덮어쓴다`() {
+    fun `이미 스케일이 있으면 덮어쓰고 피드백 보정값은 0으로 되돌린다`() {
         scaleService.fit(1, pairs(1, 2, 3, 4, 5))
+        // 피드백이 쌓여 있던 상태로 만들어요
+        userScaleRepository.save(assertNotNull(userScaleRepository.findByIdOrNull(1)).apply { feedbackOffset = 0.6 })
+
         scaleService.fit(1, pairs(2, 3, 4, 5, 5))
 
-        assertStored(1, 0.8, 1.4)
+        // assertStored가 feedback_offset이 0인지도 확인해요
+        assertStored(1, 13.0 / 15, 1.2)
         assertEquals(1, userScaleRepository.count())
+    }
+
+    @Test
+    fun `a가 0·3보다 작으면 SCALE_NOT_FITTABLE을 던진다`() {
+        val e = assertFailsWith<ApiException> { scaleService.fit(1, pairs(5, 4, 3, 2, 1)) }
+
+        assertEquals(ErrorCode.SCALE_NOT_FITTABLE, e.errorCode)
+        assertEquals("slope is below 0.3", e.message)
     }
 
     @Test
@@ -80,7 +94,7 @@ class ScaleServiceTest(
         assertEquals(ErrorCode.SCALE_NOT_FITTABLE, e.errorCode)
         assertEquals(422, e.errorCode.status.value())
         assertEquals("all scores are identical", e.message)
-        assertStored(1, 0.8, -0.2)
+        assertStored(1, 13.0 / 15, -0.4)
     }
 
     @Test
@@ -130,5 +144,20 @@ class ScaleServiceTest(
         val e = assertFailsWith<ApiException> { scaleService.computeCommonLevel(7, emptyList()) }
 
         assertEquals(ErrorCode.INVALID_REQUEST, e.errorCode)
+    }
+
+    @Test
+    fun `기준 착장 평가로 스케일이 생긴 사용자만 hasScale이 true다`() {
+        scaleService.fit(1, pairs(1, 2, 3, 4, 5))
+
+        assertTrue(scaleService.hasScale(1))
+        assertFalse(scaleService.hasScale(2))
+    }
+
+    @Test
+    fun `학습에 실패한 사용자는 hasScale이 false다`() {
+        assertFailsWith<ApiException> { scaleService.fit(1, pairs(3, 3, 3, 3, 3)) }
+
+        assertFalse(scaleService.hasScale(1))
     }
 }

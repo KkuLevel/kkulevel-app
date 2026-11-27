@@ -2,6 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSCameraUsageDescription</key>
+	<string>레벨별 내 사진을 찍으려고 카메라를 써요.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>레벨별 내 사진을 앨범에서 고르려고 사진 보관함을 써요.</string>
 	<!-- 개발 중 로컬 서버(http://localhost:8080) 접속 허용. 원격 서버는 HTTPS여야 해요. -->
 	<key>NSAppTransportSecurity</key>
 	<dict>

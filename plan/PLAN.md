@@ -128,7 +128,7 @@ Flutter 앱 ──HTTPS/JSON──▶ Spring Boot 앱 (server/, 기능 패키지
 | 테이블 | 컬럼 | 비고 |
 |---|---|---|
 | `appointment_feedbacks` | appointment_id, user_id, answer(`more`/`similar`/`less`), created_at | UQ(appointment_id, user_id). "상대들이 나보다 더/비슷/덜" |
-| `level_photos` | id PK, user_id, level(1~5), slot(1~3), image_path, thumb_path, created_at | **UQ(user_id, level, slot)** |
+| `level_photos` | id PK, user_id, level(1~5), slot(1~3), image_path, thumb_path, created_at, updated_at | **UQ(user_id, level, slot)**. `updated_at`은 사진을 교체하면 바뀌어요. 사진 URL의 버전(`?v=`)으로 써서 앱 이미지 캐시를 무효화해요 |
 | `device_tokens` | user_id, token UQ, platform(`ios`/`android`), updated_at | |
 | `notifications` | id PK, user_id, type(`invite`/`result`/`feedback_request`/`submitted`), appointment_id, read_at, created_at | 11 화면은 확장이지만 발송 기록용으로 MVP에서도 저장 |
 | `notification_settings` | user_id PK, invite, result, feedback, marketing | 확장 (12 설정) |
@@ -137,12 +137,12 @@ Flutter 앱 ──HTTPS/JSON──▶ Spring Boot 앱 (server/, 기능 패키지
 
 ## 7. 알고리즘 (현재안, 이종원 확정 예정)
 
-1. **스케일 학습 (온보딩):** 기준 착장마다 (기준 레벨 x, 내 점수 y) 쌍이 생겨요. 최소제곱으로 `y = a·x + b`를 맞춰 a, b를 구해요.
+1. **스케일 학습 (온보딩):** 기준 착장마다 (기준 레벨 x, 내 점수 y) 쌍이 생겨요. 수축 최소제곱으로 `y = a·x + b`를 맞춰 a, b를 구해요: `a = (Sxy + 5) / (Sxx + 5)`, `b = ȳ − a·x̄` (#44).
 2. **공통 레벨 (약속):** 각자의 선택 레벨을 공통 스케일로 바꿔요: `x = (y − b − feedback_offset) / a`. 그 값들을 **평균**해서 `common_score`로 저장해요.
-3. **결과 레벨 (내 스케일):** `result_level = round(a·common_score + b + feedback_offset)`을 1~5 범위로 잘라요. 같은 약속이어도 사람마다 결과 숫자가 다를 수 있어요.
-4. **피드백 보정:** "상대들이 나보다 더 꾸몄어"가 반복되면 `feedback_offset`을 올려요. "덜"이면 내려요. 한 번에 움직이는 양과 최대 폭은 제한해요.
+3. **결과 레벨 (내 스케일):** `result_level = round(a·common_score + b + feedback_offset)`을 1~5 범위로 잘라요. 반올림은 0.5를 올리고, 2번의 x는 1~5를 벗어나도 자르지 않아요 (#35). 같은 약속이어도 사람마다 결과 숫자가 다를 수 있어요.
+4. **피드백 보정:** "상대들이 나보다 더 꾸몄어"가 반복되면 `feedback_offset`을 올려요. "덜"이면 내려요. 한 번에 0.2씩 움직이고 −1.0~+1.0 안에 머물러요. 기준 착장을 재평가하면 0으로 되돌려요 (#35).
 
-미결 사항은 §9 Issue를 보세요(a=0, 범위 처리, 보정량).
+a가 0.3보다 작으면 학습할 수 없다고 보고 재평가를 요청해요 (#20).
 
 ## 8. 알림 종류
 

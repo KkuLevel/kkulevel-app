@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/router/app_route.dart';
@@ -14,11 +15,20 @@ import '../widgets/photo_thumb.dart';
 ///
 /// 08-C에서 고른 사진([filePath])의 레벨을 확인하고 저장해요.
 /// 고른 레벨에 3장이 다 차 있으면 바꿀 사진을 골라야 저장할 수 있어요.
+///
+/// 저장한 뒤에는 08-A로 가요. [popOnSave]면(06 등에서 연 경우) 저장한 레벨을 결과로 pop해서
+/// 08-C를 연 화면으로 돌아가요.
 class PhotoRegisterScreen extends ConsumerStatefulWidget {
-  const PhotoRegisterScreen({super.key, this.filePath, this.initialLevel = 3});
+  const PhotoRegisterScreen({
+    super.key,
+    this.filePath,
+    this.initialLevel = 3,
+    this.popOnSave = false,
+  });
 
   final String? filePath;
   final int initialLevel;
+  final bool popOnSave;
 
   @override
   ConsumerState<PhotoRegisterScreen> createState() =>
@@ -40,7 +50,12 @@ class _PhotoRegisterScreenState extends ConsumerState<PhotoRegisterScreen> {
       } else {
         await notifier.upload(level: _level, filePath: path);
       }
-      if (mounted) context.goRoute(AppRoute.mypage);
+      if (!mounted) return;
+      if (widget.popOnSave) {
+        context.pop(_level);
+      } else {
+        context.goRoute(AppRoute.mypage);
+      }
     } on Object catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)

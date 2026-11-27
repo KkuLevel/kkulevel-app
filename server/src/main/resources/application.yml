@@ -32,7 +32,7 @@ spring:
     # 로그인 세션 (Spring Session JDBC). 14일 동안 요청이 없으면 만료돼요
     timeout: 14d
     jdbc:
-      # 세션 테이블은 Flyway 마이그레이션(V9__create_spring_session.sql)으로 만들어요
+      # 세션 테이블은 Flyway 마이그레이션(V10__create_spring_session.sql)으로 만들어요
       initialize-schema: never
 
 server:

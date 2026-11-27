@@ -1,5 +1,5 @@
 -- 로그인 세션 저장소 (Spring Session JDBC, 소유: auth)
--- V8은 열려 있는 PR(feature/64-feedback-api, appointment_feedbacks)이 쓰고 있어서 V9를 써요.
+-- V8은 열려 있는 #72(appointment_feedbacks), V9는 #77(기준 착장 시드 교체)이 써서 V10을 써요.
 -- spring-session-jdbc의 schema-postgresql.sql과 같은 구조예요. Spring Session이 이 이름과 컬럼을 그대로 써서 바꾸지 않아요.
 -- SESSION_ID가 앱의 access_token이에요. PRINCIPAL_NAME에는 user_id가 들어가요 (탈퇴할 때 그 사용자의 세션을 모두 지우려고).
 CREATE TABLE SPRING_SESSION (

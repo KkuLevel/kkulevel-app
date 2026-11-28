@@ -255,6 +255,30 @@ void main() {
       expect((await repo.fetch(1)).status, AppointmentStatus.resulted);
     });
 
+    testWidgets('10을 연 뒤 자동으로 결과가 나왔으면 결과 내기는 실패를 알리고 10을 다시 불러온다', (
+      tester,
+    ) async {
+      final repo = FakeAppointmentRepository.sample();
+      await repo.submitLevel(1, 3);
+      final app = await pumpAppointmentApp(
+        tester,
+        '/home/appointments/1',
+        repo: repo,
+      );
+      // 10을 보는 사이 마지막 참여자가 내서 서버가 결과를 냈어요 (#80)
+      repo.setStatus(1, AppointmentStatus.resulted);
+
+      await tester.tap(find.text('지금 결과 보기'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('결과 내기'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('레벨을 받는 중인 약속이 아니에요'), findsOneWidget);
+      expect(app.router.state.name, AppRoute.appointmentDetail.name);
+      expect(find.text('지금 결과 보기'), findsNothing);
+      expect(find.text('결과 보기'), findsOneWidget);
+    });
+
     testWidgets('[수정]으로 이름을 바꾸면 상세에 바로 보인다', (tester) async {
       await pumpAppointmentApp(tester, '/home/appointments/1');
 

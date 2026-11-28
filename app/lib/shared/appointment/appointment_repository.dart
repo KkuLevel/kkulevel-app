@@ -41,7 +41,8 @@ abstract final class AppointmentErrorCode {
   /// 409. 레벨을 낸 사람이 2명보다 적은데 만든 사람이 결과를 냄 (#36)
   static const tooFewSubmissions = 'APPOINTMENT_TOO_FEW_SUBMISSIONS';
 
-  /// 404. 만든 사람이 결과를 낼 때 스케일이 없는 제출자가 있음 (scale 코드, C-8)
+  /// 404. 만든 사람이 결과를 낼 때 스케일이 없는 **다른 제출자**가 있음 (scale 코드, C-8).
+  /// 결과 내기에서만 써요. 내 스케일이 없다는 뜻이 아니라서 온보딩으로 보내지 않아요.
   static const scaleNotFound = 'SCALE_NOT_FOUND';
 }
 

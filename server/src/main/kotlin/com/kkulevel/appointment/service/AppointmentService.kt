@@ -302,10 +302,12 @@ class AppointmentService(
     }
 
     /**
-     * 시작 시각이 [startedAfter]와 [startedBefore] 사이이고 결과가 나온 약속(`resulted`·`done`)과,
+     * 결과가 나온 약속(`resulted`·`done`) 중 **시작 시각과 결과가 나온 시각 중 늦은 쪽**이 [startedAfter]와 [startedBefore] 사이인 약속과,
      * 그 약속에 참여 중인 사람 전원을 돌려줘요. feedback의 피드백 요청 스케줄러가 알림 보낼 대상을 찾을 때 써요 (#20).
      *
-     * 두 시각은 feedback이 정하고, 여기서는 `startedAfter <= starts_at < startedBefore`로만 걸러요.
+     * 두 시각은 feedback이 정하고, 여기서는 `startedAfter <= max(starts_at, resulted_at) < startedBefore`로만 걸러요.
+     * 보통은 결과가 약속 전에 나와서 시작 시각으로 걸러져요. 만든 사람이 약속이 지나고 며칠 뒤 결과를 내면(C-2, #36)
+     * 결과가 나온 시각으로 걸러져서, 요청이 빠지지 않고 결과가 나온 다음 날 보내져요 (#99).
      * [startedAfter]가 [startedBefore]보다 늦거나 같으면 빈 목록이에요.
      * 이미 요청을 보낸 약속은 feedback이 notify에 물어 걸러요.
      */
@@ -314,11 +316,7 @@ class AppointmentService(
         startedBefore: OffsetDateTime,
     ): List<FeedbackTarget> {
         val appointments =
-            appointmentRepository.findAllByStatusInAndStartsAtGreaterThanEqualAndStartsAtBeforeOrderByStartsAtAscIdAsc(
-                RESULTED_STATUSES,
-                startedAfter,
-                startedBefore,
-            )
+            appointmentRepository.findFeedbackTargets(RESULTED_STATUSES, startedAfter, startedBefore)
         if (appointments.isEmpty()) return emptyList()
 
         val userIdsByAppointment =

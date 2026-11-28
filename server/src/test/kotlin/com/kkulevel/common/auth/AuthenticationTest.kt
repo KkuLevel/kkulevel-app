@@ -120,17 +120,38 @@ class AuthenticationTest(
         mockMvc.get("/test-only/me") { header("Authorization", "Bearer $otherUser") }.andExpect { status { isOk() } }
     }
 
-    @Test
-    fun `로그인 경로 밖의 auth API는 인증이 필요하다`() {
-        mockMvc.post("/auth/logout").andExpect {
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            "/auth/logout",
+            "/auth",
+            "/auth/login-extra",
+            "/auth/login/other",
+            "/auth/signup-extra",
+            "/auth/signup/other",
+            "/auth/oauth2",
+        ],
+    )
+    fun `로그인 경로 밖의 auth API는 인증이 필요하다`(path: String) {
+        mockMvc.post(path).andExpect {
             status { isUnauthorized() }
         }
     }
 
-    @Test
-    fun `로그인 경로는 토큰 없이 열려 있다`() {
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            "/auth/login",
+            "/auth/signup",
+            "/auth/oauth",
+            "/auth/oauth/kakao",
+            "/auth/login?from=app",
+            "/auth/signup?from=app",
+        ],
+    )
+    fun `이메일과 소셜 로그인 및 회원가입은 토큰 없이 열려 있다`(path: String) {
         // 아직 로그인 API가 없어서 404예요. 401이 아니면 인증 없이 통과한 거예요
-        mockMvc.post("/auth/oauth/kakao").andExpect {
+        mockMvc.post(path).andExpect {
             status { isNotFound() }
         }
     }

@@ -51,7 +51,9 @@ class SecurityConfig(
         /** 토큰 없이 부를 수 있는 경로 */
         val PUBLIC_PATHS =
             listOf(
-                // 로그인만 열어요. 로그아웃(/auth/logout)처럼 로그인한 사람이 부르는 auth API는 인증이 필요해요
+                // 이메일 로그인·회원가입과 소셜 로그인만 열어요. 로그아웃 등 나머지 auth API는 인증이 필요해요
+                "/auth/login",
+                "/auth/signup",
                 "/auth/oauth/**",
                 "/actuator/health",
                 "/swagger-ui.html",

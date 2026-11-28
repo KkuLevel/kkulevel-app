@@ -1,12 +1,17 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kkulevel/core/router/app_route.dart';
 import 'package:kkulevel/features/appointment/data/level_photo_lookup.dart';
+import 'package:kkulevel/features/appointment/providers/level_photo_provider.dart';
 import 'package:kkulevel/features/mypage/data/level_photo.dart';
 import 'package:kkulevel/features/mypage/data/photo_picker.dart';
 import 'package:kkulevel/features/mypage/data/photo_repository.dart';
 import 'package:kkulevel/shared/appointment/appointment.dart';
 import 'package:kkulevel/shared/appointment/appointment_repository.dart';
+import 'package:kkulevel/shared/widgets/level_slider.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'appointment_test_app.dart';
@@ -24,6 +29,20 @@ class _RepoPhotoLookup implements LevelPhotoLookup {
     calls.add(level);
     final photos = (await repo.fetchAll()).where((p) => p.level == level);
     return photos.isEmpty ? null : photos.first.imageUrl;
+  }
+}
+
+class _DelayedPhotoRepository extends FakePhotoRepository {
+  final saved = Completer<void>();
+
+  @override
+  Future<LevelPhoto> upload({
+    required int level,
+    int? slot,
+    required String filePath,
+  }) async {
+    await saved.future;
+    return super.upload(level: level, slot: slot, filePath: filePath);
   }
 }
 
@@ -72,8 +91,9 @@ void main() {
         WidgetTester tester, {
         List<LevelPhoto> initial = const [],
         LevelPhotoLookup? photoLookup,
+        FakePhotoRepository? repository,
       }) async {
-        photos = FakePhotoRepository(initial);
+        photos = repository ?? FakePhotoRepository(initial);
         lookup = _RepoPhotoLookup(photos);
         // 을지로 저녁: 내 결과 레벨 4
         final app = await pumpAppointmentApp(
@@ -107,6 +127,92 @@ void main() {
         expect((await photos.fetchAll()).single.level, 4);
         expect(find.text('내 Lv 4 사진이 아직 없어요'), findsNothing);
         expect(find.text('내 사진 등록하기'), findsNothing);
+      });
+
+      testWidgets('저장 중 뒤로 가기와 레벨 변경을 막고 완료 후 06을 갱신한다', (tester) async {
+        final delayed = _DelayedPhotoRepository();
+        final router = await pumpResult(tester, repository: delayed);
+        await tapAndSettle(tester, find.text('내 사진 등록하기'));
+        await tapAndSettle(tester, find.text('앨범에서 고르기'));
+        await tester.ensureVisible(find.text('저장'));
+        await tester.tap(find.text('저장'));
+        await tester.pump();
+
+        await tester.binding.handlePopRoute();
+        await tester.pump();
+        expect(router.state.name, AppRoute.photoRegister.name);
+        await tester.tap(find.byType(BackButton).last);
+        await tester.pump();
+        expect(router.state.name, AppRoute.photoRegister.name);
+        expect(
+          tester.widget<LevelSlider>(find.byType(LevelSlider)).onChanged,
+          isNull,
+        );
+
+        delayed.saved.complete();
+        await tester.pumpAndSettle();
+        expect(router.state.name, AppRoute.result.name);
+        expect(lookup.calls, [4, 4]);
+        expect((await photos.fetchAll()).single.level, 4);
+        expect(find.text('내 사진 등록하기'), findsNothing);
+      });
+
+      testWidgets('저장 실패 후에는 뒤로 가기를 다시 허용한다', (tester) async {
+        final delayed = _DelayedPhotoRepository();
+        final router = await pumpResult(tester, repository: delayed);
+        await tapAndSettle(tester, find.text('내 사진 등록하기'));
+        await tapAndSettle(tester, find.text('앨범에서 고르기'));
+        await tester.ensureVisible(find.text('저장'));
+        await tester.tap(find.text('저장'));
+        await tester.pump();
+        delayed.saved.completeError(Exception('upload failed'));
+        await tester.pumpAndSettle();
+
+        expect(
+          tester.widget<LevelSlider>(find.byType(LevelSlider)).onChanged,
+          isNotNull,
+        );
+        await tester.tap(find.byType(BackButton).last);
+        await tester.pumpAndSettle();
+        expect(router.state.name, AppRoute.result.name);
+        expect(await photos.fetchAll(), isEmpty);
+      });
+
+      testWidgets('레벨 4에서 2로 바꿔 저장하면 2만 다시 조회한다', (tester) async {
+        final router = await pumpResult(tester);
+        final container = ProviderScope.containerOf(
+          tester.element(find.text('오늘은 너 기준')),
+        );
+        final subscription = container.listen(
+          levelPhotoUrlProvider(2),
+          (_, _) {},
+        );
+        addTearDown(subscription.close);
+        expect(await container.read(levelPhotoUrlProvider(2).future), isNull);
+        expect(lookup.calls, [4, 2]);
+        await tapAndSettle(tester, find.text('내 사진 등록하기'));
+        await tapAndSettle(tester, find.text('앨범에서 고르기'));
+        final slider = find.byType(LevelSlider);
+        await tester.ensureVisible(slider);
+        final track = tester.getRect(
+          find
+              .descendant(of: slider, matching: find.byType(GestureDetector))
+              .first,
+        );
+        await tester.tapAt(
+          Offset(track.left + 13 + (track.width - 26) / 4, track.center.dy),
+        );
+        await tester.pump();
+        await tapAndSettle(tester, find.text('저장'));
+
+        expect(router.state.name, AppRoute.result.name);
+        expect((await photos.fetchAll()).single.level, 2);
+        expect(lookup.calls, [4, 2, 2]);
+        expect(
+          await container.read(levelPhotoUrlProvider(2).future),
+          Uri.file('/tmp/picked.jpg').toString(),
+        );
+        expect(find.text('내 Lv 4 사진이 아직 없어요'), findsOneWidget);
       });
 
       testWidgets('3장이 찬 레벨을 골라 바꿔서 저장해도 06으로 돌아온다', (tester) async {

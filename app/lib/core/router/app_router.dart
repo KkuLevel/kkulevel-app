@@ -153,7 +153,7 @@ GoRouter createRouter({String initialLocation = '/login'}) {
                     (s) => PhotoManageScreen(photoId: _query(s, 'id')),
                     routes: [
                       // ?level=3 (빈 칸의 레벨), ?replace=7 (바꿀 사진),
-                      // ?pop_on_save=1 (06처럼 다른 화면에서 열어 저장 뒤 그 화면으로 돌아감)
+                      // ?pop_on_save=1 (06처럼 push로 열어 저장 뒤 그 화면으로 돌아감)
                       route(
                         AppRoute.photoSource,
                         (s) => PhotoSourceScreen(

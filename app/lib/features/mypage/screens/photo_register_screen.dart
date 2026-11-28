@@ -81,65 +81,72 @@ class _PhotoRegisterScreenState extends ConsumerState<PhotoRegisterScreen> {
     final full = inLevel.length >= LevelPhoto.slotsPerLevel;
     final canSave = !_saving && (!full || _replaceId != null);
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('사진 등록')),
-      body: ListView(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.screenHorizontal,
-          vertical: AppSpacing.xl,
-        ),
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(AppRadius.image),
-            child: AspectRatio(
-              aspectRatio: 3 / 4,
-              child: Image.file(
-                File(path),
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) =>
-                    const ColoredBox(color: AppColors.surfaceMuted),
+    return PopScope(
+      canPop: !_saving,
+      child: Scaffold(
+        appBar: AppBar(title: const Text('사진 등록')),
+        body: ListView(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.screenHorizontal,
+            vertical: AppSpacing.xl,
+          ),
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(AppRadius.image),
+              child: AspectRatio(
+                aspectRatio: 3 / 4,
+                child: Image.file(
+                  File(path),
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) =>
+                      const ColoredBox(color: AppColors.surfaceMuted),
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: AppSpacing.xxxl),
-          const Text('이 사진은 내 기준 몇 레벨?', style: AppTextStyles.title),
-          const SizedBox(height: AppSpacing.l),
-          LevelSlider(
-            value: _level,
-            onChanged: (v) => setState(() {
-              _level = v;
-              _replaceId = null;
-            }),
-            startLabel: '집 앞 편의점',
-            endLabel: '꾸꾸꾸꾸꾸',
-          ),
-          if (full) ...[
             const SizedBox(height: AppSpacing.xxxl),
-            Text(
-              '레벨 $_level에는 이미 3장이 있어요. 바꿀 사진을 골라 주세요.',
-              style: AppTextStyles.body,
-            ),
+            const Text('이 사진은 내 기준 몇 레벨?', style: AppTextStyles.title),
             const SizedBox(height: AppSpacing.l),
-            Row(
-              children: [
-                for (final p in inLevel) ...[
-                  if (p != inLevel.first) const SizedBox(width: AppSpacing.m),
-                  _ReplaceChoice(
-                    photo: p,
-                    selected: p.id == _replaceId,
-                    onTap: () => setState(() => _replaceId = p.id),
-                  ),
+            LevelSlider(
+              value: _level,
+              onChanged: _saving
+                  ? null
+                  : (v) => setState(() {
+                      _level = v;
+                      _replaceId = null;
+                    }),
+              startLabel: '집 앞 편의점',
+              endLabel: '꾸꾸꾸꾸꾸',
+            ),
+            if (full) ...[
+              const SizedBox(height: AppSpacing.xxxl),
+              Text(
+                '레벨 $_level에는 이미 3장이 있어요. 바꿀 사진을 골라 주세요.',
+                style: AppTextStyles.body,
+              ),
+              const SizedBox(height: AppSpacing.l),
+              Row(
+                children: [
+                  for (final p in inLevel) ...[
+                    if (p != inLevel.first) const SizedBox(width: AppSpacing.m),
+                    _ReplaceChoice(
+                      photo: p,
+                      selected: p.id == _replaceId,
+                      onTap: _saving
+                          ? null
+                          : () => setState(() => _replaceId = p.id),
+                    ),
+                  ],
                 ],
-              ],
+              ),
+            ],
+            const SizedBox(height: AppSpacing.xxxl),
+            AppPrimaryButton(
+              label: full ? '바꿔서 저장' : '저장',
+              isLoading: _saving,
+              onPressed: canSave ? () => _save(path, full) : null,
             ),
           ],
-          const SizedBox(height: AppSpacing.xxxl),
-          AppPrimaryButton(
-            label: full ? '바꿔서 저장' : '저장',
-            isLoading: _saving,
-            onPressed: canSave ? () => _save(path, full) : null,
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -154,7 +161,7 @@ class _ReplaceChoice extends StatelessWidget {
 
   final LevelPhoto photo;
   final bool selected;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {

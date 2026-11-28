@@ -5,6 +5,8 @@
 > 필드 추가나 형식 변경은 PR로 이 문서를 고쳐요. **바꿀 때는 호출하는 쪽 담당자를 리뷰어로 지정해요.**
 > 전체 구조는 [`../plan/PLAN.md`](../plan/PLAN.md) §5, 서버 규칙은 [`../server/docs/conventions.md`](../server/docs/conventions.md)를 보세요.
 
+> **#70 검토 초안 (2026-11-28 KST):** #16·#18·#19의 확정 내용과 #20의 최신 제안을 정리했어요. #20의 스케줄러 위치·조회 조건 관련 수정안은 [마지막 의견](https://github.com/KkuLevel/kkulevel-app/issues/20#issuecomment-7209355618)의 48시간 반대 의견 확인 기간(**2026-11-29 12:53 KST까지**)이 끝나지 않았어요. 해당 부분은 아직 확정으로 보지 않으며, 기간이 끝난 뒤 새 의견을 확인하고 이 표시를 정리해요. 결정 Issue는 문서 PR이 병합된 뒤 닫아요.
+
 ## 공통 규칙
 
 - 다른 기능은 그 기능의 `Service` 공개 메서드로만 불러요. Repository와 엔티티를 직접 쓰지 않아요.
@@ -20,6 +22,7 @@
 |---|---|
 | 400 | 형식 오류 (필드 누락, 범위 밖 값) |
 | 404 | 대상 없음 (예: 스케일이 없는 사용자) |
+| 409 | 상태 충돌 (예: 이미 제출한 피드백) |
 | 422 | 형식은 맞지만 처리 불가 (예: 스케일 학습 불가) |
 
 ## 한눈에 보기
@@ -27,9 +30,16 @@
 | # | 호출하는 쪽 → 받는 쪽 | 메서드 | 가짜 Service의 결과 |
 |---|---|---|---|
 | 1 | onboarding → scale | `ScaleService.fit(userId, pairs)` | `a=1, b=0` |
-| 2 | appointment → scale | `ScaleService.computeCommonLevel(participants)` | 입력 평균을 반올림해 모두에게 같은 값 |
-| 3 | appointment → notify | `NotifyService.send(...)` | 저장·발송 없이 `sent: 0` |
+| 2 | appointment → scale | `ScaleService.computeCommonLevel(appointmentId, participants)` | 입력 평균을 반올림해 모두에게 같은 값 |
+| 3 | appointment → notify | `NotifyService.send(userIds, appointmentId, content)` | 저장·발송 없이 `Unit` |
 | 4 | feedback → scale | `ScaleService.applyFeedback(userId, appointmentId, answer)` | offset 0 그대로 |
+| 5 | feedback → appointment | `AppointmentService.findPastAppointments(userId)` | 빈 목록 |
+| 6 | feedback → appointment | `AppointmentService.findFeedbackTargets(startedAfter, startedBefore)` | 빈 목록 |
+| 7 | feedback → notify | `NotifyService.send(userIds, appointmentId, content)` | 저장·발송 없이 `Unit` |
+| 8 | feedback → notify | `NotifyService.findSentAppointmentIds(appointmentIds, type)` | 빈 Set |
+| 9 | appointment → auth (제안) | `UserService.findNicknames(userIds)` | 빈 Map (반환형도 검토 필요) |
+
+5~7행의 역할 분담은 #20의 반대 의견 확인 중인 수정안이에요. 스케줄러는 feedback에 두므로 이전 제안의 `scheduler(notify) → notify` 행은 쓰지 않아요. 8행은 #71, 스케줄러 구현은 #90에서 검토 중이며 아직 dev에서 호출할 수 없어요. 9행은 구현 전 계약 제안이에요 (§7).
 
 `scale`과 `notify`는 다른 기능을 호출하지 않아요.
 
@@ -61,7 +71,7 @@
 { "user_id": 42, "a": 0.8, "b": 0.0, "feedback_offset": 0.0, "updated_at": "2026-11-12T17:20:00+09:00" }
 ```
 
-실패 `SCALE_NOT_FITTABLE` (422. 점수가 전부 같아서 학습 불가 등, 처리 방식은 Issue에서 확정):
+실패 `SCALE_NOT_FITTABLE` (422): 점수가 전부 같거나 학습한 기울기가 `a < 0.3`이면 학습할 수 없어요. `a = 0.3`은 이 하한 조건으로 실패하지 않아요 (#20 3번). 온보딩 평가 저장과 `fit`은 한 트랜잭션으로 묶어요. 422가 나면 평가 저장도 롤백하고 기존 스케일은 그대로 남겨요. 현재 수축 최소제곱(#44·#55) 구현도 이 하한을 사용해요.
 
 ```json
 { "error": { "code": "SCALE_NOT_FITTABLE", "message": "all scores are identical" } }
@@ -73,7 +83,7 @@
 
 ## 2. 공통 레벨 계산 · appointment → scale
 
-`ScaleService.computeCommonLevel(participants)` (예전: `POST /internal/common-level`)
+`ScaleService.computeCommonLevel(appointmentId, participants)` (예전: `POST /internal/common-level`)
 
 참여 중인 참여자 전원이 제출하거나, 약속을 만든 사람이 결과를 내면(#36) 제출한 참여자만 넣어 호출해요. scale은 DB에 쓰지 않고 계산 결과만 돌려줘요. 저장은 appointment가 해요.
 
@@ -112,36 +122,60 @@
 
 ---
 
-## 3. 알림 발송 · appointment → notify
+## 3. 알림 발송 · appointment/feedback → notify
 
-`NotifyService.send(...)` (예전: `POST /internal/notify`)
-
-`notifications`에 저장하고, 등록된 기기 토큰으로 FCM 푸시를 보내요. 알림 설정(확장)이 꺼진 사용자는 저장만 하고 푸시는 보내지 않아요.
-
-`type`: `submitted`(입력 완료) · `result`(결과) · `feedback_request`(피드백 요청) · `invite`(확장)
-
-입력:
-
-```json
-{
-  "type": "result",
-  "user_ids": [42, 51, 63],
-  "appointment_id": 7,
-  "title": "결과가 나왔어요",
-  "body": "'토요일 성수 브런치' 꾸밈 레벨을 확인해 보세요",
-  "data": { "screen": "result", "appointment_id": 7 }
-}
+```kotlin
+fun send(userIds: Collection<Long>, appointmentId: Long, content: NotificationContent): Unit
 ```
 
-`data`는 앱이 푸시를 탭했을 때 이동할 화면 정보예요. `screen`: `level_input`(05) · `result`(06) · `feedback`(07-B)
+호출하는 쪽은 상황에 맞는 `notify.dto.NotificationContent`를 넘겨요. #19의 `type`·`params` 예시는 실제 Kotlin 코드에서는 아래 타입으로 표현해요. `title`, `body`, `data.screen`을 직접 넘기지 않아요.
 
-결과:
+| content | 필요한 값 | type | screen |
+|---|---|---|---|
+| `NotificationContent.Submitted` | `appointmentTitle`, `submittedCount`, `totalCount` | `submitted` | `level_input` (05) |
+| `NotificationContent.Result` | `appointmentTitle` | `result` | `result` (06) |
+| `NotificationContent.FeedbackRequest` | `appointmentTitle` | `feedback_request` | `feedback` (07-B) |
 
-```json
-{ "saved": 3, "sent": 2, "failed_tokens": [] }
+```kotlin
+notifyService.send(
+    userIds = listOf(51L, 63L),
+    appointmentId = 7L,
+    content = NotificationContent.Submitted(
+        appointmentTitle = "토요일 성수 브런치",
+        submittedCount = 2,
+        totalCount = 3,
+    ),
+)
 ```
 
-`sent`가 `saved`보다 작은 건 정상이에요 (토큰이 없거나 알림을 끈 사용자). 만료된 토큰은 notify가 `device_tokens`에서 지워요.
+notify가 문구와 화면 매핑을 정하고 `notifications`에 `title`, `body`를 함께 저장해 보낸 문구를 남겨요. `invite`는 확장 항목이며 현재 `NotificationContent`에는 없어요. 받는 사용자 id는 중복을 제거하고, 빈 목록이면 저장·발송하지 않아요.
+
+### 저장과 커밋 이후 발송 (#16)
+
+1. 호출한 쪽의 트랜잭션 안에서 `send`를 불러요. notify는 같은 트랜잭션에 참여해 `notifications`를 저장해요. 호출한 쪽이 롤백되면 알림 기록도 함께 롤백돼요.
+2. `send` 안에서 `TransactionSynchronization`을 등록하고, 커밋에 성공한 뒤 `afterCommit`에서 FCM만 발송해요. 커밋이 실패하면 푸시는 나가지 않아요. 호출하는 쪽에서 이벤트나 리스너를 따로 만들지 않아요.
+3. 외부 트랜잭션 없이 부르면 `send`가 새 트랜잭션을 열어 기록을 저장하고, 그 트랜잭션이 커밋된 직후 발송해요.
+4. MVP는 동기 발송이에요. 커밋 뒤여도 푸시 시간만큼 응답이 늦어질 수 있어요. 비동기 처리는 필요할 때 별도로 검토해요.
+
+FCM 발송 실패는 notify가 잡아서 로그로 남기고 예외를 호출자에게 전파하지 않아요. **알림 기록 저장의 DB 오류는 전파되며 호출한 쪽의 트랜잭션도 실패할 수 있어요** (현재 구현의 구분). 무효 토큰은 notify가 새 트랜잭션에서 지워요. 토큰이 없는 사용자도 알림 기록은 남아요. 알림 설정에 따른 발송 제외는 확장 항목이에요.
+
+반환값은 `Unit`이에요. 발송은 커밋 이후에 일어나므로 `saved`, `sent`, `failed_tokens`를 돌려주지 않고 notify가 로그로 결과를 남겨요.
+
+FCM data payload는 아래와 같아요. 모든 값은 문자열이며 `appointment_id`도 문자열이에요.
+
+```json
+{ "type": "submitted", "appointment_id": "7", "screen": "level_input" }
+```
+
+### 이미 알림을 기록한 약속 일괄 조회 (#63, PR #71 검토 중)
+
+```kotlin
+fun findSentAppointmentIds(appointmentIds: Collection<Long>, type: NotificationType): Set<Long>
+```
+
+입력 약속 중 해당 `type`의 `notifications` 기록이 한 명에게라도 있는 약속 id만 중복 없이 돌려줘요. 누구에게 보냈는지는 보지 않고 **약속 단위**로 판단해요. FCM 수신 성공 여부를 뜻하지 않아요. 다른 type의 기록만 있으면 포함하지 않아요. 빈 입력은 쿼리 없이 빈 Set을 돌려줘요. 읽기 전용 트랜잭션으로 조회해요.
+
+feedback은 이 메서드로 이미 요청을 기록한 약속을 한 번에 제외해요. 예전 제안의 `hasSent(appointmentId, type)` 대신 이 계약을 써요.
 
 ---
 
@@ -165,7 +199,86 @@
 { "user_id": 42, "feedback_offset": 0.2, "updated_at": "2026-11-13T09:05:00+09:00" }
 ```
 
-같은 약속의 피드백이 다시 오면 중복으로 반영하지 않도록 `appointment_id`로 구분해요 (`FEEDBACK_ALREADY_APPLIED`, 409).
+중복 방지는 **feedback**이 맡아요 (#18). `appointment_feedbacks`의 `UQ(appointment_id, user_id)`로 저장 단계에서 막고, 중복이면 `POST /feedback`이 `FEEDBACK_ALREADY_SUBMITTED`(409)를 돌려줘요. MVP에서는 기존 피드백을 수정할 수 없어요.
+
+`applyFeedback`은 받은 대로 반영하고 중복 여부를 판단하지 않아요. `FEEDBACK_ALREADY_APPLIED`는 사용하지 않아요. `answer`는 Kotlin에서 `scale.domain.FeedbackAnswer` enum이고, `similar`이면 `feedback_offset`이 바뀌지 않아요.
+
+피드백 저장과 `applyFeedback`은 **한 트랜잭션**으로 묶어요. 보정에 실패하면(예: `SCALE_NOT_FOUND`, 404) 피드백 저장도 롤백돼서 다시 제출할 수 있어요.
+
+---
+
+## 5. 지난 약속 조회 · feedback → appointment
+
+> #20 수정안은 반대 의견 확인 중이에요. 아래 시그니처와 반환값은 dev에 병합된 #62의 현재 구현과 같아요.
+
+```kotlin
+fun findPastAppointments(userId: Long): List<PastAppointment>
+```
+
+`GET /feedback/pending`(03 홈 배너, 07-B)에 써요. 내가 참여 중(`joined`)이고 시작 시각이 지난(`starts_at < 지금`) `resulted`·`done` 약속을 시작 시각이 최근인 순서로 돌려줘요. `collecting`·`cancelled`, 내가 거절한 약속, 아직 시작 전인 약속은 제외해요. 내가 레벨을 제출하지 않은 약속도 포함해요. 이미 피드백을 남긴 약속은 feedback이 자기 테이블로 걸러요.
+
+```json
+[
+  {
+    "appointment_id": 7,
+    "title": "토요일 성수 브런치",
+    "starts_at": "2026-11-21T11:30:00+09:00",
+    "status": "resulted",
+    "my_level": 4,
+    "other_nicknames": []
+  }
+]
+```
+
+- `my_level`은 내 **결과 레벨**(`result_level`)이에요. 선택 레벨이 아니며 결과가 없으면 `null`이에요.
+- `other_nicknames`는 나를 뺀 참여자의 닉네임을 넣을 자리예요. 현재 dev에는 users 테이블과 `UserService.findNicknames`가 없어 빈 목록을 돌려줘요 (§7).
+- 다른 참여자의 선택·결과 레벨을 담을 필드는 두지 않아요.
+- 배너 조회는 시작 시각이 지나면 가능해요. 다음 날 10시 기준은 요청 푸시에만 적용해요.
+
+---
+
+## 6. 피드백 요청 대상 조회와 스케줄러 · feedback → appointment/notify
+
+> #20의 스케줄러 위치·조건 수정안은 반대 의견 확인 중이에요. 조회는 #62로 dev에 병합됐고, 스케줄러 구현은 #90에서 검토 중이에요 (#71 선행 병합 필요).
+
+```kotlin
+fun findFeedbackTargets(
+    startedAfter: OffsetDateTime,
+    startedBefore: OffsetDateTime,
+): List<FeedbackTarget>
+```
+
+`startedAfter <= starts_at < startedBefore`인 `resulted`·`done` 약속을 시작 시각이 오래된 순서로 돌려줘요. 하한은 포함하고 상한은 제외해요. 하한이 상한보다 늦거나 같으면 빈 목록이에요. 시간 범위는 feedback이 계산하고 appointment는 범위 조건으로 조회해요.
+
+```json
+[{ "appointment_id": 7, "title": "토요일 성수 브런치", "user_ids": [42, 51, 63] }]
+```
+
+`user_ids`는 참여 중(`joined`)인 전원이에요. 레벨을 내지 않은 사람도 포함하고 거절한 사람은 제외해요. 이미 요청을 보냈는지는 appointment가 판단하지 않아요.
+
+feedback에 둔 스케줄러는 10분마다 아래 순서로 처리해요 (#65·#90).
+
+1. 주입받은 `Clock`으로 `Asia/Seoul` 시각을 계산해요. 현재 시각이 10:00 이상이면 오늘 00:00, 10:00 전이면 어제 00:00을 `startedBefore`로 정해요. `startedAfter`는 그 시각 3일 전이에요. 약속 다음 날 10:00(KST) 이후 첫 실행에서 요청하고, 서버 중단에 대비해 최근 3일 범위를 다시 확인해요.
+2. `findFeedbackTargets(startedAfter, startedBefore)`로 대상을 받아요. #62는 이미 두 시각을 받으므로 스케줄러에서 별도 하한 필터를 넣지 않아요.
+3. `findSentAppointmentIds(ids, NotificationType.FEEDBACK_REQUEST)`로 이미 기록한 약속을 한 번에 제외해요.
+4. 남은 약속마다 `send(userIds, appointmentId, NotificationContent.FeedbackRequest(title))`를 불러요. 전체 실행을 한 트랜잭션으로 묶지 않으며, 약속 하나의 저장 실패는 로그를 남기고 다음 약속을 처리해요.
+
+예: 11-28 09:50의 상한은 11-27 00:00(KST), 11-28 10:00의 상한은 11-28 00:00(KST)이에요. 각 하한은 상한의 3일 전이에요. 중복 제외는 알림 기록 기준이므로 FCM 실패 재시도를 보장하지 않아요. 현재 단일 VM 구성이며 여러 인스턴스의 동시 실행 방지는 별도 계약이 없어요.
+
+---
+
+## 7. 참여자 닉네임 조회 · appointment → auth (구현 전 제안)
+
+#20에서 닉네임 조회가 필요하다는 데 동의했지만, **현재 dev에는 users 테이블과 `UserService`가 없어요.** 아래 반환형과 누락 사용자 처리도 auth 담당자 리뷰로 정할 제안이며, 이미 호출할 수 있는 확정 API가 아니에요.
+
+```kotlin
+// 제안: userId로 찾을 수 있도록 Map으로 반환
+fun findNicknames(userIds: Collection<Long>): Map<Long, String>
+```
+
+- appointment의 초대 미리보기·참여자 목록과 `other_nicknames`를 채울 때 사용해요. 다른 기능의 users Repository·엔티티를 직접 읽지 않아요.
+- 제안 동작: 중복 id는 한 번만 조회하고, 빈 입력은 빈 Map으로 반환해요. 없는 사용자 id는 결과에서 빠지게 해요. 누락 id의 화면 표시는 호출하는 쪽과 함께 정해요.
+- auth 담당자가 메서드 위치·반환형·누락 처리에 동의하고 구현하기 전까지는 `findPastAppointments.otherNicknames`를 현재처럼 빈 목록으로 유지해요.
 
 ---
 
@@ -175,3 +288,4 @@
 |---|---|---|
 | 2026-11-12 | 초안 | 손의권 |
 | 2026-11-17 | 서비스 간 HTTP API를 기능 간 Service 메서드 호출로 변경 (Issue #6). 필드는 그대로 | PR #8 |
+| 2026-11-28 | #70 검토 초안: #16·#18·#19 확정 내용, #20 확인 중인 수정안, #62·#63·#65 계약과 닉네임 조회 제안 정리 | 손의권 |

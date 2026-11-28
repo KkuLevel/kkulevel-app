@@ -42,6 +42,19 @@ class _FlakyRepository extends FakeFeedbackRepository {
   }
 }
 
+/// 목록을 연 뒤 제출할 때 서버에서 오는 에러를 재현해요.
+class _SubmitErrorRepository extends FakeFeedbackRepository {
+  _SubmitErrorRepository(super.pending, this.error);
+
+  final ApiException error;
+
+  @override
+  Future<void> submit({
+    required int appointmentId,
+    required FeedbackAnswer answer,
+  }) async => throw error;
+}
+
 void main() {
   late GoRouter router;
 
@@ -71,6 +84,78 @@ void main() {
   }
 
   Finder submitButton() => find.widgetWithText(FilledButton, '제출');
+
+  Future<void> submitWithError(
+    WidgetTester tester,
+    int status,
+    String code,
+  ) async {
+    await pumpFeedback(
+      tester,
+      _SubmitErrorRepository([
+        _item(),
+      ], ApiException(statusCode: status, code: code, message: 'server error')),
+    );
+    await tester.tap(find.text('비슷했어'));
+    await tester.pump();
+    await tester.tap(submitButton());
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('대상이 아니면 403 안내를 보여 주고 제출 화면에 머문다', (tester) async {
+    await submitWithError(tester, 403, 'FEEDBACK_NOT_ALLOWED');
+
+    expect(find.text('피드백을 남길 수 없는 약속이에요'), findsOneWidget);
+    expect(router.state.name, AppRoute.feedback.name);
+    expect(tester.widget<FilledButton>(submitButton()).onPressed, isNotNull);
+  });
+
+  testWidgets('제출 시 이미 남긴 409면 홈으로 돌아가고 대기 목록을 갱신한다', (tester) async {
+    final repo = FakeFeedbackRepository([_item()]);
+    await pumpFeedback(tester, repo);
+    // 다른 기기에서 먼저 제출한 상황이에요. 화면에는 아직 이전 목록이 보여요.
+    await repo.submit(appointmentId: 7, answer: FeedbackAnswer.more);
+    await tester.tap(find.text('비슷했어'));
+    await tester.pump();
+    await tester.tap(submitButton());
+    await tester.pumpAndSettle();
+
+    expect(find.text('이미 피드백을 남긴 약속이에요'), findsOneWidget);
+    expect(router.state.name, AppRoute.home.name);
+    router.go('/home/appointments/7/feedback');
+    await tester.pumpAndSettle();
+    expect(find.text('이미 피드백을 남겼거나\n피드백을 남길 수 없는 약속이에요'), findsOneWidget);
+    expect(submitButton(), findsNothing);
+  });
+
+  testWidgets('내 스케일이 없으면 안내창에서 온보딩으로 이동한다', (tester) async {
+    await submitWithError(tester, 404, 'SCALE_NOT_FOUND');
+
+    expect(find.text('기준 착장 평가가 필요해요'), findsOneWidget);
+    await tester.tap(find.text('평가하러 가기'));
+    await tester.pumpAndSettle();
+    expect(router.state.name, AppRoute.onboardingIntro.name);
+  });
+
+  testWidgets('스케일 안내창을 닫으면 피드백을 유지하고 다시 제출할 수 있다', (tester) async {
+    await submitWithError(tester, 404, 'SCALE_NOT_FOUND');
+
+    await tester.tap(find.text('나중에'));
+    await tester.pumpAndSettle();
+    expect(router.state.name, AppRoute.feedback.name);
+    expect(tester.widget<FilledButton>(submitButton()).onPressed, isNotNull);
+    await tester.tap(submitButton());
+    await tester.pumpAndSettle();
+    expect(find.text('기준 착장 평가가 필요해요'), findsOneWidget);
+  });
+
+  testWidgets('다른 404는 온보딩 안내 없이 재시도할 수 있다', (tester) async {
+    await submitWithError(tester, 404, 'OTHER_NOT_FOUND');
+
+    expect(find.text('기준 착장 평가가 필요해요'), findsNothing);
+    expect(find.text('잠시 후 다시 시도해 주세요'), findsOneWidget);
+    expect(tester.widget<FilledButton>(submitButton()).onPressed, isNotNull);
+  });
 
   testWidgets('약속 요약, 질문, 참여자, 선택지 세 개를 보여 준다', (tester) async {
     await pumpFeedback(tester, FakeFeedbackRepository([_item()]));

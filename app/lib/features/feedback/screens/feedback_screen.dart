@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -44,7 +46,7 @@ class FeedbackScreen extends ConsumerWidget {
             text: '이미 피드백을 남겼거나\n피드백을 남길 수 없는 약속이에요',
           ),
           AsyncError(:final error) => _Message(
-            text: _errorText(error),
+            text: feedbackErrorText(error),
             retry: () => ref.invalidate(pendingFeedbacksProvider),
           ),
           _ => const Center(child: CircularProgressIndicator()),
@@ -62,12 +64,6 @@ void _leave(BuildContext context) {
     context.goRoute(AppRoute.home);
   }
 }
-
-String _errorText(Object error) => switch (error) {
-  ApiException(code: feedbackAlreadySubmitted) => '이미 피드백을 남긴 약속이에요',
-  ApiException(isNetworkError: true) => '인터넷 연결을 확인해 주세요',
-  _ => '잠시 후 다시 시도해 주세요',
-};
 
 class _FeedbackForm extends ConsumerStatefulWidget {
   const _FeedbackForm({required this.item});
@@ -89,16 +85,22 @@ class _FeedbackFormState extends ConsumerState<_FeedbackForm> {
       await ref
           .read(feedbackRepositoryProvider)
           .submit(appointmentId: widget.item.appointmentId, answer: answer);
+      if (!mounted) return;
       _done(messenger, '피드백을 남겼어요. 다음 결과에 반영할게요');
     } on ApiException catch (e) {
+      if (!mounted) return;
       if (e.code == feedbackAlreadySubmitted) {
-        _done(messenger, _errorText(e));
+        _done(messenger, feedbackErrorText(e));
+        return;
+      }
+      setState(() => _submitting = false);
+      if (e.code == feedbackScaleNotFound) {
+        unawaited(showScaleRequiredDialog(context));
         return;
       }
       messenger
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(_errorText(e))));
-      if (mounted) setState(() => _submitting = false);
+        ..showSnackBar(SnackBar(content: Text(feedbackErrorText(e))));
     }
   }
 

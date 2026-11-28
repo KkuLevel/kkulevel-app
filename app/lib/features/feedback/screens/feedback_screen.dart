@@ -81,13 +81,19 @@ class _FeedbackFormState extends ConsumerState<_FeedbackForm> {
   Future<void> _submit(FeedbackAnswer answer) async {
     setState(() => _submitting = true);
     final messenger = ScaffoldMessenger.of(context);
+    // 제출 중 화면을 닫아도 앱의 대기 목록은 갱신해요.
+    final container = ProviderScope.containerOf(context);
     try {
       await ref
           .read(feedbackRepositoryProvider)
           .submit(appointmentId: widget.item.appointmentId, answer: answer);
+      container.invalidate(pendingFeedbacksProvider);
       if (!mounted) return;
       _done(messenger, '피드백을 남겼어요. 다음 결과에 반영할게요');
     } on ApiException catch (e) {
+      if (e.code == feedbackAlreadySubmitted || e.code == feedbackNotAllowed) {
+        container.invalidate(pendingFeedbacksProvider);
+      }
       if (!mounted) return;
       if (e.code == feedbackAlreadySubmitted) {
         _done(messenger, feedbackErrorText(e));
@@ -105,7 +111,6 @@ class _FeedbackFormState extends ConsumerState<_FeedbackForm> {
   }
 
   void _done(ScaffoldMessengerState messenger, String text) {
-    ref.invalidate(pendingFeedbacksProvider);
     if (mounted) context.goRoute(AppRoute.home);
     messenger
       ..hideCurrentSnackBar()

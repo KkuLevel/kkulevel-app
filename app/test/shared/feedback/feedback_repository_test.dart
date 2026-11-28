@@ -4,8 +4,8 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kkulevel/core/api/api_providers.dart';
-import 'package:kkulevel/features/feedback/data/feedback_answer.dart';
-import 'package:kkulevel/features/feedback/data/feedback_repository.dart';
+import 'package:kkulevel/shared/feedback/feedback_answer.dart';
+import 'package:kkulevel/shared/feedback/feedback_repository.dart';
 
 class _Adapter implements HttpClientAdapter {
   _Adapter(this.respond);

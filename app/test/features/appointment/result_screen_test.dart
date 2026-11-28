@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kkulevel/core/router/app_route.dart';
-import 'package:kkulevel/features/appointment/data/level_photo_lookup.dart';
+import 'package:kkulevel/shared/photo/photo_repository.dart';
+import 'package:kkulevel/shared/photo/level_photo.dart';
 import 'package:kkulevel/shared/appointment/appointment.dart';
 import 'package:kkulevel/shared/appointment/appointment_repository.dart';
 import 'package:material_ui/material_ui.dart';
@@ -8,13 +9,13 @@ import 'package:material_ui/material_ui.dart';
 import 'appointment_test_app.dart';
 
 /// 사진은 없고, 몇 번 불렀는지만 세요.
-class _CountingPhotoLookup implements LevelPhotoLookup {
+class _CountingPhotoRepository extends FakePhotoRepository {
   final calls = <int>[];
 
   @override
-  Future<String?> firstImageUrl(int level) async {
-    calls.add(level);
-    return null;
+  Future<List<LevelPhoto>> fetchAll({int? level}) async {
+    calls.add(level!);
+    return [];
   }
 }
 
@@ -42,11 +43,11 @@ void main() {
     });
 
     testWidgets('[내 사진 등록하기]에서 돌아오면 그 레벨 사진을 다시 불러온다', (tester) async {
-      final lookup = _CountingPhotoLookup();
+      final lookup = _CountingPhotoRepository();
       final app = await pumpAppointmentApp(
         tester,
         '/home/appointments/3/result',
-        photoLookup: lookup,
+        photos: lookup,
       );
       expect(lookup.calls, [4]);
 

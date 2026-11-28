@@ -8,7 +8,7 @@ import '../../../core/api/api_providers.dart';
 import '../../../core/router/app_route.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/widgets.dart';
-import '../data/level_photo.dart';
+import '../../../shared/photo/level_photo.dart';
 import '../providers/my_photos_provider.dart';
 import '../widgets/level_photo_row.dart';
 import '../widgets/photo_thumb.dart';

@@ -11,7 +11,7 @@ Team KOREA · 중앙대학교 모바일 앱 개발 (Application Development for 
 
 | 이름 | 역할 | 담당 | 기술·경험 |
 |---|---|---|---|
-| 김준엽 | 인증 · DevOps | 로그인·회원가입, 기준 착장 평가(온보딩), 마이페이지 | Go Gin, OAuth 2.0, JWT, Firebase, Docker, Redis |
+| 김준엽 | 인증 · DevOps | 로그인·회원가입, 기준 착장 평가(온보딩), 마이페이지 | Spring Security, OAuth 2.0(OIDC), Docker, GitHub Actions |
 | 최서준 | 약속 · 결과 | 약속 생성·초대, 레벨 입력, 결과 화면 | Kotlin, Jetpack Compose, Retrofit |
 | 이종원 | 백엔드 · 알고리즘 | DB 스키마, 스케일 학습과 공통 레벨 계산 | Spring Boot, Spring Data JPA, PostgreSQL |
 | 손의권 | 알림 · 피드백 · 사진 | 푸시 알림, 약속 후 피드백 보정, 레벨 사진 관리 | Supabase, PostgreSQL, Next.js, Python |

@@ -218,6 +218,63 @@ void main() {
       expect(result.resultLevel, isNull);
       expect(result.participantCount, 2);
     });
+
+    test('참여 중인 사람이 2명 이상이고 전원이 내면 결과가 나온다 (#80)', () async {
+      repo.addSample(
+        id: 9,
+        title: '둘이 저녁',
+        startsAt: DateTime.now(),
+        inviteCode: 'TWO999',
+        creator: 1,
+        levels: {1: null, 2: 4},
+      );
+
+      expect((await repo.submitLevel(9, 3)).status, AppointmentStatus.resulted);
+    });
+
+    test('혼자 있는 약속은 내도 결과가 나오지 않는다', () async {
+      final created = await repo.create(title: '혼자', startsAt: DateTime.now());
+
+      final submitted = await repo.submitLevel(created.id, 3);
+      expect(submitted.status, AppointmentStatus.collecting);
+    });
+
+    test('만든 사람만 결과를 내고, 낸 사람이 2명보다 적으면 409', () async {
+      await expectLater(
+        repo.close(2),
+        throwsA(
+          isA<ApiException>().having(
+            (e) => e.code,
+            'code',
+            AppointmentErrorCode.forbidden,
+          ),
+        ),
+      );
+      // 1번 약속은 3명 중 1명만 냈어요
+      await expectLater(
+        repo.close(1),
+        throwsA(
+          isA<ApiException>().having(
+            (e) => e.code,
+            'code',
+            AppointmentErrorCode.tooFewSubmissions,
+          ),
+        ),
+      );
+
+      await repo.submitLevel(1, 3);
+      expect((await repo.close(1)).status, AppointmentStatus.resulted);
+      await expectLater(
+        repo.close(1),
+        throwsA(
+          isA<ApiException>().having(
+            (e) => e.code,
+            'code',
+            AppointmentErrorCode.notCollecting,
+          ),
+        ),
+      );
+    });
   });
 
   group('결과 모델', () {

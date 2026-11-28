@@ -17,6 +17,7 @@ import '../widgets/appointment_texts.dart';
 ///
 /// 약속 정보, 초대 코드, 참여자 제출 여부를 보여 줘요. 레벨은 내 것만 보여요 (A-8).
 /// [수정]·[약속 취소]는 만든 사람에게만 보여요 (A-3). 04 생성과 04-B 참여(04-C를 거친 경우) 뒤에도 여기로 와요.
+/// 입력하지 않은 사람이 있어도, 만든 사람은 2명 이상 냈으면 [지금 결과 보기]로 결과를 낼 수 있어요 (C-2, #36).
 class AppointmentDetailScreen extends ConsumerWidget {
   const AppointmentDetailScreen({super.key, required this.appointmentId});
 
@@ -201,6 +202,7 @@ class _Content extends ConsumerWidget {
                 onPressed: () => context.goRoute(AppRoute.home),
               ),
             },
+            if (_canClose(a)) _CloseResultButton(appointment: a),
             if (a.createdByMe && a.status != AppointmentStatus.cancelled)
               TextButton(
                 onPressed: () => _confirmCancel(context, ref, a.id),
@@ -212,6 +214,12 @@ class _Content extends ConsumerWidget {
       ],
     );
   }
+
+  /// 만든 사람이고, 입력받는 중이고, 2명 이상 냈을 때. 서버도 같은 조건으로 막아요 (#82).
+  static bool _canClose(AppointmentDetail a) =>
+      a.createdByMe &&
+      a.status == AppointmentStatus.collecting &&
+      a.submittedCount >= 2;
 
   Future<void> _confirmCancel(
     BuildContext context,
@@ -245,9 +253,77 @@ class _Content extends ConsumerWidget {
         context.goRoute(AppRoute.home);
       }
     } on ApiException catch (e) {
+      // 그사이 상태가 바뀌었을 수 있어서(예: 이미 취소됨) 다시 불러요
+      refreshAppointments(ref, id: id);
       if (context.mounted) {
         showAppointmentMessage(context, appointmentErrorText(e));
       }
+    }
+  }
+}
+
+/// [지금 결과 보기] (C-2, #36). 만든 사람이 확인창에서 [결과 내기]를 누르면 레벨을 낸 사람만으로 결과를 내고 06으로 가요.
+/// 요청 중에는 다시 누를 수 없어요.
+class _CloseResultButton extends ConsumerStatefulWidget {
+  const _CloseResultButton({required this.appointment});
+
+  final AppointmentDetail appointment;
+
+  @override
+  ConsumerState<_CloseResultButton> createState() => _CloseResultButtonState();
+}
+
+class _CloseResultButtonState extends ConsumerState<_CloseResultButton> {
+  var _closing = false;
+
+  @override
+  Widget build(BuildContext context) => AppSecondaryButton(
+    label: '지금 결과 보기',
+    onPressed: _closing ? null : _confirmClose,
+  );
+
+  Future<void> _confirmClose() async {
+    final a = widget.appointment;
+    final waiting = a.participantCount - a.submittedCount;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('지금 결과를 낼까요?'),
+        content: Text(
+          waiting > 0
+              ? '아직 입력하지 않은 $waiting명은 결과 레벨 없이 끝나요. 이후에는 레벨을 고칠 수 없어요.'
+              : '이후에는 레벨을 고칠 수 없어요.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('그만두기'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('결과 내기'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _closing = true);
+    try {
+      await ref.read(appointmentRepositoryProvider).close(a.id);
+      refreshAppointments(ref, id: a.id);
+      if (mounted) {
+        context.pushRoute(
+          AppRoute.result,
+          params: {'appointmentId': '${a.id}'},
+        );
+      }
+    } on ApiException catch (e) {
+      // 10을 연 뒤 다른 참여자가 마지막으로 내서 자동으로 결과가 나왔으면 409 APPOINTMENT_NOT_COLLECTING이 와요.
+      // 다시 불러서 10이 [결과 보기]로 바뀌게 해요
+      refreshAppointments(ref, id: a.id);
+      if (mounted) showAppointmentMessage(context, appointmentErrorText(e));
+    } finally {
+      if (mounted) setState(() => _closing = false);
     }
   }
 }

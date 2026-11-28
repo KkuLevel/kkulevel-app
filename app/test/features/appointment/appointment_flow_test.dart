@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kkulevel/core/router/app_route.dart';
 import 'package:kkulevel/shared/appointment/appointment.dart';
+import 'package:kkulevel/shared/appointment/appointment_repository.dart';
 import 'package:kkulevel/shared/widgets/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -197,6 +198,8 @@ void main() {
       expect(find.text('K7Q2MX'), findsOneWidget);
       expect(find.text('참여자 3'), findsOneWidget);
       expect(find.text('1/3 입력 완료'), findsOneWidget);
+      // 1명만 내서 결과를 낼 수 없어요
+      expect(find.text('지금 결과 보기'), findsNothing);
 
       await tester.tap(find.text('약속 취소'));
       await tester.pumpAndSettle();
@@ -217,6 +220,63 @@ void main() {
       expect(find.text('완료'), findsNWidgets(2));
       expect(find.text('대기'), findsOneWidget);
       expect(find.text('내 레벨 다시 입력'), findsOneWidget);
+      expect(find.text('지금 결과 보기'), findsNothing);
+    });
+
+    testWidgets('만든 사람은 2명 이상 냈으면 [지금 결과 보기]로 결과를 내고 06으로 간다', (tester) async {
+      // 토요일 성수 브런치: 나 3, 참여자 4를 냈고 1명은 아직이에요
+      final repo = FakeAppointmentRepository.sample();
+      await repo.submitLevel(1, 3);
+      final app = await pumpAppointmentApp(
+        tester,
+        '/home/appointments/1',
+        repo: repo,
+      );
+      expect(find.text('2/3 입력 완료'), findsOneWidget);
+
+      // [그만두기]면 그대로예요
+      await tester.tap(find.text('지금 결과 보기'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('아직 입력하지 않은 1명은 결과 레벨 없이 끝나요. 이후에는 레벨을 고칠 수 없어요.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('그만두기'));
+      await tester.pumpAndSettle();
+      expect(app.router.state.name, AppRoute.appointmentDetail.name);
+
+      await tester.tap(find.text('지금 결과 보기'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('결과 내기'));
+      await tester.pumpAndSettle();
+
+      expect(app.router.state.name, AppRoute.result.name);
+      expect(find.text('오늘은 너 기준'), findsOneWidget);
+      expect((await repo.fetch(1)).status, AppointmentStatus.resulted);
+    });
+
+    testWidgets('10을 연 뒤 자동으로 결과가 나왔으면 결과 내기는 실패를 알리고 10을 다시 불러온다', (
+      tester,
+    ) async {
+      final repo = FakeAppointmentRepository.sample();
+      await repo.submitLevel(1, 3);
+      final app = await pumpAppointmentApp(
+        tester,
+        '/home/appointments/1',
+        repo: repo,
+      );
+      // 10을 보는 사이 마지막 참여자가 내서 서버가 결과를 냈어요 (#80)
+      repo.setStatus(1, AppointmentStatus.resulted);
+
+      await tester.tap(find.text('지금 결과 보기'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('결과 내기'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('레벨을 받는 중인 약속이 아니에요'), findsOneWidget);
+      expect(app.router.state.name, AppRoute.appointmentDetail.name);
+      expect(find.text('지금 결과 보기'), findsNothing);
+      expect(find.text('결과 보기'), findsOneWidget);
     });
 
     testWidgets('[수정]으로 이름을 바꾸면 상세에 바로 보인다', (tester) async {

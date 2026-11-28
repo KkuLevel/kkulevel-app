@@ -5,6 +5,7 @@ import 'package:kkulevel/app.dart';
 import 'package:kkulevel/core/router/app_router.dart';
 import 'package:kkulevel/features/feedback/data/feedback_repository.dart';
 import 'package:kkulevel/features/mypage/data/photo_repository.dart';
+import 'package:kkulevel/features/onboarding/data/onboarding_repository.dart';
 import 'package:kkulevel/shared/appointment/appointment_repository.dart';
 import 'package:kkulevel/shared/widgets/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -29,6 +30,10 @@ void main() {
           // 03 홈과 05·05-B·10이 약속을 불러와요. 샘플 약속(id 1)이 있는 가짜로 바꿔요
           appointmentRepositoryProvider.overrideWithValue(
             FakeAppointmentRepository.sample(),
+          ),
+          // 02-0·02가 기준 착장을 불러와요. 실제 서버 대신 가짜 착장으로 바로 끝나게 해요
+          onboardingRepositoryProvider.overrideWithValue(
+            FakeOnboardingRepository(),
           ),
         ],
         child: const KkuLevelApp(),

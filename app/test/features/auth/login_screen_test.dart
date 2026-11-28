@@ -35,6 +35,13 @@ class _ScriptedAuthRepository implements AuthRepository {
   ) => _result('social:${provider.id}:${credential.idToken}');
 
   @override
+  Future<AuthResult> signup({
+    required String email,
+    required String password,
+    required String nickname,
+  }) => _result('signup:$email');
+
+  @override
   Future<AuthUser> updateNickname(String nickname) async =>
       user!.copyWith(nickname: nickname);
 }

@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 import 'package:kkulevel/app.dart';
 import 'package:kkulevel/core/api/api_providers.dart';
 import 'package:kkulevel/core/router/app_router.dart';
+import 'package:kkulevel/features/auth/data/auth_repository.dart';
+import 'package:kkulevel/features/onboarding/data/onboarding_repository.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// 기능 화면 테스트용으로 앱 전체를 띄워요.
@@ -25,6 +27,13 @@ Future<({GoRouter router, ProviderContainer container})> pumpTestApp(
   final router = createRouter(initialLocation: '/login');
   addTearDown(router.dispose);
 
+  // 실제 서버를 부르지 않게 auth·onboarding은 기본으로 가짜를 써요. 테스트가 넘긴 것이 있으면 그걸 써요.
+  final overridden = {for (final o in overrides) o.origin};
+  final defaults = <Override>[
+    authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
+    onboardingRepositoryProvider.overrideWithValue(FakeOnboardingRepository()),
+  ].where((d) => !overridden.contains(d.origin));
+
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -32,6 +41,7 @@ Future<({GoRouter router, ProviderContainer container})> pumpTestApp(
         tokenStorageProvider.overrideWithValue(
           tokenStorage ?? InMemoryTokenStorage(),
         ),
+        ...defaults,
         ...overrides,
       ],
       child: const KkuLevelApp(),

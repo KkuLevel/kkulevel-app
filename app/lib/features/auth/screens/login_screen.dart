@@ -77,6 +77,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       context.goRoute(routeAfterLogin(user));
     } on SocialSignInCancelled {
       // 사용자가 로그인 창을 닫았어요. 아무것도 보여 주지 않아요.
+    } on SocialSignInUnavailable catch (e) {
+      // 이 빌드에 제공자 키가 없어요 (SocialKeys)
+      _showError('${e.provider.label} 로그인은 준비 중이에요. 이메일로 로그인해 주세요');
     } on ApiException catch (e) {
       _showError(_errorText(e));
     } catch (_) {

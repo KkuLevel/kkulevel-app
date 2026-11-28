@@ -79,6 +79,20 @@ void main() {
     expect(find.text('기준 레벨 다시 매기기'), findsOneWidget);
   });
 
+  testWidgets('다시 매기기는 진입 쿼리를 전달하고 뒤로 가면 마이페이지를 유지한다', (tester) async {
+    await pumpMypage(tester, photos: [_photo(1, 2, 1)]);
+
+    await tapAndSettle(tester, find.text('기준 레벨 다시 매기기'));
+
+    expect(router.state.name, AppRoute.onboardingRate.name);
+    expect(router.state.uri.queryParameters['from'], 'mypage');
+    expect(router.canPop(), isTrue);
+    router.pop();
+    await tester.pumpAndSettle();
+    expect(router.state.name, AppRoute.mypage.name);
+    expect(slot(2, 1, empty: false), findsOneWidget);
+  });
+
   testWidgets('빈 칸 → 08-C 앨범 → 08-D 저장 → 08-A에 사진이 생긴다', (tester) async {
     await pumpMypage(tester);
 

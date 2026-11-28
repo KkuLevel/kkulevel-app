@@ -10,8 +10,10 @@ import com.kkulevel.appointment.domain.ParticipantStatus
 import com.kkulevel.appointment.dto.AppointmentResponse
 import com.kkulevel.appointment.dto.AppointmentSummaryResponse
 import com.kkulevel.appointment.dto.CreateAppointmentRequest
+import com.kkulevel.appointment.dto.FeedbackTarget
 import com.kkulevel.appointment.dto.InvitePreviewResponse
 import com.kkulevel.appointment.dto.ParticipantResponse
+import com.kkulevel.appointment.dto.PastAppointment
 import com.kkulevel.appointment.dto.UpdateAppointmentRequest
 import com.kkulevel.common.error.ApiException
 import com.kkulevel.common.error.ErrorCode
@@ -22,6 +24,7 @@ import java.time.OffsetDateTime
 
 /**
  * 약속 CRUD, 초대 코드 입장·거절, 레벨 제출 (03, 04, 04-B, 05, 05-B, 10).
+ * feedback이 부르는 지난 약속 조회도 여기 있어요 (#20).
  *
  * 권한: 약속을 보거나 레벨을 내려면 참여 중(`joined`)이어야 하고, 수정·취소는 만든 사람만 해요 (A-3).
  * 비공개: 응답 DTO에는 내 선택 레벨만 담아요. 다른 참여자는 제출 여부만 내보내요 (A-8).
@@ -191,6 +194,69 @@ class AppointmentService(
         return toResponse(appointment, userId)
     }
 
+    /**
+     * 내가 참여 중이고 시작 시각이 지난, 결과가 나온 약속(`resulted`·`done`)을 시작 시각이 최근인 순서로 돌려줘요.
+     * feedback이 `GET /feedback/pending`(03 홈 배너, 07-B)에 써요 (#20). 피드백을 이미 남긴 약속은 feedback이 걸러요.
+     *
+     * 입력받는 중인 약속은 홈에서 입력·대기 카드로 보이고 보정 기준이 될 결과도 없어서 빼요. 취소된 약속도 빼요.
+     * 내가 레벨을 내지 않은 약속은 들어 있고, 이때 `myLevel`은 null이에요.
+     */
+    fun findPastAppointments(userId: Long): List<PastAppointment> {
+        val mine = participantRepository.findAllByUserIdAndStatus(userId, ParticipantStatus.JOINED)
+        if (mine.isEmpty()) return emptyList()
+
+        val myByAppointment = mine.associateBy { it.appointmentId }
+        return appointmentRepository
+            .findAllByIdInAndStatusInAndStartsAtBeforeOrderByStartsAtDescIdDesc(
+                myByAppointment.keys,
+                RESULTED_STATUSES,
+                OffsetDateTime.now(),
+            ).map {
+                PastAppointment(
+                    appointmentId = it.id,
+                    title = it.title,
+                    startsAt = it.startsAt,
+                    status = it.status,
+                    myLevel = myByAppointment.getValue(it.id).resultLevel,
+                    // TODO(api): users 테이블이 생기면 UserService.findNicknames로 나를 뺀 참여자 닉네임을 채워요 (#20)
+                    otherNicknames = emptyList(),
+                )
+            }
+    }
+
+    /**
+     * 시작 시각이 [startedAfter]와 [startedBefore] 사이이고 결과가 나온 약속(`resulted`·`done`)과,
+     * 그 약속에 참여 중인 사람 전원을 돌려줘요. feedback의 피드백 요청 스케줄러가 알림 보낼 대상을 찾을 때 써요 (#20).
+     *
+     * 두 시각은 feedback이 정하고, 여기서는 `startedAfter <= starts_at < startedBefore`로만 걸러요.
+     * [startedAfter]가 [startedBefore]보다 늦거나 같으면 빈 목록이에요.
+     * 이미 요청을 보낸 약속은 feedback이 notify에 물어 걸러요.
+     */
+    fun findFeedbackTargets(
+        startedAfter: OffsetDateTime,
+        startedBefore: OffsetDateTime,
+    ): List<FeedbackTarget> {
+        val appointments =
+            appointmentRepository.findAllByStatusInAndStartsAtGreaterThanEqualAndStartsAtBeforeOrderByStartsAtAscIdAsc(
+                RESULTED_STATUSES,
+                startedAfter,
+                startedBefore,
+            )
+        if (appointments.isEmpty()) return emptyList()
+
+        val userIdsByAppointment =
+            participantRepository
+                .findAllByAppointmentIdInAndStatus(appointments.map { it.id }, ParticipantStatus.JOINED)
+                .groupBy({ it.appointmentId }, { it.userId })
+        return appointments.map {
+            FeedbackTarget(
+                appointmentId = it.id,
+                title = it.title,
+                userIds = userIdsByAppointment[it.id].orEmpty(),
+            )
+        }
+    }
+
     private fun toResponse(
         appointment: Appointment,
         userId: Long,
@@ -271,5 +337,8 @@ class AppointmentService(
 
     companion object {
         private const val INVITE_CODE_ATTEMPTS = 10
+
+        /** 결과가 나온 약속. 피드백 대상이에요 */
+        private val RESULTED_STATUSES = listOf(AppointmentStatus.RESULTED, AppointmentStatus.DONE)
     }
 }

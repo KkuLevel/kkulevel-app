@@ -78,3 +78,12 @@ ktlint {
 tasks.withType<Test> {
     useJUnitPlatform()
 }
+
+// 배포 이미지(server/Dockerfile)가 build/libs/app.jar 하나만 복사해요. 실행할 수 없는 plain jar는 만들지 않아요
+tasks.bootJar {
+    archiveFileName = "app.jar"
+}
+
+tasks.jar {
+    enabled = false
+}

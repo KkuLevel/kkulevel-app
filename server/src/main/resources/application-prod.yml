@@ -1,5 +1,23 @@
 # VM에서 띄울 때 쓰는 프로필이에요. SPRING_PROFILES_ACTIVE=prod로 켜요.
 # 환경 변수는 모두 실행 환경에서 넣어 줘야 해요. .env 파일을 읽지 않아요.
+spring:
+  config:
+    # Compose secrets로 받은 파일(/run/secrets/<이름>)을 같은 이름의 설정값으로 읽어요.
+    # 예: /run/secrets/DB_PASSWORD 파일 → ${DB_PASSWORD}. 비밀값을 환경 변수나 이미지에 남기지 않으려고요 (infra/docker-compose.yml)
+    import: optional:configtree:/run/secrets/
+
+# 앞단 프록시(Caddy, infra/Caddyfile) 뒤에서 돌아요. 프록시가 넣은 X-Forwarded-For·X-Forwarded-Proto로
+# 실제 클라이언트 IP와 https를 알아요 (요청 횟수 제한이 IP로 세요). Tomcat은 사설망(도커 네트워크) 프록시가 보낸 값만 믿어요
+server:
+  forward-headers-strategy: native
+
+# API 문서는 내 PC(local)에서만 봐요. 배포 서버에서는 엔드포인트 목록을 공개하지 않아요
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
 logging:
   level:
     com.kkulevel: info

@@ -1,0 +1,41 @@
+# 앞단 프록시 (TLS 종료 → app:8080). 도메인이 없어서 공인 IP로 인증서를 받아요 (docs/infra-info.md).
+# Let's Encrypt의 IP 인증서는 짧은 유효기간(shortlived, 약 6일) 프로필로만 나와요. Caddy가 알아서 갱신해요.
+{
+	cert_issuer acme {
+		profile shortlived
+	}
+}
+
+https://{$PUBLIC_IP} {
+	encode zstd gzip
+
+	# 사진 업로드(15MB)보다 조금 크게. 그보다 큰 요청은 앱까지 보내지 않아요
+	request_body {
+		max_size 16MB
+	}
+
+	# 헬스체크만 열고 나머지 관리용 경로는 막아요 (앱에서도 health만 노출해요)
+	@health path /actuator/health
+	handle @health {
+		reverse_proxy app:8080
+	}
+	@blocked path /actuator/* /swagger-ui* /v3/api-docs*
+	handle @blocked {
+		respond 404
+	}
+
+	handle {
+		reverse_proxy app:8080
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		-Server
+	}
+
+	log {
+		output stdout
+	}
+}

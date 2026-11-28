@@ -184,13 +184,16 @@ class _MyLevelPhoto extends ConsumerWidget {
 
   final int level;
 
-  /// 08-C·08-D에서 돌아오면 방금 등록한 사진이 보이도록 다시 불러요.
+  /// 08-D에서 저장하고 돌아오면 저장한 레벨을 받아요. 그 레벨 사진을 다시 불러 방금 등록한 사진을 보여 줘요.
+  /// 저장하지 않고 뒤로 오면 `null`이라 다시 부르지 않아요.
   Future<void> _register(BuildContext context, WidgetRef ref) async {
-    await context.pushNamed(
+    final saved = await context.pushNamed<int>(
       AppRoute.photoSource.name,
-      queryParameters: {'level': '$level'},
+      queryParameters: {'level': '$level', 'pop_on_save': '1'},
     );
-    if (context.mounted) ref.invalidate(levelPhotoUrlProvider(level));
+    if (saved != null && context.mounted) {
+      ref.invalidate(levelPhotoUrlProvider(saved));
+    }
   }
 
   @override

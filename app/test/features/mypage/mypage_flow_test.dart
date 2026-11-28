@@ -88,6 +88,8 @@ void main() {
     expect(picker.sources, [PhotoSource.gallery]);
     expect(router.state.name, AppRoute.photoRegister.name);
     expect(router.state.uri.queryParameters['level'], '4');
+    // 08-A에서 열면 저장 뒤 연 화면으로 돌아가지 않고 08-A로 가요 (#68)
+    expect(router.state.uri.queryParameters['pop_on_save'], isNull);
 
     await tapAndSettle(tester, find.text('저장'));
 

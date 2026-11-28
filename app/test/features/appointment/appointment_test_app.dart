@@ -6,6 +6,7 @@ import 'package:kkulevel/core/api/api_providers.dart';
 import 'package:kkulevel/core/push/push_service.dart';
 import 'package:kkulevel/core/router/app_router.dart';
 import 'package:kkulevel/shared/photo/photo_repository.dart';
+import 'package:kkulevel/features/mypage/data/photo_picker.dart';
 import 'package:kkulevel/shared/appointment/appointment_repository.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -23,6 +24,7 @@ Future<({GoRouter router, FakeAppointmentRepository repo})> pumpAppointmentApp(
   FakeAppointmentRepository? repo,
   bool askNotification = false,
   PhotoRepository? photos,
+  PhotoPicker? photoPicker,
 }) async {
   SharedPreferences.setMockInitialValues({});
   // Figma 프레임과 같은 393×852 화면. 기본 800×600이면 긴 목록의 아래쪽을 그리지 않아요
@@ -40,6 +42,8 @@ Future<({GoRouter router, FakeAppointmentRepository repo})> pumpAppointmentApp(
         photoRepositoryProvider.overrideWithValue(
           photos ?? FakePhotoRepository(),
         ),
+        if (photoPicker != null)
+          photoPickerProvider.overrideWithValue(photoPicker),
         pushMessagingProvider.overrideWithValue(
           FakePushMessaging(
             current: askNotification

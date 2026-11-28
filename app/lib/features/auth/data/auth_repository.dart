@@ -7,7 +7,7 @@ import 'social_sign_in.dart';
 /// auth API (`docs/auth-contract.md` §2). 화면은 `sessionProvider`를 거쳐서 써요.
 abstract interface class AuthRepository {
   /// `POST /auth/login` (이메일 로그인).
-  /// TODO(api): 이메일 로그인을 둘지 팀이 아직 정하지 않았어요 (auth-contract Q1). 경로도 그때 확정.
+  /// 이메일·소셜 로그인을 모두 지원해요. 공개 경로는 앱 #92와 서버 #79에 맞춰요.
   Future<AuthResult> loginWithEmail({
     required String email,
     required String password,

@@ -88,7 +88,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   String _errorText(ApiException e) => switch (e.code) {
-    // TODO(api): 이메일 로그인 실패 코드는 auth-contract Q1이 정해지면 확정.
+    // TODO(api): 이메일 로그인은 유지해요. 실패 코드는 서버 auth API 구현 시 확정.
     'AUTH_INVALID_CREDENTIALS' => '이메일 또는 비밀번호가 맞지 않아요',
     'AUTH_ID_TOKEN_INVALID' => '로그인 정보를 확인하지 못했어요. 다시 시도해 주세요',
     'AUTH_PROVIDER_UNAVAILABLE' => '로그인 서비스에 연결할 수 없어요. 잠시 후 다시 시도해 주세요',

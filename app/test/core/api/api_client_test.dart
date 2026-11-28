@@ -233,6 +233,39 @@ void main() {
     });
   });
 
+  for (final path in ['/auth/login', '/auth/signup']) {
+    test('예전 토큰이 남아 있어도 $path 실패 401은 토큰과 화면을 유지한다', () async {
+      await storage.writeToken('old-token');
+      final api = build(
+        (_) => _json(401, {
+          'error': {
+            'code': 'AUTH_INVALID_CREDENTIALS',
+            'message': 'invalid credentials',
+          },
+        }),
+      );
+      await expectLater(
+        api.client.post(
+          path,
+          data: {'email': 'user@example.com', 'password': 'wrong'},
+        ),
+        throwsA(
+          isA<ApiException>().having(
+            (e) => e.code,
+            'code',
+            'AUTH_INVALID_CREDENTIALS',
+          ),
+        ),
+      );
+      expect(
+        api.adapter.requests.single.headers.containsKey('Authorization'),
+        isFalse,
+      );
+      expect(await storage.readToken(), 'old-token');
+      expect(unauthorizedCalls, 0);
+    });
+  }
+
   test('토큰을 붙인 로그아웃이 401이면 토큰을 지우고 로그인으로 보낸다', () async {
     await storage.writeToken('expired-session');
     final api = build(
@@ -256,11 +289,15 @@ void main() {
     expect(unauthorizedCalls, 1);
   });
 
-  group('토큰을 붙이지 않는 경로 (/auth/oauth/**)', () {
-    test('OAuth 로그인 경로와 하위 요청에는 저장된 토큰을 붙이지 않음', () async {
+  group('토큰을 붙이지 않는 로그인·회원가입 경로', () {
+    test('이메일 로그인·회원가입과 OAuth 요청에는 저장된 토큰을 붙이지 않음', () async {
       await storage.writeToken('stored');
       final api = build((_) => _json(200, const <String, Object>{}));
 
+      await api.client.post('/auth/login', data: const {});
+      await api.client.post('/auth/login?from=app', data: const {});
+      await api.client.post('/auth/signup', data: const {});
+      await api.client.post('/auth/signup?from=app', data: const {});
       await api.client.post('/auth/oauth', data: const {});
       await api.client.post('/auth/oauth/', data: const {});
       await api.client.post('/auth/oauth/google', data: const {});
@@ -271,13 +308,15 @@ void main() {
       }
     });
 
-    test('이메일 경로·로그아웃·이름만 비슷한 경로에는 토큰을 붙임', () async {
+    test('로그아웃·이름만 비슷한 경로에는 토큰을 붙임', () async {
       await storage.writeToken('stored');
       final api = build((_) => _json(200, const <String, Object>{}));
 
       await api.client.post('/auth/logout');
-      await api.client.post('/auth/login');
-      await api.client.post('/auth/signup');
+      await api.client.post('/auth/login-extra');
+      await api.client.post('/auth/login/other');
+      await api.client.post('/auth/signup-extra');
+      await api.client.post('/auth/signup/other');
       await api.client.get('/auth');
       await api.client.get('/auth/oauth2');
       await api.client.get('/auth/oauth-extra');

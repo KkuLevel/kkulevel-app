@@ -1,8 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/api/api_exception.dart';
+import '../../../core/router/app_route.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/appointment/appointment.dart';
+import '../../../shared/appointment/appointment_repository.dart';
 import '../../../shared/widgets/widgets.dart';
 import 'appointment_texts.dart';
 
@@ -309,4 +312,37 @@ void showAppointmentMessage(BuildContext context, String text) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(content: Text(text)));
+}
+
+/// 약속 API 에러를 알려요. 기준 착장 평가를 하지 않아 막힌 경우(`SCALE_REQUIRED`, #17)는
+/// 안내창을 띄우고 [평가하러 가기]를 누르면 02-0 온보딩으로 가요. 나머지는 스낵바예요.
+///
+/// 부르는 쪽은 기다리지 않아도 돼요. 기다리면 안내창이 떠 있는 동안 버튼의 로딩 표시가 계속 돌아요.
+Future<void> showAppointmentError(
+  BuildContext context,
+  ApiException error,
+) async {
+  if (error.code != AppointmentErrorCode.scaleRequired) {
+    showAppointmentMessage(context, appointmentErrorText(error));
+    return;
+  }
+  final go = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: const Text('기준 착장 평가가 필요해요'),
+      content: const Text('약속에 들어가려면 내 꾸밈 기준이 필요해요. 기준 착장 몇 개에 점수를 매기면 돼요.'),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(dialogContext).pop(false),
+          child: const Text('나중에'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(dialogContext).pop(true),
+          child: const Text('평가하러 가기'),
+        ),
+      ],
+    ),
+  );
+  // TODO(api): 04-B에서 막혔으면 입력한 초대 코드를 보관했다가, 온보딩을 마친 뒤 04-B로 돌아오게 해요 (02-9 흐름, 김준엽 님과 맞춰요)
+  if (go == true && context.mounted) context.goRoute(AppRoute.onboardingIntro);
 }

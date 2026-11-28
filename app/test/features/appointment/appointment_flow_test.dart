@@ -41,6 +41,33 @@ void main() {
       expect(mine.map((a) => a.title), contains('금요일 저녁'));
     });
 
+    testWidgets('기준 착장 평가를 하지 않았으면 안내창을 띄우고 02-0 온보딩으로 보낸다', (tester) async {
+      final app = await pumpAppointmentApp(
+        tester,
+        '/home/appointments/new',
+        repo: FakeAppointmentRepository.sample(hasScale: false),
+      );
+      await tester.enterText(find.byType(TextField).first, '금요일 저녁');
+      await tester.tap(find.text('날짜 선택'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('확인'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('시간 선택'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('확인'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.widgetWithText(FilledButton, '약속 만들기'));
+      await tester.pumpAndSettle();
+      expect(find.text('기준 착장 평가가 필요해요'), findsOneWidget);
+      await tester.tap(find.text('평가하러 가기'));
+      await tester.pumpAndSettle();
+
+      expect(app.router.state.name, AppRoute.onboardingIntro.name);
+      final mine = await app.repo.fetchMine();
+      expect(mine.map((a) => a.title), isNot(contains('금요일 저녁')));
+    });
+
     testWidgets('첫 약속이면 04-C 알림 권한을 먼저 거친다', (tester) async {
       final app = await pumpAppointmentApp(
         tester,
@@ -85,6 +112,24 @@ void main() {
       expect(app.router.state.name, AppRoute.levelInput.name);
       expect(app.router.state.uri.path, '/home/appointments/4/level');
       expect(find.text('참여자 입력 현황'), findsOneWidget);
+    });
+
+    testWidgets('기준 착장 평가를 하지 않았으면 참여하지 못하고, [나중에]면 그대로 머문다', (tester) async {
+      final app = await pumpAppointmentApp(
+        tester,
+        '/home/appointments/join?code=MV4KZ8',
+        repo: FakeAppointmentRepository.sample(hasScale: false),
+      );
+      expect(find.text('지훈이랑 영화'), findsOneWidget);
+
+      await tester.tap(find.text('참여하고 레벨 입력'));
+      await tester.pumpAndSettle();
+      expect(find.text('기준 착장 평가가 필요해요'), findsOneWidget);
+      await tester.tap(find.text('나중에'));
+      await tester.pumpAndSettle();
+
+      expect(app.router.state.name, AppRoute.appointmentJoin.name);
+      expect((await app.repo.fetchInvite('MV4KZ8')).myStatus, isNull);
     });
 
     testWidgets('없는 코드는 입력칸 아래에 알려 준다', (tester) async {

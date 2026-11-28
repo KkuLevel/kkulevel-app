@@ -203,6 +203,26 @@ void main() {
       );
     });
 
+    test('기준 착장 평가를 하지 않았으면 만들거나 참여할 수 없고, 미리보기는 된다', () async {
+      final noScale = FakeAppointmentRepository.sample(hasScale: false);
+      final isScaleRequired = throwsA(
+        isA<ApiException>().having(
+          (e) => e.code,
+          'code',
+          AppointmentErrorCode.scaleRequired,
+        ),
+      );
+
+      await expectLater(
+        noScale.create(title: '브런치', startsAt: DateTime.now()),
+        isScaleRequired,
+      );
+      expect((await noScale.fetchInvite('MV4KZ8')).title, '지훈이랑 영화');
+      await expectLater(noScale.join('MV4KZ8'), isScaleRequired);
+      // 이미 참여 중인 약속은 그대로 돌려줘요
+      expect((await noScale.join('K7Q2MX')).id, 1);
+    });
+
     test('레벨을 내지 않고 결과가 나온 약속은 내 결과가 없고, 계산 인원에서 빠진다', () async {
       repo.addSample(
         id: 9,

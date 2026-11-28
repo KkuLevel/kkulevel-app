@@ -1,11 +1,15 @@
 package com.kkulevel.common.config
 
+import com.fasterxml.jackson.databind.PropertyNamingStrategies
+import com.fasterxml.jackson.module.kotlin.KotlinModule
 import com.kkulevel.common.auth.LoginUser
+import io.swagger.v3.core.jackson.ModelResolver
 import io.swagger.v3.oas.models.Components
 import io.swagger.v3.oas.models.OpenAPI
 import io.swagger.v3.oas.models.info.Info
 import io.swagger.v3.oas.models.security.SecurityRequirement
 import io.swagger.v3.oas.models.security.SecurityScheme
+import org.springdoc.core.providers.ObjectMapperProvider
 import org.springdoc.core.utils.SpringDocUtils
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -20,6 +24,18 @@ class OpenApiConfig {
         // @LoginUser 파라미터는 토큰에서 채우므로 문서의 요청 파라미터에 보이지 않게 해요
         SpringDocUtils.getConfig().addAnnotationsToIgnore(LoginUser::class.java)
     }
+
+    @Bean
+    fun snakeCaseModelResolver(provider: ObjectMapperProvider): ModelResolver =
+        // 실제 응답은 Jackson 3의 application.yml 설정을 써요. naming strategy를 바꾸면 두 곳을 같이 맞춰요.
+        // 복사본에만 적용해서 Swagger 문서 자체의 operationId, $ref 같은 이름은 바꾸지 않아요.
+        ModelResolver(
+            provider
+                .jsonMapper()
+                .copy()
+                .registerModule(KotlinModule.Builder().build())
+                .setPropertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE),
+        ).openapi31(provider.isOpenapi31)
 
     @Bean
     fun openApi(): OpenAPI =

@@ -8,10 +8,10 @@ import '../../../core/api/api_exception.dart';
 import '../../../core/router/app_route.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/widgets.dart';
-import '../data/feedback_answer.dart';
-import '../data/feedback_repository.dart';
-import '../data/pending_feedback.dart';
-import '../providers/pending_feedback_provider.dart';
+import '../../../shared/feedback/feedback_answer.dart';
+import '../../../shared/feedback/feedback_repository.dart';
+import '../../../shared/feedback/pending_feedback.dart';
+import '../../../shared/feedback/pending_feedback_provider.dart';
 import '../widgets/feedback_option_card.dart';
 import '../widgets/feedback_texts.dart';
 

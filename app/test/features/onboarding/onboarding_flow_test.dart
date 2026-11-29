@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kkulevel/core/api/api_providers.dart';
 import 'package:kkulevel/core/router/app_router.dart';
-import 'package:kkulevel/features/mypage/data/photo_repository.dart';
+import 'package:kkulevel/shared/photo/photo_repository.dart';
 import 'package:kkulevel/features/onboarding/data/onboarding_models.dart';
 import 'package:kkulevel/features/onboarding/data/onboarding_repository.dart';
 import 'package:kkulevel/features/onboarding/providers/onboarding_providers.dart';

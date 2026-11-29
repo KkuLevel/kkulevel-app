@@ -8,7 +8,7 @@ import '../../../shared/appointment/appointment.dart';
 import '../../../shared/appointment/appointment_providers.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../providers/appointment_result_provider.dart';
-import '../providers/level_photo_provider.dart';
+import '../../../shared/photo/level_photo_provider.dart';
 import '../widgets/appointment_parts.dart';
 import '../widgets/appointment_texts.dart';
 import '../widgets/level_photo_card.dart';

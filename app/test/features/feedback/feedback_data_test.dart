@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kkulevel/core/api/api_exception.dart';
-import 'package:kkulevel/features/feedback/data/feedback_answer.dart';
-import 'package:kkulevel/features/feedback/data/feedback_repository.dart';
-import 'package:kkulevel/features/feedback/data/pending_feedback.dart';
+import 'package:kkulevel/shared/feedback/feedback_answer.dart';
+import 'package:kkulevel/shared/feedback/feedback_repository.dart';
+import 'package:kkulevel/shared/feedback/pending_feedback.dart';
 import 'package:kkulevel/features/feedback/widgets/feedback_texts.dart';
 
 void main() {

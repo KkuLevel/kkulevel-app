@@ -2,7 +2,7 @@
 library;
 
 import '../../../core/api/api_exception.dart';
-import '../data/feedback_repository.dart';
+import '../../../shared/feedback/feedback_repository.dart';
 
 String feedbackErrorText(Object error) => switch (error) {
   ApiException(code: feedbackAlreadySubmitted) => '이미 피드백을 남긴 약속이에요',

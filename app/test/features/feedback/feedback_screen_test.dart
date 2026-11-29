@@ -6,10 +6,10 @@ import 'package:go_router/go_router.dart';
 import 'package:kkulevel/app.dart';
 import 'package:kkulevel/core/api/api_exception.dart';
 import 'package:kkulevel/core/router/app_router.dart';
-import 'package:kkulevel/features/feedback/data/feedback_answer.dart';
-import 'package:kkulevel/features/feedback/data/feedback_repository.dart';
-import 'package:kkulevel/features/feedback/data/pending_feedback.dart';
-import 'package:kkulevel/features/feedback/providers/pending_feedback_provider.dart';
+import 'package:kkulevel/shared/feedback/feedback_answer.dart';
+import 'package:kkulevel/shared/feedback/feedback_repository.dart';
+import 'package:kkulevel/shared/feedback/pending_feedback.dart';
+import 'package:kkulevel/shared/feedback/pending_feedback_provider.dart';
 import 'package:kkulevel/shared/appointment/appointment_repository.dart';
 import 'package:material_ui/material_ui.dart';
 

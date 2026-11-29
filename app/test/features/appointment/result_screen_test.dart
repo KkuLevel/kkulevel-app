@@ -4,11 +4,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kkulevel/core/router/app_route.dart';
-import 'package:kkulevel/features/appointment/data/level_photo_lookup.dart';
-import 'package:kkulevel/features/appointment/providers/level_photo_provider.dart';
-import 'package:kkulevel/features/mypage/data/level_photo.dart';
+import 'package:kkulevel/shared/photo/level_photo.dart';
+import 'package:kkulevel/shared/photo/level_photo_provider.dart';
 import 'package:kkulevel/features/mypage/data/photo_picker.dart';
-import 'package:kkulevel/features/mypage/data/photo_repository.dart';
+import 'package:kkulevel/shared/photo/photo_repository.dart';
 import 'package:kkulevel/shared/appointment/appointment.dart';
 import 'package:kkulevel/shared/appointment/appointment_repository.dart';
 import 'package:kkulevel/shared/widgets/level_slider.dart';
@@ -18,21 +17,23 @@ import 'appointment_test_app.dart';
 
 /// 사진 저장소(08)에 있는 그 레벨 첫 장을 돌려주고, 몇 번 불렀는지 세요.
 /// 08-D에서 저장하면 다음 조회부터 그 사진이 나와요.
-class _RepoPhotoLookup implements LevelPhotoLookup {
-  _RepoPhotoLookup(this.repo);
-
-  final FakePhotoRepository repo;
+class _RepoPhotoRepository extends FakePhotoRepository {
+  _RepoPhotoRepository(super.initial, {this.emptyLevelLookup = false});
+  final bool emptyLevelLookup;
   final calls = <int>[];
 
   @override
-  Future<String?> firstImageUrl(int level) async {
-    calls.add(level);
-    final photos = (await repo.fetchAll()).where((p) => p.level == level);
-    return photos.isEmpty ? null : photos.first.imageUrl;
+  Future<List<LevelPhoto>> fetchAll({int? level}) {
+    if (level != null) {
+      calls.add(level);
+      if (emptyLevelLookup) return Future.value([]);
+    }
+    return super.fetchAll(level: level);
   }
 }
 
-class _DelayedPhotoRepository extends FakePhotoRepository {
+class _DelayedPhotoRepository extends _RepoPhotoRepository {
+  _DelayedPhotoRepository() : super([]);
   final saved = Completer<void>();
 
   @override
@@ -85,22 +86,23 @@ void main() {
 
     group('[내 사진 등록하기] → 08-C·08-D', () {
       late FakePhotoRepository photos;
-      late _RepoPhotoLookup lookup;
+      late _RepoPhotoRepository lookup;
 
       Future<GoRouter> pumpResult(
         WidgetTester tester, {
         List<LevelPhoto> initial = const [],
-        LevelPhotoLookup? photoLookup,
-        FakePhotoRepository? repository,
+        bool emptyLevelLookup = false,
+        _RepoPhotoRepository? repository,
       }) async {
-        photos = repository ?? FakePhotoRepository(initial);
-        lookup = _RepoPhotoLookup(photos);
+        lookup =
+            repository ??
+            _RepoPhotoRepository(initial, emptyLevelLookup: emptyLevelLookup);
+        photos = lookup;
         // 을지로 저녁: 내 결과 레벨 4
         final app = await pumpAppointmentApp(
           tester,
           '/home/appointments/3/result',
-          photoLookup: photoLookup ?? lookup,
-          photoRepository: photos,
+          photos: photos,
           photoPicker: _FakePicker(),
         );
         return app.router;
@@ -220,7 +222,7 @@ void main() {
         final router = await pumpResult(
           tester,
           initial: [_photo(1, 4, 1), _photo(2, 4, 2), _photo(3, 4, 3)],
-          photoLookup: const NoLevelPhotoLookup(),
+          emptyLevelLookup: true,
         );
 
         await tapAndSettle(tester, find.text('내 사진 등록하기'));

@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/api/api_providers.dart';
+import '../../core/api/api_providers.dart';
 import 'feedback_answer.dart';
 import 'pending_feedback.dart';
 

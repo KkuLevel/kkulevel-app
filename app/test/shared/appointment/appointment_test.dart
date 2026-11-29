@@ -203,6 +203,26 @@ void main() {
       );
     });
 
+    test('기준 착장 평가를 하지 않았으면 만들거나 참여할 수 없고, 미리보기는 된다', () async {
+      final noScale = FakeAppointmentRepository.sample(hasScale: false);
+      final isScaleRequired = throwsA(
+        isA<ApiException>().having(
+          (e) => e.code,
+          'code',
+          AppointmentErrorCode.scaleRequired,
+        ),
+      );
+
+      await expectLater(
+        noScale.create(title: '브런치', startsAt: DateTime.now()),
+        isScaleRequired,
+      );
+      expect((await noScale.fetchInvite('MV4KZ8')).title, '지훈이랑 영화');
+      await expectLater(noScale.join('MV4KZ8'), isScaleRequired);
+      // 이미 참여 중인 약속은 그대로 돌려줘요
+      expect((await noScale.join('K7Q2MX')).id, 1);
+    });
+
     test('레벨을 내지 않고 결과가 나온 약속은 내 결과가 없고, 계산 인원에서 빠진다', () async {
       repo.addSample(
         id: 9,
@@ -217,6 +237,63 @@ void main() {
       final result = await repo.fetchResult(9);
       expect(result.resultLevel, isNull);
       expect(result.participantCount, 2);
+    });
+
+    test('참여 중인 사람이 2명 이상이고 전원이 내면 결과가 나온다 (#80)', () async {
+      repo.addSample(
+        id: 9,
+        title: '둘이 저녁',
+        startsAt: DateTime.now(),
+        inviteCode: 'TWO999',
+        creator: 1,
+        levels: {1: null, 2: 4},
+      );
+
+      expect((await repo.submitLevel(9, 3)).status, AppointmentStatus.resulted);
+    });
+
+    test('혼자 있는 약속은 내도 결과가 나오지 않는다', () async {
+      final created = await repo.create(title: '혼자', startsAt: DateTime.now());
+
+      final submitted = await repo.submitLevel(created.id, 3);
+      expect(submitted.status, AppointmentStatus.collecting);
+    });
+
+    test('만든 사람만 결과를 내고, 낸 사람이 2명보다 적으면 409', () async {
+      await expectLater(
+        repo.close(2),
+        throwsA(
+          isA<ApiException>().having(
+            (e) => e.code,
+            'code',
+            AppointmentErrorCode.forbidden,
+          ),
+        ),
+      );
+      // 1번 약속은 3명 중 1명만 냈어요
+      await expectLater(
+        repo.close(1),
+        throwsA(
+          isA<ApiException>().having(
+            (e) => e.code,
+            'code',
+            AppointmentErrorCode.tooFewSubmissions,
+          ),
+        ),
+      );
+
+      await repo.submitLevel(1, 3);
+      expect((await repo.close(1)).status, AppointmentStatus.resulted);
+      await expectLater(
+        repo.close(1),
+        throwsA(
+          isA<ApiException>().having(
+            (e) => e.code,
+            'code',
+            AppointmentErrorCode.notCollecting,
+          ),
+        ),
+      );
     });
   });
 

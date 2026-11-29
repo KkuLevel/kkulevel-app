@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -7,6 +9,7 @@ import 'package:kkulevel/core/router/app_router.dart';
 import 'package:kkulevel/shared/feedback/feedback_answer.dart';
 import 'package:kkulevel/shared/feedback/feedback_repository.dart';
 import 'package:kkulevel/shared/feedback/pending_feedback.dart';
+import 'package:kkulevel/shared/feedback/pending_feedback_provider.dart';
 import 'package:kkulevel/shared/appointment/appointment_repository.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -53,6 +56,45 @@ class _SubmitErrorRepository extends FakeFeedbackRepository {
     required int appointmentId,
     required FeedbackAnswer answer,
   }) async => throw error;
+}
+
+class _NotAllowedRepository extends FakeFeedbackRepository {
+  _NotAllowedRepository(super.pending);
+  bool allowed = true;
+  int fetchCalls = 0;
+
+  @override
+  Future<List<PendingFeedback>> fetchPending() async {
+    fetchCalls++;
+    return allowed ? super.fetchPending() : [];
+  }
+
+  @override
+  Future<void> submit({
+    required int appointmentId,
+    required FeedbackAnswer answer,
+  }) async {
+    allowed = false;
+    throw const ApiException(
+      statusCode: 403,
+      code: feedbackNotAllowed,
+      message: 'no longer allowed',
+    );
+  }
+}
+
+class _DelayedRepository extends FakeFeedbackRepository {
+  _DelayedRepository(super.pending);
+  final submittedAfterClose = Completer<void>();
+
+  @override
+  Future<void> submit({
+    required int appointmentId,
+    required FeedbackAnswer answer,
+  }) async {
+    await submittedAfterClose.future;
+    await super.submit(appointmentId: appointmentId, answer: answer);
+  }
 }
 
 void main() {
@@ -102,12 +144,40 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('대상이 아니면 403 안내를 보여 주고 제출 화면에 머문다', (tester) async {
-    await submitWithError(tester, 403, 'FEEDBACK_NOT_ALLOWED');
+  testWidgets('403이면 대기 목록을 다시 읽고 제출 불가 안내로 바꾼다', (tester) async {
+    final repo = _NotAllowedRepository([_item()]);
+    await pumpFeedback(tester, repo);
+    await tester.tap(find.text('비슷했어'));
+    await tester.pump();
+    await tester.tap(submitButton());
+    await tester.pumpAndSettle();
 
-    expect(find.text('피드백을 남길 수 없는 약속이에요'), findsOneWidget);
+    expect(repo.fetchCalls, 2);
+    expect(find.text('이미 피드백을 남겼거나\n피드백을 남길 수 없는 약속이에요'), findsOneWidget);
     expect(router.state.name, AppRoute.feedback.name);
-    expect(tester.widget<FilledButton>(submitButton()).onPressed, isNotNull);
+    expect(submitButton(), findsNothing);
+  });
+
+  testWidgets('제출 중 닫아도 성공하면 대기 목록을 갱신한다', (tester) async {
+    final repo = _DelayedRepository([_item()]);
+    await pumpFeedback(tester, repo);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(KkuLevelApp)),
+    );
+    expect(await container.read(pendingFeedbacksProvider.future), hasLength(1));
+    await tester.tap(find.text('비슷했어'));
+    await tester.pump();
+    await tester.tap(submitButton());
+    await tester.pump();
+    await tester.tap(find.byTooltip('닫기'));
+    await tester.pumpAndSettle();
+    expect(router.state.name, isNot(AppRoute.feedback.name));
+
+    repo.submittedAfterClose.complete();
+    await tester.pumpAndSettle();
+    expect(repo.submitted, {7: FeedbackAnswer.similar});
+    expect(await container.read(pendingFeedbacksProvider.future), isEmpty);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('제출 시 이미 남긴 409면 홈으로 돌아가고 대기 목록을 갱신한다', (tester) async {

@@ -7,6 +7,8 @@
 > 이 문서에 나오는 공통 클래스(`ApiException`, `ErrorCode`, `@LoginUser`, `ItemsResponse`)는 #11의 뼈대에 있어요. 뼈대는 이종원이 만들었어요.
 > 고칠 점이 있으면 PR 리뷰나 Issue로 의견 주세요.
 
+> 기능 간 호출 계약과 구현 상태는 [`docs/internal-api.md`](../../docs/internal-api.md)에 정리해요. #20의 스케줄러·조회 조건 수정안은 2026-11-29 12:53:43 KST까지 추가 반대 의견이 없어 협업 규칙에 따라 확정으로 반영했어요.
+
 ## 0. 시작하기
 
 | 항목 | 값 |
@@ -59,7 +61,7 @@ docker compose -f compose.local.yml up -d      # 로컬 PostgreSQL
 ./gradlew check       # 린트 + 테스트. PR을 올리기 전에 통과해야 해요
 ```
 
-API 문서는 앱을 띄운 뒤 `http://localhost:8080/swagger-ui.html`에서 봐요.
+앱↔서버 API 명세는 별도 수기 명세서 대신 **springdoc OpenAPI**로 관리해요 (#20 5번). 앱을 띄운 뒤 `http://localhost:8080/swagger-ui.html`에서 보고, OpenAPI JSON은 `/v3/api-docs`에서 확인해요. 기능 간 Service 호출 계약은 [`docs/internal-api.md`](../../docs/internal-api.md)에 적어요.
 
 ## 1. 패키지 구조
 
@@ -145,6 +147,8 @@ appointment/
 
 엔티티를 그대로 응답으로 내보내지 않아요. 응답에 넣을 필드만 DTO에 적어요.
 
+요청·응답 DTO와 필드에 `@Schema`로 의미를 설명해요. 범위·단위, null이 되는 조건, 비공개로 제외하는 값처럼 앱 담당자가 알아야 할 내용을 적어요. Kotlin 프로퍼티에는 `@field:Schema`를 사용해요. 예: `@field:Schema(description = "내 결과 레벨(1~5). 결과가 없으면 null")`. 검증은 기존 Validation 애너테이션으로 처리하고 문서 설명과 실제 동작을 함께 맞춰요.
+
 ```kotlin
 data class AppointmentResponse(
     val id: Long,
@@ -169,6 +173,8 @@ data class SubmitLevelRequest(
 ### ② Controller · `appointment/controller/AppointmentController.kt`
 
 Controller는 요청을 받아 Service에 넘기고 DTO를 돌려주기만 해요. 로직과 Repository 호출은 넣지 않아요.
+
+각 엔드포인트 메서드에 `@Operation(summary = "...", description = "...")`을 붙여 목적과 동작 조건을 설명해요. 인증·권한, 상태에 따른 실패, 제출 후 상태 변화처럼 메서드 이름만으로 알 수 없는 조건도 적어요. API 동작이나 DTO를 바꾸면 같은 PR에서 `@Operation`·`@Schema`를 갱신하고 Swagger UI에 실제 필드·설명이 나오는지 확인해요.
 
 ```kotlin
 @RestController
@@ -214,6 +220,11 @@ class AppointmentService(
 
 - 클래스에 `@Transactional(readOnly = true)`를 걸고, 값을 바꾸는 메서드에만 `@Transactional`을 다시 붙여요.
 - 권한 확인(이 약속의 참여자인지 등)은 Service에서 해요.
+- 같은 트랜잭션에 참여한 Service가 런타임 예외를 던지면 호출자가 잡아도 rollback-only가 되어 커밋이 실패할 수 있어요. 결과 계산은 `ScaleService.hasScale`로 먼저 확인하고, 피드백의 `applyFeedback` 실패는 저장까지 함께 롤백해요 (internal-api §2·§4).
+- 알림은 호출한 쪽의 트랜잭션 안에서 `NotifyService.send(userIds, appointmentId, content)`를 불러요 (#16·#19). `content`는 `NotificationContent`의 상황별 타입을 쓰고, 문구·화면 매핑은 notify가 정해요.
+- notify는 같은 트랜잭션에서 `notifications`를 저장하고 `TransactionSynchronization.afterCommit`에서 FCM을 동기로 보내요. 롤백되면 기록과 푸시 모두 남지 않아요. 외부 트랜잭션이 없으면 `send`가 자체 트랜잭션을 열고 커밋 직후 발송해요.
+- FCM 발송 실패는 notify가 잡아 로그로 남기고 호출자에게 전파하지 않아요. 알림 기록의 DB 저장 실패는 전파될 수 있어요. `send`는 `Unit`을 반환하며 커밋 후 발송 결과를 반환하지 않아요.
+- 피드백 저장과 `ScaleService.applyFeedback`은 한 트랜잭션으로 묶어요 (#18). 중복은 feedback의 `UQ(appointment_id, user_id)`로 막고 `FEEDBACK_ALREADY_SUBMITTED`(409)를 반환해요. 보정이 실패하면 저장도 롤백해요.
 
 ### ④ 테스트
 

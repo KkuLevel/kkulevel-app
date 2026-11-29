@@ -24,11 +24,13 @@
 - [x] 마이페이지 닉네임, 로그아웃 순서·실패·중복 탭, 계정 전환 회귀 테스트를 추가하고 실패를 확인한다.
 - [x] 인증 데이터·세션을 shared/auth로 이동하고 기존 경로 export를 유지한다.
 - [x] 세션 종료와 마이페이지 UI를 연결하고 사용자별 provider의 세션 의존성을 추가한다.
-- [ ] 관련 테스트, flutter analyze, 전체 flutter test와 git diff --check를 실행한다.
-- [ ] 인증 연결 브랜치와 변경 충돌 범위를 확인하고 결과를 보고한다.
+- [x] 관련 테스트, flutter analyze, 전체 flutter test와 git diff --check를 실행한다. 정적 분석 문제 없음, 전체 195개 통과, 형식 검사 통과.
+- [x] 인증 연결 브랜치와 변경 충돌 범위를 확인하고 결과를 보고한다.
 
 ## Review record
 
 - 독립 리뷰에서 이전 사진 응답이 새 계정 상태를 덮어쓰는 경합과, 이전 로그아웃이 새 로그인 세션을 지우는 경합을 발견했다.
 - 지연 응답 테스트에서 사진 새로고침·업로드·교체·이동의 상태 오염과 로그인 전이 경합을 RED로 재현했다. 저장소 동일성 확인과 로그아웃 완료 대기로 수정한 뒤 관련 테스트 13개가 통과했다.
 - 사용자별 저장소를 로그인·로그아웃 때 invalidate하고 이를 watch하는 provider를 갱신한다. 온보딩 요약은 사용자 id 변경 시 초기화한다.
+- `git merge-tree`로 `feature/105-app-api-connect`와의 병합을 검사했다. 기존 dev에도 pubspec.yaml·app_router_test.dart 충돌이 있으며, 이번 이동 때문에 auth_repository.dart·social_sign_in.dart·session_provider.dart 3개가 추가로 충돌한다. 인증 브랜치의 API 연결·가입·SDK 변경은 shared/auth로 옮겨 합쳐야 한다. 인증 브랜치 자체는 이 작업에 병합하지 않았다.
+- 실제 서버·실기기 검증은 하지 않았다. 현재 dev의 기본 가짜 인증은 유지하며 실제 API 선택은 인증 연결 작업에 맡긴다.

@@ -197,8 +197,8 @@ Figma에 없어서 임시로 정한 값(에러 색, 비활성 버튼, 탭 활성
 | 규칙 | ApiClient가 해 주는 것 |
 |---|---|
 | base URL | `--dart-define=API_BASE_URL`(기본 `http://localhost:8080`) 앞에 붙임 |
-| 인증 | 저장된 토큰을 `Authorization: Bearer <token>`으로 자동 첨부. `/auth/**`(로그인, 회원가입)에는 붙이지 않음 |
-| 401 | 토큰을 붙인 요청이 401이면 토큰을 지우고 01-A 로그인으로 이동. 로그인 실패(`/auth/**`의 401)는 기기에 예전 토큰이 남아 있어도 그대로 에러로 줌 |
+| 인증 | 저장된 토큰을 `Authorization: Bearer <token>`으로 자동 첨부. 이메일 로그인(`/auth/login`)·회원가입(`/auth/signup`)과 소셜 로그인(`/auth/oauth/**`)에는 붙이지 않음. `/auth/logout` 등 나머지 auth 요청에는 붙임 |
+| 401 | 토큰을 붙인 요청이 401이면 토큰을 지우고 01-A 로그인으로 이동. 이메일·소셜 로그인 및 회원가입 실패(공개 인증 경로의 401)는 기기에 예전 토큰이 남아 있어도 그대로 에러로 줌 |
 | 에러 `{"error": {"code", "message"}}` | `ApiException(statusCode, code, message)`로 바꿔서 던짐. 네트워크 실패는 `statusCode == null`, `code == 'NETWORK_ERROR'` |
 | 목록 `{"items": [...]}` | `getItems(path, Model.fromJson)` |
 | 필드 `snake_case` | 변환하지 않아요. `fromJson`에서 `json['appointment_id']`처럼 그대로 읽어요 |
@@ -277,7 +277,8 @@ class PhotoRepository {
 ### 로그인 후 토큰 저장 (auth)
 
 ```dart
-final body = await api.post('/auth/login', data: {'email': email, 'password': password});
+// provider별 요청 본문(loginRequest)은 auth의 소셜 로그인 계약을 따라요.
+final body = await api.post('/auth/oauth/$provider', data: loginRequest);
 await ref.read(tokenStorageProvider).writeToken((body as Map)['access_token'] as String);
 ```
 

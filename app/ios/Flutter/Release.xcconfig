@@ -1,1 +1,7 @@
 #include "Generated.xcconfig"
+
+// 소셜 로그인 키 (Info.plist의 URL scheme). 키가 없는 빌드도 깨지지 않게 자리값을 두고,
+// Flutter/SocialKeys.xcconfig가 있으면 그 값을 써요 (gitignore, app/docs/social-login.md)
+KAKAO_NATIVE_APP_KEY = disabled
+GOOGLE_REVERSED_CLIENT_ID = com.kkulevel.google-disabled
+#include? "SocialKeys.xcconfig"

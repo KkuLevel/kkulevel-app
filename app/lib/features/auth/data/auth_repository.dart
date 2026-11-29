@@ -33,8 +33,7 @@ abstract interface class AuthRepository {
 /// `--dart-define=FAKE_AUTH=true`로 실행하면 서버 없이 가짜 로그인으로 01-A~01-C를 확인해요.
 const _useFakeAuth = bool.fromEnvironment('FAKE_AUTH');
 
-/// 서버 API를 써요. 소셜 로그인은 SDK를 붙이기 전까지 가짜 ID Token이라 서버가 거절해요
-/// (`socialSignInProvider`). 그동안은 이메일 가입·로그인으로 확인해요.
+/// 서버 API를 써요. 소셜 로그인 ID Token은 `socialSignInProvider`(카카오·구글 SDK)가 받아요.
 final authRepositoryProvider = Provider<AuthRepository>(
   (ref) => _useFakeAuth
       ? FakeAuthRepository()

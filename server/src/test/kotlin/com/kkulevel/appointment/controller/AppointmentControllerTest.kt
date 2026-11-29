@@ -25,8 +25,10 @@ class AppointmentControllerTest(
 ) {
     @AfterEach
     fun cleanUp() {
+        jdbcTemplate.update("DELETE FROM notifications")
         jdbcTemplate.update("DELETE FROM appointment_participants")
         jdbcTemplate.update("DELETE FROM appointments")
+        jdbcTemplate.update("DELETE FROM user_scales")
     }
 
     // 생성
@@ -258,6 +260,116 @@ class AppointmentControllerTest(
         get(CREATOR, "/appointments/$id").andExpect { jsonPath("$.my_level") { value(3) } }
     }
 
+    // 결과
+
+    @Test
+    fun `참여 중인 전원이 레벨을 내면 결과가 나오고 각자 자기 스케일로 되돌린 결과 레벨을 받는다`() {
+        // 친구는 같은 착장에 나보다 1 높게 매기는 사람이에요
+        saveScale(CREATOR, a = 1.0, b = 0.0)
+        saveScale(FRIEND, a = 1.0, b = 1.0)
+        val id = createAndGetId(CREATOR)
+        join(FRIEND, inviteCodeOf(id))
+
+        submitLevel(CREATOR, id, 3).andExpect { jsonPath("$.status") { value("collecting") } }
+        // 공통 스케일: 나 3, 친구 (5 - 1) / 1 = 4 → 평균 3.5
+        submitLevel(FRIEND, id, 5).andExpect {
+            status { isOk() }
+            jsonPath("$.status") { value("resulted") }
+            jsonPath("$.my_level") { value(5) }
+        }
+
+        // 나: round(3.5) = 4, 친구: round(3.5 + 1) = 5. 선택 레벨과 결과 레벨이 달라요
+        get(CREATOR, "/appointments/$id/result").andExpect {
+            status { isOk() }
+            jsonPath("$.result_level") { value(4) }
+            jsonPath("$.participant_count") { value(2) }
+        }
+        get(FRIEND, "/appointments/$id/result").andExpect {
+            jsonPath("$.result_level") { value(5) }
+            jsonPath("$.participant_count") { value(2) }
+        }
+        val saved = jdbcTemplate.queryForMap("SELECT common_score, resulted_at FROM appointments WHERE id = ?", id)
+        assertThat(saved["common_score"]).isEqualTo(3.5)
+        assertThat(saved["resulted_at"]).isNotNull()
+        submitLevel(CREATOR, id, 4).andExpect { jsonPath("$.error.code") { value("APPOINTMENT_NOT_COLLECTING") } }
+    }
+
+    @Test
+    fun `결과 전에는 결과 API가 409이고, 참여하지 않은 약속은 403이다`() {
+        val id = createAndGetId(CREATOR)
+
+        get(CREATOR, "/appointments/$id/result").andExpect {
+            status { isConflict() }
+            jsonPath("$.error.code") { value("APPOINTMENT_NOT_RESULTED") }
+        }
+        get(STRANGER, "/appointments/$id/result").andExpect {
+            status { isForbidden() }
+            jsonPath("$.error.code") { value("APPOINTMENT_FORBIDDEN") }
+        }
+    }
+
+    @Test
+    fun `혼자 있는 약속은 레벨을 내도 결과가 나오지 않아서 친구가 들어올 수 있다`() {
+        saveScale(CREATOR, a = 1.0, b = 0.0)
+        saveScale(FRIEND, a = 1.0, b = 0.0)
+        val id = createAndGetId(CREATOR)
+
+        submitLevel(CREATOR, id, 3).andExpect { jsonPath("$.status") { value("collecting") } }
+        join(FRIEND, inviteCodeOf(id)).andExpect { status { isOk() } }
+        submitLevel(FRIEND, id, 4).andExpect { jsonPath("$.status") { value("resulted") } }
+    }
+
+    @Test
+    fun `스케일이 없는 참여자가 있으면 제출은 저장되고 결과는 나오지 않으며, 다시 내면 계산한다`() {
+        saveScale(CREATOR, a = 1.0, b = 0.0)
+        val id = createAndGetId(CREATOR)
+        join(FRIEND, inviteCodeOf(id))
+        submitLevel(CREATOR, id, 3)
+
+        submitLevel(FRIEND, id, 5).andExpect {
+            status { isOk() }
+            jsonPath("$.status") { value("collecting") }
+            jsonPath("$.my_level") { value(5) }
+            jsonPath("$.submitted_count") { value(2) }
+        }
+
+        saveScale(FRIEND, a = 1.0, b = 1.0)
+        submitLevel(FRIEND, id, 5).andExpect { jsonPath("$.status") { value("resulted") } }
+        get(FRIEND, "/appointments/$id/result").andExpect { jsonPath("$.result_level") { value(5) } }
+    }
+
+    @Test
+    fun `처음 낸 레벨은 다른 참여자에게 입력 알림이 가고, 결과가 나오면 전원에게 결과 알림만 간다`() {
+        listOf(CREATOR, FRIEND, OTHER_FRIEND).forEach { saveScale(it, a = 1.0, b = 0.0) }
+        val id = createAndGetId(CREATOR)
+        val code = inviteCodeOf(id)
+        join(FRIEND, code)
+        join(OTHER_FRIEND, code)
+
+        submitLevel(CREATOR, id, 3)
+        assertThat(notificationsOf(id)).containsExactlyInAnyOrder(
+            Triple(FRIEND, "submitted", "레벨 입력 1/3"),
+            Triple(OTHER_FRIEND, "submitted", "레벨 입력 1/3"),
+        )
+
+        // 고칠 때는 보내지 않아요
+        submitLevel(CREATOR, id, 4)
+        assertThat(notificationsOf(id)).hasSize(2)
+
+        submitLevel(FRIEND, id, 2)
+        assertThat(notificationsOf(id).drop(2)).containsExactlyInAnyOrder(
+            Triple(CREATOR, "submitted", "레벨 입력 2/3"),
+            Triple(OTHER_FRIEND, "submitted", "레벨 입력 2/3"),
+        )
+
+        submitLevel(OTHER_FRIEND, id, 3).andExpect { jsonPath("$.status") { value("resulted") } }
+        assertThat(notificationsOf(id).drop(4)).containsExactlyInAnyOrder(
+            Triple(CREATOR, "result", "결과가 나왔어요"),
+            Triple(FRIEND, "result", "결과가 나왔어요"),
+            Triple(OTHER_FRIEND, "result", "결과가 나왔어요"),
+        )
+    }
+
     // 수정·취소
 
     @Test
@@ -318,6 +430,10 @@ class AppointmentControllerTest(
     @Test
     fun `다른 참여자의 selected_level은 어떤 응답에도 나오지 않는다`() {
         val levels = mapOf(CREATOR to 2, FRIEND to 4, OTHER_FRIEND to 5)
+        // 스케일이 있어서 마지막 제출에 결과가 나와요. 결과가 나온 뒤의 응답도 같이 봐요
+        saveScale(CREATOR, a = 1.0, b = 0.0)
+        saveScale(FRIEND, a = 1.0, b = 1.0)
+        saveScale(OTHER_FRIEND, a = 0.8, b = 0.5)
         val id = createAndGetId(CREATOR)
         val code = inviteCodeOf(id)
         val responses = mutableListOf<Pair<Long, String>>()
@@ -340,6 +456,13 @@ class AppointmentControllerTest(
         }
         levels.forEach { (user, level) ->
             get(user, "/appointments/$id").andExpect { jsonPath("$.my_level") { value(level) } }
+        }
+
+        // 결과 응답에는 내 결과 레벨과 인원수만 있어요 (A-9)
+        levels.keys.forEach { user ->
+            val json = body(get(user, "/appointments/$id/result"))
+            val keys = collectKeys(objectMapper.readValue(json, Any::class.java))
+            assertThat(keys).describedAs("user $user: $json").containsExactlyInAnyOrder("result_level", "participant_count")
         }
     }
 
@@ -367,6 +490,29 @@ class AppointmentControllerTest(
         startsAt: String = STARTS_AT,
         place: String? = null,
     ): Long = (field(create(userId, startsAt = startsAt, place = place), "id") as Number).toLong()
+
+    /** 기준 착장 평가로 학습한 스케일 y = a·x + b를 바로 넣어요 */
+    private fun saveScale(
+        userId: Long,
+        a: Double,
+        b: Double,
+    ) {
+        jdbcTemplate.update(
+            """
+            INSERT INTO user_scales (user_id, a, b, feedback_offset, updated_at) VALUES (?, ?, ?, 0, now())
+            ON CONFLICT (user_id) DO UPDATE SET a = excluded.a, b = excluded.b
+            """.trimIndent(),
+            userId,
+            a,
+            b,
+        )
+    }
+
+    /** 보낸 순서대로 (받는 사람, 종류, 제목) */
+    private fun notificationsOf(appointmentId: Long): List<Triple<Long, String, String>> =
+        jdbcTemplate.query("SELECT user_id, type, title FROM notifications WHERE appointment_id = ? ORDER BY id", { rs, _ ->
+            Triple(rs.getLong("user_id"), rs.getString("type"), rs.getString("title"))
+        }, appointmentId)
 
     private fun inviteCodeOf(appointmentId: Long): String =
         jdbcTemplate.queryForObject("SELECT invite_code FROM appointments WHERE id = ?", String::class.java, appointmentId)

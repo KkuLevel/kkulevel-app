@@ -1,6 +1,7 @@
 package com.kkulevel.appointment.controller
 
 import com.kkulevel.appointment.dto.AppointmentResponse
+import com.kkulevel.appointment.dto.AppointmentResultResponse
 import com.kkulevel.appointment.dto.AppointmentSummaryResponse
 import com.kkulevel.appointment.dto.CreateAppointmentRequest
 import com.kkulevel.appointment.dto.InvitePreviewResponse
@@ -88,11 +89,21 @@ class AppointmentController(
         @PathVariable id: Long,
     ) = appointmentService.decline(userId, id)
 
-    @Operation(summary = "내 레벨 제출·수정", description = "결과가 나온 뒤에는 409예요.")
+    @Operation(
+        summary = "내 레벨 제출·수정",
+        description = "참여 중인 사람이 2명 이상이고 전원이 내면 바로 결과가 나와요. 결과가 나온 뒤에는 409예요.",
+    )
     @PutMapping("/{id}/my-level")
     fun submitLevel(
         @LoginUser userId: Long,
         @PathVariable id: Long,
         @Valid @RequestBody request: SubmitLevelRequest,
     ): AppointmentResponse = appointmentService.submitLevel(userId, id, request.level)
+
+    @Operation(summary = "내 결과", description = "참여 중인 사람만. 내 결과 레벨과 계산에 들어간 인원이에요. 결과 전이면 409예요.")
+    @GetMapping("/{id}/result")
+    fun getResult(
+        @LoginUser userId: Long,
+        @PathVariable id: Long,
+    ): AppointmentResultResponse = appointmentService.getResult(userId, id)
 }

@@ -252,6 +252,20 @@ void main() {
       expect(me.overlaps(end), isFalse);
     });
 
+    testWidgets('초대 코드로 들어온 사람은 [초대받은 약속 보기] → 04-B에 코드가 채워짐', (tester) async {
+      final app = await pumpTestApp(tester, start: AppRoute.onboardingDone);
+      app.container.read(pendingInviteCodeProvider.notifier).remember('MV4KZ8');
+      await tester.pumpAndSettle();
+
+      expect(find.text('첫 약속 만들기'), findsNothing);
+      await tapText(tester, '초대받은 약속 보기');
+
+      expect(app.router.state.name, AppRoute.appointmentJoin.name);
+      expect(app.router.state.uri.queryParameters['code'], 'MV4KZ8');
+      // 한 번 쓰면 지워서 다음 02-9는 원래 버튼이에요
+      expect(app.container.read(pendingInviteCodeProvider), isNull);
+    });
+
     testWidgets('[첫 약속 만들기] → 04, [홈으로] → 03', (tester) async {
       final app = await pumpTestApp(tester, start: AppRoute.onboardingDone);
 

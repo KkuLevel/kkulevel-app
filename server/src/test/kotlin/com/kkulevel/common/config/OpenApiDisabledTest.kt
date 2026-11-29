@@ -1,13 +1,21 @@
 package com.kkulevel.common.config
 
-import com.kkulevel.support.IntegrationTest
+import com.kkulevel.TestcontainersConfiguration
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
+import org.springframework.context.annotation.Import
+import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.TestPropertySource
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
 
-@IntegrationTest
+// 인증 요청이 없는 별도 컨텍스트예요. TestTokens의 전역 발급기를 덮어쓰지 않아요.
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+@Import(TestcontainersConfiguration::class)
 @TestPropertySource(
     properties = ["springdoc.api-docs.enabled=false", "springdoc.swagger-ui.enabled=false"],
 )

@@ -2,6 +2,22 @@
 
 > 관련 Issue: #69 · 확인일: 2026-11-28 KST
 
+## 2026-11-30 운영 VM 설정과 에뮬레이터 재검증
+
+- 검증 대상은 사용자와 맞춰 Android 에뮬레이터(Pixel_7_Pro)로 정했어요. 실기기 검증과 구분해 기록해요.
+- GitHub Deploy 실행 `46265305806`은 `Start containers`에서 `PUBLIC_IP` 누락으로 실패했어요. VM에 접속해 확인하니 `/opt/kkulevel/infra/.env` 자체가 없었어요.
+- VM의 `infra/env.example`에서 `.env`를 만들고 실제 고정 IP를 `PUBLIC_IP`에 넣었어요. `.env` 권한은 `600`이며 `docker compose config --quiet`가 통과했어요.
+- 같은 점검에서 `/opt/kkulevel/secrets/`는 비어 있었어요. 사용자가 DB 초기 비밀번호 파일 2개를 VM 안에서 생성한 뒤, 승인받은 FCM 서비스 계정 키를 `/opt/kkulevel/secrets/fcm-service-account.json`에 배치했어요. 세 파일은 `deploy:deploy`, `644`이고 상위 secrets 폴더는 `700`이에요. 컨테이너의 nonroot 사용자가 bind mount된 파일을 읽는 구성이에요.
+- 기존 로컬 FCM 키와 Android 설정의 `project_id`는 모두 `kkulevel-d4610`이며 앱 패키지도 `com.kkulevel.kkulevel`로 일치해요. 키는 Git에 추가하지 않았어요.
+- 최초 파일 전송은 브라우저 SSH 인증 실패로 완료되지 않았고 재접속 뒤 전송에 성공했어요. 업로드 임시 파일은 목적 경로로 이동했어요. 파일 선택기의 자동 미리보기에 키 원문이 도구 출력으로 포함되어 사용자에게 알렸고, 운영 검증 완료 전 키 교체가 필요해요. 키 원문은 문서·Issue·PR에 복사하지 않아요.
+- 기존 Nginx가 80번 포트에서 중단된 FastAPI(`127.0.0.1:8000`)로 프록시하고 있어 Caddy 시작을 막았어요. 해당 Nginx를 중지·자동 시작 해제하고 Compose의 postgres·app·proxy를 시작했어요.
+- Caddy는 Let's Encrypt 인증서 발급에 성공했지만 SNI 없이 IP로 접속하면 TLS 연결이 실패했어요. Docker NAT 뒤의 인증서 선택을 맞추려고 `default_sni {$PUBLIC_IP}`를 추가하고 `caddy validate`와 `caddy reload`를 통과했어요. 변경 뒤 외부 `curl https://<고정 IP>/actuator/health`는 인증서 검증을 통과해 HTTP 502를 받았어요. HTTPS 자체의 복구와 앱 정상 상태는 구분해요. 옵션 의미는 [Caddy 공식 문서](https://caddyserver.com/docs/caddyfile/options#default-sni)를 참고해요.
+- 앱 시작 로그에서 `2026-11-30T02:15:20+09:00 FCM push sender is enabled`를 확인했어요. 그러나 운영에서 문서를 끈 뒤 `OpenApiConfig`의 `ObjectMapperProvider` 의존성을 해결하지 못해 앱이 재시작 중이에요. 원인은 #136, 수정은 PR #137이며 검토·병합·재배포가 필요해요. 이 활성화 로그만으로 운영 앱이 정상이라고 보지 않아요.
+- Pixel_7_Pro(Android 14/API 34) 부팅과 ADB 연결 뒤 최신 앱을 debug 빌드·설치하고 알림 권한을 허용했어요. `FAKE_APPOINTMENTS`, `FAKE_PHOTOS`, `FAKE_FEEDBACK`를 사용했어요.
+- 기존 서버의 실제 `FcmPushSender` 클래스를 로컬의 임시 Java 호출 도구로 실행했어요. FCM 결과는 `sent=1, invalid=0`이고 에뮬레이터 OS에서 해당 앱의 알림 기록 1건을 확인했어요. 키·기기 토큰은 출력하지 않고, 토큰은 권한이 제한된 임시 파일로 읽었어요. 운영 VM의 `NotifyService`를 통한 발송 검증은 아니에요.
+
+사용자가 이번 알림을 직접 탭한 뒤 '을지로 저녁'의 Lv 4 결과 화면(06)이 열리는 것을 확인했어요. 화면 데이터는 가짜 저장소에서 읽었어요. 운영 앱 정상 기동·실제 로그인 기반 토큰 등록·실제 약속 결과 발송은 아직 검증하지 않았어요. 현재 dev에는 auth·onboarding API가 없으므로 해당 구현도 dev에 반영돼야 해요. #69는 이 남은 검증을 완료하기 전에는 닫지 않아요.
+
 ## 프로젝트와 키
 
 - Android Firebase 프로젝트는 `kkulevel-d4610`, 앱 패키지는 `com.kkulevel.kkulevel`이에요. VM의 GCP 프로젝트 이름(`kkulevel`)과 구분해요.

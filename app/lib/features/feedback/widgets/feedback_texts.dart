@@ -1,6 +1,16 @@
 /// 07-B 문구를 만드는 함수들이에요.
 library;
 
+import '../../../core/api/api_exception.dart';
+import '../data/feedback_repository.dart';
+
+String feedbackErrorText(Object error) => switch (error) {
+  ApiException(code: feedbackAlreadySubmitted) => '이미 피드백을 남긴 약속이에요',
+  ApiException(code: feedbackNotAllowed) => '피드백을 남길 수 없는 약속이에요',
+  ApiException(isNetworkError: true) => '인터넷 연결을 확인해 주세요',
+  _ => '잠시 후 다시 시도해 주세요',
+};
+
 /// 약속 날짜를 오늘 기준으로 짧게: 오늘, 어제, 3일 전, 11월 2일.
 String relativeDayLabel(DateTime startsAt, DateTime now) {
   final start = startsAt.toLocal();

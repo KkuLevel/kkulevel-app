@@ -12,6 +12,7 @@ void main() {
         'appointment_id': 7,
         'title': '토요일 성수 브런치',
         'starts_at': '2026-11-21T11:00:00+09:00',
+        'status': 'resulted',
         'my_level': 4,
         'other_nicknames': ['민지', '서연'],
       });
@@ -55,6 +56,20 @@ void main() {
         ),
       ),
     );
+  });
+
+  test('가짜 저장소는 대상이 아닌 약속에 403을 내고 대기 목록을 유지한다', () async {
+    final repo = FakeFeedbackRepository.sample();
+    await expectLater(
+      repo.submit(appointmentId: 99, answer: FeedbackAnswer.more),
+      throwsA(
+        isA<ApiException>()
+            .having((e) => e.statusCode, 'statusCode', 403)
+            .having((e) => e.code, 'code', 'FEEDBACK_NOT_ALLOWED'),
+      ),
+    );
+    expect((await repo.fetchPending()).single.appointmentId, 1);
+    expect(repo.submitted, isEmpty);
   });
 
   group('문구', () {

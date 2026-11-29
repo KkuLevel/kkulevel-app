@@ -5,7 +5,7 @@ import 'feedback_answer.dart';
 import 'pending_feedback.dart';
 
 /// `--dart-define=FAKE_FEEDBACK=true`로 실행하면 서버 없이 가짜 약속으로 07-B를 확인해요.
-/// `feedback` 서버 기능이 생기기 전에 화면을 볼 때 써요.
+/// 서버 없이 화면을 볼 때 써요.
 const _useFakeFeedback = bool.fromEnvironment('FAKE_FEEDBACK');
 
 final feedbackRepositoryProvider = Provider<FeedbackRepository>(
@@ -18,13 +18,17 @@ final feedbackRepositoryProvider = Provider<FeedbackRepository>(
 ///
 /// | 에러 코드 | 언제 |
 /// |---|---|
-/// | `FEEDBACK_ALREADY_SUBMITTED` (409) | 이 약속에 이미 피드백을 남김 (#18 제안) |
-// TODO(api): feedback 서버 기능과 #18이 확정되면 경로·필드·에러 코드를 맞춰요.
+/// | `FEEDBACK_ALREADY_SUBMITTED` (409) | 이 약속에 이미 피드백을 남김 |
+/// | `FEEDBACK_NOT_ALLOWED` (403) | 참여 중인, 시작이 지난 resulted·done 약속이 아님 |
+/// | `SCALE_NOT_FOUND` (404) | 내 스케일이 없음. 피드백은 저장되지 않음 |
 abstract interface class FeedbackRepository {
-  /// GET /feedback/pending → 피드백을 안 남긴 지난 약속
+  /// GET /feedback/pending → {items: [...]}. my_level은 내 결과 레벨이고 없으면 null이에요.
+  /// status(resulted/done)는 화면에서 쓰지 않아 모델에 담지 않아요.
+  /// other_nicknames는 users 연동 전까지 빈 목록이에요.
   Future<List<PendingFeedback>> fetchPending();
 
-  /// POST /feedback `{appointment_id, answer}`
+  /// POST /feedback `{appointment_id, answer}` → 201 {appointment_id, answer, created_at}.
+  /// 화면에서 응답 필드는 쓰지 않아요.
   Future<void> submit({
     required int appointmentId,
     required FeedbackAnswer answer,
@@ -33,6 +37,12 @@ abstract interface class FeedbackRepository {
 
 /// [FeedbackRepository.submit]에서 이미 남긴 약속일 때의 에러 코드.
 const feedbackAlreadySubmitted = 'FEEDBACK_ALREADY_SUBMITTED';
+
+/// 403. 피드백을 남길 수 없는 약속.
+const feedbackNotAllowed = 'FEEDBACK_NOT_ALLOWED';
+
+/// 피드백 제출에서만 내 스케일이 없다는 뜻이에요. 결과 내기의 같은 코드는 다른 참여자를 뜻해요.
+const feedbackScaleNotFound = 'SCALE_NOT_FOUND';
 
 class ApiFeedbackRepository implements FeedbackRepository {
   ApiFeedbackRepository(this._api);
@@ -87,13 +97,20 @@ class FakeFeedbackRepository implements FeedbackRepository {
     required int appointmentId,
     required FeedbackAnswer answer,
   }) async {
-    final removed = _pending.length;
-    _pending.removeWhere((p) => p.appointmentId == appointmentId);
-    if (_pending.length == removed) {
+    if (submitted.containsKey(appointmentId)) {
       throw const ApiException(
         statusCode: 409,
         code: feedbackAlreadySubmitted,
         message: 'already submitted',
+      );
+    }
+    final removed = _pending.length;
+    _pending.removeWhere((p) => p.appointmentId == appointmentId);
+    if (_pending.length == removed) {
+      throw const ApiException(
+        statusCode: 403,
+        code: feedbackNotAllowed,
+        message: 'feedback not allowed',
       );
     }
     submitted[appointmentId] = answer;

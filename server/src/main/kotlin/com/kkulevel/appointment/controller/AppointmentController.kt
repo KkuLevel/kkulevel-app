@@ -30,7 +30,10 @@ import org.springframework.web.bind.annotation.RestController
 class AppointmentController(
     private val appointmentService: AppointmentService,
 ) {
-    @Operation(summary = "약속 만들기", description = "만든 사람도 참여자가 되고, 응답의 invite_code를 공유해요.")
+    @Operation(
+        summary = "약속 만들기",
+        description = "만든 사람도 참여자가 되고, 응답의 invite_code를 공유해요. 기준 착장 평가(스케일)가 없으면 409 SCALE_REQUIRED예요.",
+    )
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     fun create(
@@ -74,7 +77,12 @@ class AppointmentController(
         @PathVariable inviteCode: String,
     ): InvitePreviewResponse = appointmentService.getInvite(userId, inviteCode)
 
-    @Operation(summary = "초대 코드로 참여", description = "이미 참여 중이면 그대로 돌려줘요.")
+    @Operation(
+        summary = "초대 코드로 참여",
+        description =
+            "이미 참여 중이면 그대로 돌려줘요. 레벨을 입력받는 중인 약속에만 새로 들어갈 수 있고, " +
+                "기준 착장 평가(스케일)가 없으면 409 SCALE_REQUIRED예요.",
+    )
     @PostMapping("/join")
     fun join(
         @LoginUser userId: Long,

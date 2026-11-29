@@ -48,7 +48,7 @@ app/lib/
 │   └── config/                #   --dart-define 값 (API_BASE_URL)
 ├── shared/
 │   ├── widgets/               #   공통 위젯 (Figma _Components)
-│   └── <도메인>/              #   두 기능 이상이 쓰는 데이터: 모델·repository·provider (예: appointment/)
+│   └── <도메인>/              #   두 기능 이상이 쓰는 데이터: 모델·repository·provider (appointment/, photo/, feedback/)
 └── features/<기능>/           # 기능별 코드
     ├── screens/               #   라우트에 등록되는 화면 (<이름>_screen.dart)
     ├── widgets/               #   그 기능에서만 쓰는 위젯
@@ -71,6 +71,8 @@ app/lib/
 - 지금은 `screens/`만 있어요. `widgets/`, `data/`, `providers/`는 필요할 때 만들어요.
 - **다른 기능 폴더의 파일을 import하지 않아요.** 두 기능 이상이 쓰게 되면 `shared/`로 옮겨요.
   - 데이터는 `shared/<도메인>/`에 모델·repository·provider를 같이 둬요 (예: `shared/appointment/`).
+  - 레벨 사진 조회·관리는 `shared/photo/`의 `PhotoRepository`를 함께 써요. `fetchAll(level: N)`으로 특정 레벨만 조회할 수 있어요.
+  - 피드백 데이터·대기 목록 provider는 `shared/feedback/`을 써요. 사진 선택·편집 화면 상태와 피드백 화면 위젯은 각 기능에 남겨요.
   - `shared/widgets/`에는 지금처럼 공통 위젯만 둬요.
 - `core/`와 `shared/`를 바꾸면 모두에게 영향이 가요. PR에 손의권을 리뷰어로 넣어요.
 - 화면 하나가 길어지면(300줄 정도) 부분을 `widgets/`로 나눠요.
@@ -195,8 +197,8 @@ Figma에 없어서 임시로 정한 값(에러 색, 비활성 버튼, 탭 활성
 | 규칙 | ApiClient가 해 주는 것 |
 |---|---|
 | base URL | `--dart-define=API_BASE_URL`(기본 `http://localhost:8080`) 앞에 붙임 |
-| 인증 | 저장된 토큰을 `Authorization: Bearer <token>`으로 자동 첨부. `/auth/**`(로그인, 회원가입)에는 붙이지 않음 |
-| 401 | 토큰을 붙인 요청이 401이면 토큰을 지우고 01-A 로그인으로 이동. 로그인 실패(`/auth/**`의 401)는 기기에 예전 토큰이 남아 있어도 그대로 에러로 줌 |
+| 인증 | 저장된 토큰을 `Authorization: Bearer <token>`으로 자동 첨부. 이메일 로그인(`/auth/login`)·회원가입(`/auth/signup`)과 소셜 로그인(`/auth/oauth/**`)에는 붙이지 않음. `/auth/logout` 등 나머지 auth 요청에는 붙임 |
+| 401 | 토큰을 붙인 요청이 401이면 토큰을 지우고 01-A 로그인으로 이동. 이메일·소셜 로그인 및 회원가입 실패(공개 인증 경로의 401)는 기기에 예전 토큰이 남아 있어도 그대로 에러로 줌 |
 | 에러 `{"error": {"code", "message"}}` | `ApiException(statusCode, code, message)`로 바꿔서 던짐. 네트워크 실패는 `statusCode == null`, `code == 'NETWORK_ERROR'` |
 | 목록 `{"items": [...]}` | `getItems(path, Model.fromJson)` |
 | 필드 `snake_case` | 변환하지 않아요. `fromJson`에서 `json['appointment_id']`처럼 그대로 읽어요 |
@@ -275,7 +277,8 @@ class PhotoRepository {
 ### 로그인 후 토큰 저장 (auth)
 
 ```dart
-final body = await api.post('/auth/login', data: {'email': email, 'password': password});
+// provider별 요청 본문(loginRequest)은 auth의 소셜 로그인 계약을 따라요.
+final body = await api.post('/auth/oauth/$provider', data: loginRequest);
 await ref.read(tokenStorageProvider).writeToken((body as Map)['access_token'] as String);
 ```
 

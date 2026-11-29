@@ -1,11 +1,11 @@
-# 기능 간 호출 계약 (초안)
+# 기능 간 호출 계약
 
 > 서버 안의 기능 패키지끼리 주고받는 값의 예시예요. 서버가 Spring Boot 앱 하나가 되면서(Issue #6) 예전의 `/internal/*` HTTP API는 **Service 메서드 호출**로 바뀌었어요. 주고받는 필드는 그대로예요.
 > 상대 기능이 완성되기 전에는 이 예시대로 고정값을 돌려주는 가짜 Service로 개발해요.
 > 필드 추가나 형식 변경은 PR로 이 문서를 고쳐요. **바꿀 때는 호출하는 쪽 담당자를 리뷰어로 지정해요.**
 > 전체 구조는 [`../plan/PLAN.md`](../plan/PLAN.md) §5, 서버 규칙은 [`../server/docs/conventions.md`](../server/docs/conventions.md)를 보세요.
 
-> **#70 검토 초안 (2026-11-28 KST):** #16·#18·#19의 확정 내용과 #20의 최신 제안을 정리했어요. #20의 스케줄러 위치·조회 조건 관련 수정안은 [마지막 의견](https://github.com/KkuLevel/kkulevel-app/issues/20#issuecomment-7209355618)의 48시간 반대 의견 확인 기간(**2026-11-29 12:53 KST까지**)이 끝나지 않았어요. 해당 부분은 아직 확정으로 보지 않으며, 기간이 끝난 뒤 새 의견을 확인하고 이 표시를 정리해요. 결정 Issue는 문서 PR이 병합된 뒤 닫아요.
+> **결정·구현 상태 (2026-11-29 KST):** #20의 스케줄러 위치·조회 조건 수정안은 [마지막 의견](https://github.com/KkuLevel/kkulevel-app/issues/20#issuecomment-7209355618) 이후 48시간(2026-11-29 12:53:43 KST)이 지났고 추가 반대 의견이 없어 협업 규칙에 따라 확정으로 반영해요. #71·#90은 dev에 병합됐어요. 아직 dev에 없는 변경과 닉네임 조회 제안은 해당 절에 따로 표시해요. 결정 Issue는 문서 PR 병합 뒤 정리해요.
 
 ## 공통 규칙
 
@@ -38,8 +38,9 @@
 | 7 | feedback → notify | `NotifyService.send(userIds, appointmentId, content)` | 저장·발송 없이 `Unit` |
 | 8 | feedback → notify | `NotifyService.findSentAppointmentIds(appointmentIds, type)` | 빈 Set |
 | 9 | appointment → auth (제안) | `UserService.findNicknames(userIds)` | 빈 Map (반환형도 검토 필요) |
+| 10 | appointment → scale | `ScaleService.hasScale(userId)` | `true` |
 
-5~7행의 역할 분담은 #20의 반대 의견 확인 중인 수정안이에요. 스케줄러는 feedback에 두므로 이전 제안의 `scheduler(notify) → notify` 행은 쓰지 않아요. 8행은 #71, 스케줄러 구현은 #90에서 검토 중이며 아직 dev에서 호출할 수 없어요. 9행은 구현 전 계약 제안이에요 (§7).
+5~7행의 역할 분담은 #20에 따라 확정됐어요. 스케줄러는 feedback에 두므로 이전 제안의 `scheduler(notify) → notify` 행은 쓰지 않아요. 8행은 #71, 스케줄러는 #90으로 dev에 병합됐어요. 9행은 구현 전 계약 제안이에요 (§7). 10행은 dev에 구현돼 있으며 결과 계산 전에 사용해요 (§2).
 
 `scale`과 `notify`는 다른 기능을 호출하지 않아요.
 
@@ -85,7 +86,7 @@
 
 `ScaleService.computeCommonLevel(appointmentId, participants)` (예전: `POST /internal/common-level`)
 
-참여 중인 참여자 전원이 제출하거나, 약속을 만든 사람이 결과를 내면(#36) 제출한 참여자만 넣어 호출해요. scale은 DB에 쓰지 않고 계산 결과만 돌려줘요. 저장은 appointment가 해요.
+dev에서는 참여 중인 사람이 2명 이상이고 전원이 제출하면 호출해요 (#80). 약속을 만든 사람이 제출한 사람만으로 결과를 내는 API는 #82의 후속 변경이며, dev 반영 전이에요. scale은 DB에 쓰지 않고 계산 결과만 돌려줘요. 저장은 appointment가 해요.
 
 입력:
 
@@ -119,6 +120,18 @@
 ```json
 { "error": { "code": "SCALE_NOT_FOUND", "message": "user 63 has no scale" } }
 ```
+
+### 스케일 존재 확인
+
+```kotlin
+fun hasScale(userId: Long): Boolean
+```
+
+사용자의 스케일이 있으면 `true`, 없으면 `false`예요. 없는 사용자 id도 스케일이 없으면 `false`이며, 이 메서드는 예외 대신 존재 여부만 반환해요. 가짜 Service는 `true`를 돌려줘요.
+
+appointment는 결과 계산 전에 제출한 참여자의 스케일을 확인해요. 하나라도 없으면 계산을 건너뛰고 제출은 저장하며 약속을 `collecting`으로 유지해요 (#80). `ScaleService`는 `@Transactional`이므로 같은 트랜잭션에서 `computeCommonLevel`이 예외를 던지면 호출자가 잡아도 rollback-only가 되어 제출 저장까지 실패할 수 있어요. 이를 피하려고 `hasScale`로 먼저 확인해요.
+
+생성·입장에서 `hasScale`이 false면 `SCALE_REQUIRED`(409)로 막는 변경은 #86에 있어요. 현재 부모 기능 브랜치에 병합됐고 dev 반영 전이에요. 이미 참여 중인 사용자의 재입장, 초대 미리보기, 거절, 레벨 제출은 이 차단 대상에 넣지 않아요. 정책 결정 Issue #17은 아직 열려 있어요.
 
 ---
 
@@ -167,7 +180,7 @@ FCM data payload는 아래와 같아요. 모든 값은 문자열이며 `appointm
 { "type": "submitted", "appointment_id": "7", "screen": "level_input" }
 ```
 
-### 이미 알림을 기록한 약속 일괄 조회 (#63, PR #71 검토 중)
+### 이미 알림을 기록한 약속 일괄 조회 (#63, PR #71 dev 반영)
 
 ```kotlin
 fun findSentAppointmentIds(appointmentIds: Collection<Long>, type: NotificationType): Set<Long>
@@ -209,7 +222,7 @@ feedback은 이 메서드로 이미 요청을 기록한 약속을 한 번에 제
 
 ## 5. 지난 약속 조회 · feedback → appointment
 
-> #20 수정안은 반대 의견 확인 중이에요. 아래 시그니처와 반환값은 dev에 병합된 #62의 현재 구현과 같아요.
+> #20의 조회 조건 수정안을 반영했어요. 아래 시그니처와 반환값은 dev에 병합된 #62의 현재 구현과 같아요.
 
 ```kotlin
 fun findPastAppointments(userId: Long): List<PastAppointment>
@@ -239,7 +252,7 @@ fun findPastAppointments(userId: Long): List<PastAppointment>
 
 ## 6. 피드백 요청 대상 조회와 스케줄러 · feedback → appointment/notify
 
-> #20의 스케줄러 위치·조건 수정안은 반대 의견 확인 중이에요. 조회는 #62로 dev에 병합됐고, 스케줄러 구현은 #90에서 검토 중이에요 (#71 선행 병합 필요).
+> 스케줄러는 #20에 따라 feedback에 둬요. 조회(#62), 중복 기록 조회(#71), 스케줄러(#90)는 dev에 병합됐어요. 아래 범위 조건은 현재 dev 기준이며, 늦게 나온 결과 처리(#100)는 아직 dev 반영 전이에요.
 
 ```kotlin
 fun findFeedbackTargets(
@@ -253,6 +266,8 @@ fun findFeedbackTargets(
 ```json
 [{ "appointment_id": 7, "title": "토요일 성수 브런치", "user_ids": [42, 51, 63] }]
 ```
+
+**dev 반영 전 변경 (#100):** #100은 `feature/85-appointment-scale-required`에 병합됐지만 아직 dev에는 없어요. 반영되면 범위 기준은 `startedAfter <= max(starts_at, resulted_at) < startedBefore`로 바뀌고, `resulted_at`이 없으면 시작 시각을 사용해요. 약속이 지난 뒤 결과가 나와도 두 시각 중 늦은 쪽의 다음 날 10:00(KST) 이후에 요청할 수 있어요. Service 시그니처와 반환 필드는 그대로예요.
 
 `user_ids`는 참여 중(`joined`)인 전원이에요. 레벨을 내지 않은 사람도 포함하고 거절한 사람은 제외해요. 이미 요청을 보냈는지는 appointment가 판단하지 않아요.
 
@@ -289,3 +304,4 @@ fun findNicknames(userIds: Collection<Long>): Map<Long, String>
 | 2026-11-12 | 초안 | 손의권 |
 | 2026-11-17 | 서비스 간 HTTP API를 기능 간 Service 메서드 호출로 변경 (Issue #6). 필드는 그대로 | PR #8 |
 | 2026-11-28 | #70 검토 초안: #16·#18·#19 확정 내용, #20 확인 중인 수정안, #62·#63·#65 계약과 닉네임 조회 제안 정리 | 손의권 |
+| 2026-11-29 | #20 확인 기간 종료 반영, #71·#90 dev 반영 표시, hasScale·트랜잭션 주의점 추가, #82·#86·#100의 dev 미반영 상태 구분 | 손의권 |

@@ -24,7 +24,12 @@ enum class ErrorCode(
     APPOINTMENT_NOT_COLLECTING(HttpStatus.CONFLICT, "appointment is not collecting levels"),
     APPOINTMENT_ALREADY_CANCELLED(HttpStatus.CONFLICT, "appointment is already cancelled"),
     APPOINTMENT_ALREADY_JOINED(HttpStatus.CONFLICT, "already joined this appointment"),
+    APPOINTMENT_NOT_RESULTED(HttpStatus.CONFLICT, "appointment result is not ready"),
     INVITE_CODE_NOT_FOUND(HttpStatus.NOT_FOUND, "invite code not found"),
+
+    // feedback
+    FEEDBACK_NOT_ALLOWED(HttpStatus.FORBIDDEN, "feedback is not allowed for this appointment"),
+    FEEDBACK_ALREADY_SUBMITTED(HttpStatus.CONFLICT, "feedback is already submitted for this appointment"),
 
     // photo
     PHOTO_INVALID_FILE(HttpStatus.BAD_REQUEST, "photo file is not a supported image"),

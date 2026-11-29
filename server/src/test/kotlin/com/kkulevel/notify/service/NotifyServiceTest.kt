@@ -2,6 +2,7 @@ package com.kkulevel.notify.service
 
 import com.kkulevel.notify.domain.DevicePlatform
 import com.kkulevel.notify.domain.NotificationRepository
+import com.kkulevel.notify.domain.NotificationType
 import com.kkulevel.notify.dto.NotificationContent
 import com.kkulevel.support.IntegrationTest
 import org.assertj.core.api.Assertions.assertThat
@@ -27,6 +28,7 @@ class NotifyServiceTest(
     private val notifyService = NotifyService(notificationRepository, deviceTokenService, pushSender, transactionManager)
     private val transaction = TransactionTemplate(transactionManager)
     private val result = NotificationContent.Result(appointmentTitle = "토요일 성수 브런치")
+    private val feedbackRequest = NotificationContent.FeedbackRequest(appointmentTitle = "토요일 성수 브런치")
 
     @AfterEach
     fun cleanUp() {
@@ -120,6 +122,48 @@ class NotifyServiceTest(
         assertThat(pushSender.calls).isEmpty()
     }
 
+    @Test
+    fun `이미 보낸 약속 id만 돌려준다`() {
+        notifyService.send(listOf(USER), APPOINTMENT, feedbackRequest)
+        notifyService.send(listOf(USER), ANOTHER_APPOINTMENT, feedbackRequest)
+
+        val sent =
+            notifyService.findSentAppointmentIds(
+                listOf(APPOINTMENT, ANOTHER_APPOINTMENT, NOT_SENT_APPOINTMENT),
+                NotificationType.FEEDBACK_REQUEST,
+            )
+
+        assertThat(sent).containsExactlyInAnyOrder(APPOINTMENT, ANOTHER_APPOINTMENT)
+    }
+
+    @Test
+    fun `다른 종류로 보낸 기록은 보낸 것으로 치지 않는다`() {
+        notifyService.send(listOf(USER), APPOINTMENT, result)
+
+        val sent = notifyService.findSentAppointmentIds(listOf(APPOINTMENT), NotificationType.FEEDBACK_REQUEST)
+
+        assertThat(sent).isEmpty()
+    }
+
+    @Test
+    fun `같은 약속에 여러 사람 기록이 있어도 약속 id는 한 번만 나온다`() {
+        notifyService.send(listOf(USER, OTHER_USER), APPOINTMENT, feedbackRequest)
+
+        assertThat(
+            notificationRepository.findSentAppointmentIds(listOf(APPOINTMENT), NotificationType.FEEDBACK_REQUEST),
+        ).containsExactly(APPOINTMENT)
+        assertThat(
+            notifyService.findSentAppointmentIds(listOf(APPOINTMENT), NotificationType.FEEDBACK_REQUEST),
+        ).containsExactly(APPOINTMENT)
+    }
+
+    @Test
+    fun `약속 id가 비어 있으면 빈 결과를 돌려준다`() {
+        notifyService.send(listOf(USER), APPOINTMENT, feedbackRequest)
+
+        assertThat(notifyService.findSentAppointmentIds(emptyList(), NotificationType.FEEDBACK_REQUEST)).isEmpty()
+    }
+
     private fun rows(): List<Row> =
         jdbcTemplate.query("SELECT user_id, type, appointment_id, title FROM notifications") { rs, _ ->
             Row(rs.getLong("user_id"), rs.getString("type"), rs.getLong("appointment_id"), rs.getString("title"))
@@ -152,5 +196,7 @@ class NotifyServiceTest(
         private const val USER = 1L
         private const val OTHER_USER = 2L
         private const val APPOINTMENT = 7L
+        private const val ANOTHER_APPOINTMENT = 8L
+        private const val NOT_SENT_APPOINTMENT = 9L
     }
 }

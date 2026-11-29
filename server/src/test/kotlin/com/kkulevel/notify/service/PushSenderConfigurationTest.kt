@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import java.nio.file.Files
 import java.nio.file.Path
 import java.security.KeyPairGenerator
+import java.time.Duration
 import java.util.Base64
 
 @IntegrationTest
@@ -36,7 +37,7 @@ class PushSenderConfigurationTest(
 
     private fun properties(keyFile: Path) =
         KkulevelProperties(
-            jwt = KkulevelProperties.Jwt(secret = "x".repeat(32)),
+            session = KkulevelProperties.Session(absoluteTimeout = Duration.ofDays(30)),
             fcm = KkulevelProperties.Fcm(credentialsPath = keyFile.toString()),
             photo = KkulevelProperties.Photo(dir = "build/test-photos"),
         )

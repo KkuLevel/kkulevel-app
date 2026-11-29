@@ -28,16 +28,29 @@ String appointmentErrorText(Object error) {
   if (error is! ApiException) return '잠시 후 다시 시도해 주세요';
   return switch (error.code) {
     AppointmentErrorCode.notFound => '없는 약속이에요',
+    AppointmentErrorCode.scaleRequired => '기준 착장 평가가 필요해요',
     AppointmentErrorCode.forbidden => '참여 중인 약속이 아니에요',
     AppointmentErrorCode.notCollecting => '레벨을 받는 중인 약속이 아니에요',
     AppointmentErrorCode.alreadyCancelled => '이미 취소된 약속이에요',
     AppointmentErrorCode.alreadyJoined => '이미 참여 중인 약속이에요',
     AppointmentErrorCode.inviteCodeNotFound => '없는 초대 코드예요',
     AppointmentErrorCode.notResulted => '아직 결과가 나오지 않았어요',
+    AppointmentErrorCode.tooFewSubmissions => '2명 이상 레벨을 입력해야 결과를 낼 수 있어요',
+    AppointmentErrorCode.scaleNotFound => '기준 착장 평가를 마치지 않은 참여자가 있어요',
     ApiErrorCode.network || ApiErrorCode.timeout => '인터넷 연결을 확인해 주세요',
     _ => '잠시 후 다시 시도해 주세요',
   };
 }
+
+/// 10 [공유]로 보내는 초대 문구. 받은 사람이 문구만 보고 04-B에서 코드를 넣을 수 있게 입장 방법까지 적어요.
+/// 링크 공유는 확장 범위라 코드만 보내요 (N-2).
+String inviteShareText(AppointmentDetail a) => [
+  "[꾸레벨] '${a.title}' 약속에 초대해요",
+  '일시: ${formatAppointmentDateTime(a.startsAt)}',
+  if (a.place case final place? when place.isNotEmpty) '장소: $place',
+  '초대 코드: ${a.inviteCode}',
+  '꾸레벨 앱 홈 > + > 초대 코드로 입장에서 코드를 넣어 주세요',
+].join('\n');
 
 /// 입력받는 중이 아닌 약속의 안내 문구. 입력받는 중이면 `null`.
 String? closedNotice(AppointmentStatus status) => switch (status) {

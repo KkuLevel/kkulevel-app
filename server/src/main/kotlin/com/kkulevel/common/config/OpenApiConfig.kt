@@ -1,11 +1,15 @@
 package com.kkulevel.common.config
 
+import com.fasterxml.jackson.databind.PropertyNamingStrategies
+import com.fasterxml.jackson.module.kotlin.KotlinModule
 import com.kkulevel.common.auth.LoginUser
+import io.swagger.v3.core.jackson.ModelResolver
 import io.swagger.v3.oas.models.Components
 import io.swagger.v3.oas.models.OpenAPI
 import io.swagger.v3.oas.models.info.Info
 import io.swagger.v3.oas.models.security.SecurityRequirement
 import io.swagger.v3.oas.models.security.SecurityScheme
+import org.springdoc.core.providers.ObjectMapperProvider
 import org.springdoc.core.utils.SpringDocUtils
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -22,6 +26,18 @@ class OpenApiConfig {
     }
 
     @Bean
+    fun snakeCaseModelResolver(provider: ObjectMapperProvider): ModelResolver =
+        // 실제 응답은 Jackson 3의 application.yml 설정을 써요. naming strategy를 바꾸면 두 곳을 같이 맞춰요.
+        // 복사본에만 적용해서 Swagger 문서 자체의 operationId, $ref 같은 이름은 바꾸지 않아요.
+        ModelResolver(
+            provider
+                .jsonMapper()
+                .copy()
+                .registerModule(KotlinModule.Builder().build())
+                .setPropertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE),
+        ).openapi31(provider.isOpenapi31)
+
+    @Bean
     fun openApi(): OpenAPI =
         OpenAPI()
             .info(Info().title("꾸레벨 API").version("v1"))
@@ -31,7 +47,7 @@ class OpenApiConfig {
                     SecurityScheme()
                         .type(SecurityScheme.Type.HTTP)
                         .scheme("bearer")
-                        .bearerFormat("JWT"),
+                        .description("로그인 응답의 access_token (세션 ID)"),
                 ),
             ).addSecurityItem(SecurityRequirement().addList(BEARER_AUTH))
 

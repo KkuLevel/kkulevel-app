@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../data/level_photo.dart';
-import '../data/photo_repository.dart';
+import '../../../shared/photo/level_photo.dart';
+import '../../../shared/photo/photo_repository.dart';
 
 /// 내 레벨 사진 전체. 08-A~D가 같이 봐요.
 ///

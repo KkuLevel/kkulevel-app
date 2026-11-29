@@ -3,8 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kkulevel/app.dart';
 import 'package:kkulevel/core/router/app_router.dart';
-import 'package:kkulevel/features/feedback/data/feedback_repository.dart';
-import 'package:kkulevel/features/mypage/data/photo_repository.dart';
+import 'package:kkulevel/shared/feedback/feedback_repository.dart';
+import 'package:kkulevel/shared/photo/photo_repository.dart';
 import 'package:kkulevel/shared/appointment/appointment_repository.dart';
 import 'package:kkulevel/shared/widgets/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -39,7 +39,8 @@ void main() {
 
   testWidgets('앱을 켜면 01-A 로그인', (tester) async {
     await pumpApp(tester);
-    expect(find.text('01-A'), findsOneWidget);
+    expect(router.state.name, AppRoute.login.name);
+    expect(find.text('꾸레벨'), findsOneWidget);
   });
 
   testWidgets('MVP 화면이 전부 화면 번호 이름으로 등록돼 있음', (tester) async {
@@ -85,14 +86,10 @@ void main() {
     }
   });
 
-  testWidgets('placeholder 버튼으로 흐름 이동: 01-A → 03, 홈의 [+]로 04와 04-B', (
-    tester,
-  ) async {
+  testWidgets('홈의 [+]로 04와 04-B', (tester) async {
     await pumpApp(tester);
-
-    final toHome = find.textContaining(RegExp(r'→  03$')).first;
-    await tester.ensureVisible(toHome);
-    await tester.tap(toHome);
+    // 01-A가 실제 화면이 돼서 placeholder 링크 대신 03 홈에서 바로 시작해요.
+    router.goNamed(AppRoute.home.name);
     await tester.pumpAndSettle();
     expect(router.state.name, AppRoute.home.name);
 

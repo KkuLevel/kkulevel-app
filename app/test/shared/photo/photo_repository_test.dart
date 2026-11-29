@@ -5,8 +5,8 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kkulevel/core/api/api_providers.dart';
-import 'package:kkulevel/features/mypage/data/level_photo.dart';
-import 'package:kkulevel/features/mypage/data/photo_repository.dart';
+import 'package:kkulevel/shared/photo/level_photo.dart';
+import 'package:kkulevel/shared/photo/photo_repository.dart';
 
 class _Adapter implements HttpClientAdapter {
   _Adapter(this.respond);
@@ -66,6 +66,26 @@ void main() {
   });
 
   group('ApiPhotoRepository (#22 API)', () {
+    test('레벨 조회도 같은 저장소에서 level 쿼리로 보낸다', () async {
+      adapter = _Adapter(
+        (_) => {
+          'items': [_photoJson(7, 3, 1)],
+        },
+      );
+      final dio = createDio(
+        baseUrl: 'http://test.local',
+        tokenStorage: InMemoryTokenStorage('t'),
+        onUnauthorized: () {},
+      )..httpClientAdapter = adapter;
+
+      final photos = await ApiPhotoRepository(ApiClient(dio))
+          .fetchAll(level: 3);
+
+      expect(photos.single.level, 3);
+      expect(adapter.requests.single.path, '/photos');
+      expect(adapter.requests.single.queryParameters, {'level': 3});
+    });
+
     test('GET /photos의 items를 모델로 바꾼다', () async {
       adapter = _Adapter(
         (_) => {
@@ -125,6 +145,16 @@ void main() {
   });
 
   group('FakePhotoRepository는 서버와 같은 규칙을 따른다', () {
+    test('레벨로 필터링하고 칸 순서를 유지한다', () async {
+      final fake = FakePhotoRepository();
+      await fake.upload(level: 3, slot: 3, filePath: '/third.jpg');
+      await fake.upload(level: 2, slot: 1, filePath: '/other.jpg');
+      await fake.upload(level: 3, slot: 1, filePath: '/first.jpg');
+
+      expect((await fake.fetchAll(level: 3)).map((p) => p.slot), [1, 3]);
+      expect(await fake.fetchAll(level: 5), isEmpty);
+    });
+
     test('칸을 안 고르면 앞쪽 빈 칸, 3장이 다 차면 PHOTO_SLOT_FULL', () async {
       final fake = FakePhotoRepository();
       final slots = [

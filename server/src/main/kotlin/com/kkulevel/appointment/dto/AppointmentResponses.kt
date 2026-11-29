@@ -56,3 +56,14 @@ data class InvitePreviewResponse(
     /** 내가 이 약속에 이미 응답했으면 `joined` 또는 `declined`, 처음이면 null */
     val myStatus: ParticipantStatus?,
 )
+
+/**
+ * `GET /appointments/{id}/result` (06). 결과는 내 것만 있어요 (A-9).
+ * 결과 레벨은 각자 자기 스케일로 되돌린 값이라 사람마다 다를 수 있어서, 다른 참여자의 결과 레벨도 담지 않아요.
+ */
+data class AppointmentResultResponse(
+    /** 내 결과 레벨(1~5). 레벨을 내지 않아 계산에 들어가지 않았으면 null (#36) */
+    val resultLevel: Int?,
+    /** 결과 계산에 들어간 인원. 전원이 제출했으면 참여 인원과 같아요 */
+    val participantCount: Int,
+)

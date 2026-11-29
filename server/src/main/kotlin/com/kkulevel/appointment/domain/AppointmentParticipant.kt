@@ -50,6 +50,11 @@ class AppointmentParticipant(
         submittedAt = now
     }
 
+    /** 공통 레벨을 내 스케일로 되돌린 결과 레벨이에요 (C-5). 본인에게만 보여 줘요 (A-9) */
+    fun applyResultLevel(level: Int) {
+        resultLevel = level
+    }
+
     companion object {
         fun joined(
             appointmentId: Long,

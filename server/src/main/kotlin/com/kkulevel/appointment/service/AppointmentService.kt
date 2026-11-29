@@ -8,6 +8,7 @@ import com.kkulevel.appointment.domain.AppointmentStatus
 import com.kkulevel.appointment.domain.InviteCode
 import com.kkulevel.appointment.domain.ParticipantStatus
 import com.kkulevel.appointment.dto.AppointmentResponse
+import com.kkulevel.appointment.dto.AppointmentResultResponse
 import com.kkulevel.appointment.dto.AppointmentSummaryResponse
 import com.kkulevel.appointment.dto.CreateAppointmentRequest
 import com.kkulevel.appointment.dto.FeedbackTarget
@@ -17,24 +18,33 @@ import com.kkulevel.appointment.dto.PastAppointment
 import com.kkulevel.appointment.dto.UpdateAppointmentRequest
 import com.kkulevel.common.error.ApiException
 import com.kkulevel.common.error.ErrorCode
+import com.kkulevel.notify.dto.NotificationContent
+import com.kkulevel.notify.service.NotifyService
+import com.kkulevel.scale.dto.CommonLevelParticipant
+import com.kkulevel.scale.service.ScaleService
+import org.slf4j.LoggerFactory
 import org.springframework.data.repository.findByIdOrNull
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.OffsetDateTime
 
 /**
- * 약속 CRUD, 초대 코드 입장·거절, 레벨 제출 (03, 04, 04-B, 05, 05-B, 10).
+ * 약속 CRUD, 초대 코드 입장·거절, 레벨 제출과 결과 (03, 04, 04-B, 05, 05-B, 06, 10).
  * feedback이 부르는 지난 약속 조회도 여기 있어요 (#20).
  *
  * 권한: 약속을 보거나 레벨을 내려면 참여 중(`joined`)이어야 하고, 수정·취소는 만든 사람만 해요 (A-3).
- * 비공개: 응답 DTO에는 내 선택 레벨만 담아요. 다른 참여자는 제출 여부만 내보내요 (A-8).
+ * 비공개: 응답 DTO에는 내 선택 레벨과 내 결과 레벨만 담아요. 다른 참여자는 제출 여부만 내보내요 (A-8, A-9).
  */
 @Service
 @Transactional(readOnly = true)
 class AppointmentService(
     private val appointmentRepository: AppointmentRepository,
     private val participantRepository: AppointmentParticipantRepository,
+    private val scaleService: ScaleService,
+    private val notifyService: NotifyService,
 ) {
+    private val log = LoggerFactory.getLogger(javaClass)
+
     /** 약속을 만들고 만든 사람도 참여자로 넣어요. 초대 코드는 응답에 들어 있어요. */
     @Transactional
     fun create(
@@ -148,7 +158,7 @@ class AppointmentService(
         userId: Long,
         inviteCode: String,
     ): AppointmentResponse {
-        val appointment = getByInviteCode(inviteCode)
+        val appointment = getByInviteCodeForUpdate(inviteCode)
         val me = participantRepository.findByAppointmentIdAndUserId(appointment.id, userId)
         if (me?.isJoined() == true) return toResponse(appointment, userId)
 
@@ -179,19 +189,55 @@ class AppointmentService(
         }
     }
 
-    /** 내 선택 레벨을 내거나 고쳐요 (05, 05-B). 결과가 나온 뒤에는 고칠 수 없어요 (A-7). */
+    /**
+     * 내 선택 레벨을 내거나 고쳐요 (05, 05-B). 결과가 나온 뒤에는 고칠 수 없어요 (A-7).
+     *
+     * 참여 중인 사람이 2명 이상이고 전원이 냈으면 바로 결과를 계산해요 (C-1, #17). 응답의 `status`가 `resulted`로 와요.
+     * 결과가 나오지 않았고 처음 낸 거면 다른 참여자에게 입력 알림을 보내요. 레벨을 고칠 때는 보내지 않아요.
+     *
+     * 마지막 두 사람이 동시에 내면 서로 상대가 아직 안 낸 걸로 보고 아무도 계산하지 않을 수 있어요.
+     * 그래서 약속 행을 잠가 같은 약속의 제출을 하나씩 처리해요.
+     */
     @Transactional
     fun submitLevel(
         userId: Long,
         appointmentId: Long,
         level: Int,
     ): AppointmentResponse {
-        val appointment = getAppointment(appointmentId)
+        val appointment = getAppointmentForUpdate(appointmentId)
         val me = requireJoined(appointment, userId)
         requireCollecting(appointment)
-        me.submit(level, OffsetDateTime.now())
-        // TODO(api): 입력 완료 알림과, 참여 중인 전원이 제출했을 때 결과 계산 (#45 computeCommonLevel, #50 NotifyService.send 병합 후)
-        return toResponse(appointment, userId)
+        val firstSubmission = !me.isSubmitted()
+        val now = OffsetDateTime.now()
+        me.submit(level, now)
+
+        val joined = findJoined(appointment.id)
+        val everyoneSubmitted = joined.size >= MIN_RESULT_PARTICIPANTS && joined.all { it.isSubmitted() }
+        val resulted = everyoneSubmitted && calculateResult(appointment, joined, now)
+        if (firstSubmission && !resulted) {
+            notifyService.send(
+                joined.map { it.userId }.filter { it != userId },
+                appointment.id,
+                NotificationContent.Submitted(appointment.title, joined.count { it.isSubmitted() }, joined.size),
+            )
+        }
+        return toResponse(appointment, userId, joined)
+    }
+
+    /** 내 결과 레벨과 결과 계산에 들어간 인원이에요 (06). 다른 참여자의 결과 레벨은 담지 않아요 (A-9). */
+    fun getResult(
+        userId: Long,
+        appointmentId: Long,
+    ): AppointmentResultResponse {
+        val appointment = getAppointment(appointmentId)
+        val me = requireJoined(appointment, userId)
+        if (!appointment.isResulted()) {
+            throw ApiException(ErrorCode.APPOINTMENT_NOT_RESULTED, "appointment $appointmentId is ${appointment.status.value}")
+        }
+        return AppointmentResultResponse(
+            resultLevel = me.resultLevel,
+            participantCount = findJoined(appointment.id).count { it.resultLevel != null },
+        )
     }
 
     /**
@@ -257,15 +303,43 @@ class AppointmentService(
         }
     }
 
+    /**
+     * [joined] 중 레벨을 낸 사람의 선택 레벨로 결과를 계산해 저장하고, [joined] 전원에게 결과 알림을 보내요 (C-3~C-7).
+     * 내지 않은 사람은 결과 레벨 없이 남아요. 만든 사람이 결과를 내는 경우(C-2, #36)도 이 메서드를 쓸 수 있어요.
+     *
+     * 스케일이 없는 참여자가 있으면 계산하지 않고 false를 돌려줘요. 제출은 그대로 저장되고 약속은 `collecting`으로 남아요 (#17).
+     * `computeCommonLevel`이 `SCALE_NOT_FOUND`를 던지게 두면, 잡더라도 이 트랜잭션이 rollback-only가 돼서 제출까지 취소돼요.
+     * 그래서 먼저 확인해요.
+     */
+    private fun calculateResult(
+        appointment: Appointment,
+        joined: List<AppointmentParticipant>,
+        now: OffsetDateTime,
+    ): Boolean {
+        val submitted = joined.filter { it.isSubmitted() }
+        val withoutScale = submitted.map { it.userId }.filterNot { scaleService.hasScale(it) }
+        if (withoutScale.isNotEmpty()) {
+            log.warn("Result of appointment {} is not calculated: users {} have no scale", appointment.id, withoutScale)
+            return false
+        }
+
+        val result =
+            scaleService.computeCommonLevel(
+                appointment.id,
+                submitted.map { CommonLevelParticipant(it.userId, checkNotNull(it.selectedLevel)) },
+            )
+        val levels = result.results.associate { it.userId to it.resultLevel }
+        submitted.forEach { it.applyResultLevel(levels.getValue(it.userId)) }
+        appointment.markResulted(result.commonScore, now)
+        notifyService.send(joined.map { it.userId }, appointment.id, NotificationContent.Result(appointment.title))
+        return true
+    }
+
     private fun toResponse(
         appointment: Appointment,
         userId: Long,
+        joined: List<AppointmentParticipant> = findJoined(appointment.id),
     ): AppointmentResponse {
-        val joined =
-            participantRepository.findAllByAppointmentIdAndStatusOrderByJoinedAtAscIdAsc(
-                appointment.id,
-                ParticipantStatus.JOINED,
-            )
         val me = joined.firstOrNull { it.userId == userId }
         return AppointmentResponse(
             id = appointment.id,
@@ -293,15 +367,28 @@ class AppointmentService(
         appointmentRepository.findByIdOrNull(appointmentId)
             ?: throw ApiException(ErrorCode.APPOINTMENT_NOT_FOUND, "appointment $appointmentId not found")
 
+    private fun getAppointmentForUpdate(appointmentId: Long): Appointment =
+        appointmentRepository.findByIdForUpdate(appointmentId)
+            ?: throw ApiException(ErrorCode.APPOINTMENT_NOT_FOUND, "appointment $appointmentId not found")
+
+    /** 참여 중인 사람을 참여한 순서로 */
+    private fun findJoined(appointmentId: Long): List<AppointmentParticipant> =
+        participantRepository.findAllByAppointmentIdAndStatusOrderByJoinedAtAscIdAsc(appointmentId, ParticipantStatus.JOINED)
+
     private fun getByInviteCode(inviteCode: String): Appointment =
         appointmentRepository.findByInviteCode(InviteCode.normalize(inviteCode))
             ?: throw ApiException(ErrorCode.INVITE_CODE_NOT_FOUND)
 
+    private fun getByInviteCodeForUpdate(inviteCode: String): Appointment =
+        appointmentRepository.findByInviteCodeForUpdate(InviteCode.normalize(inviteCode))
+            ?: throw ApiException(ErrorCode.INVITE_CODE_NOT_FOUND)
+
+    /** 수정·취소에서 써요. 행을 잠가서 결과 계산과 겹치지 않게 해요 */
     private fun getCreatedBy(
         appointmentId: Long,
         userId: Long,
     ): Appointment {
-        val appointment = getAppointment(appointmentId)
+        val appointment = getAppointmentForUpdate(appointmentId)
         if (!appointment.isCreatedBy(userId)) {
             throw ApiException(ErrorCode.APPOINTMENT_FORBIDDEN, "only the creator can change appointment $appointmentId")
         }
@@ -337,6 +424,12 @@ class AppointmentService(
 
     companion object {
         private const val INVITE_CODE_ATTEMPTS = 10
+
+        /**
+         * 전원 제출로 결과를 낼 수 있는 최소 참여 인원이에요 (#17 제안).
+         * 1명이면 만든 사람이 친구가 들어오기 전에 먼저 내는 순간 결과가 나와서 약속이 닫혀요.
+         */
+        private const val MIN_RESULT_PARTICIPANTS = 2
 
         /** 결과가 나온 약속. 피드백 대상이에요 */
         private val RESULTED_STATUSES = listOf(AppointmentStatus.RESULTED, AppointmentStatus.DONE)

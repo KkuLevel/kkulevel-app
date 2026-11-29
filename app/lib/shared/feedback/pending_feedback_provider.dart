@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../data/feedback_repository.dart';
-import '../data/pending_feedback.dart';
+import 'feedback_repository.dart';
+import 'pending_feedback.dart';
 
 /// 피드백을 안 남긴 지난 약속 전체. 제출한 뒤에는 `ref.invalidate`로 다시 불러요.
 final pendingFeedbacksProvider = FutureProvider<List<PendingFeedback>>(

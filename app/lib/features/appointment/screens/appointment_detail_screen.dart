@@ -308,10 +308,13 @@ class _CloseResultButtonState extends ConsumerState<_CloseResultButton> {
       ),
     );
     if (ok != true || !mounted) return;
+    // 응답 전에 상세 화면을 떠나도 앱의 약속 상태는 갱신해요.
+    final container = ProviderScope.containerOf(context);
     setState(() => _closing = true);
     try {
       await ref.read(appointmentRepositoryProvider).close(a.id);
-      refreshAppointments(ref, id: a.id);
+      container.invalidate(myAppointmentsProvider);
+      container.invalidate(appointmentProvider(a.id));
       if (mounted) {
         context.pushRoute(
           AppRoute.result,
@@ -321,7 +324,8 @@ class _CloseResultButtonState extends ConsumerState<_CloseResultButton> {
     } on ApiException catch (e) {
       // 10을 연 뒤 다른 참여자가 마지막으로 내서 자동으로 결과가 나왔으면 409 APPOINTMENT_NOT_COLLECTING이 와요.
       // 다시 불러서 10이 [결과 보기]로 바뀌게 해요
-      refreshAppointments(ref, id: a.id);
+      container.invalidate(myAppointmentsProvider);
+      container.invalidate(appointmentProvider(a.id));
       if (mounted) showAppointmentMessage(context, appointmentErrorText(e));
     } finally {
       if (mounted) setState(() => _closing = false);

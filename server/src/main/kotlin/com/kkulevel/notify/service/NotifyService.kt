@@ -2,6 +2,7 @@ package com.kkulevel.notify.service
 
 import com.kkulevel.notify.domain.Notification
 import com.kkulevel.notify.domain.NotificationRepository
+import com.kkulevel.notify.domain.NotificationType
 import com.kkulevel.notify.dto.NotificationContent
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
@@ -43,6 +44,31 @@ class NotifyService(
         TransactionTemplate(transactionManager).apply {
             propagationBehavior = TransactionDefinition.PROPAGATION_REQUIRES_NEW
         }
+
+    /** 조회만 하는 메서드용. 호출한 쪽 트랜잭션이 있으면 거기에 참여해요 */
+    private val readOnly =
+        TransactionTemplate(transactionManager).apply {
+            isReadOnly = true
+        }
+
+    /**
+     * [appointmentIds] 중 [type] 알림을 이미 보낸 약속 id를 돌려줘요 (#63).
+     * 피드백 요청 스케줄러가 같은 약속에 두 번 보내지 않게 거를 때 써요.
+     *
+     * 약속 단위로만 봐요. 누구에게 보냈는지는 보지 않아서, 참여자 한 명에게만 기록이 있어도 보낸 약속으로 쳐요.
+     * [appointmentIds]가 비어 있으면 쿼리 없이 빈 Set을 돌려줘요.
+     */
+    fun findSentAppointmentIds(
+        appointmentIds: Collection<Long>,
+        type: NotificationType,
+    ): Set<Long> {
+        if (appointmentIds.isEmpty()) return emptySet()
+
+        return readOnly
+            .execute { notificationRepository.findSentAppointmentIds(appointmentIds.distinct(), type) }
+            .orEmpty()
+            .toSet()
+    }
 
     /** [userIds] 각각에게 [content] 알림을 기록하고, 커밋 뒤에 그 사용자들의 기기로 푸시를 보내요. */
     fun send(

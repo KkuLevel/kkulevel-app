@@ -1,7 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/api/api_providers.dart';
+import '../../core/api/api_providers.dart';
 import 'level_photo.dart';
 
 /// `--dart-define=FAKE_PHOTOS=true`로 실행하면 서버 없이 기기 안에서만 사진을 관리해요.
@@ -23,7 +23,7 @@ final photoRepositoryProvider = Provider<PhotoRepository>(
 /// | `PHOTO_INVALID_FILE` (400) | JPEG·PNG가 아님 |
 abstract interface class PhotoRepository {
   /// GET /photos → level, slot 순
-  Future<List<LevelPhoto>> fetchAll();
+  Future<List<LevelPhoto>> fetchAll({int? level});
 
   /// POST /photos (multipart). [slot]을 비우면 그 레벨의 앞쪽 빈 칸에 들어가요.
   Future<LevelPhoto> upload({
@@ -48,8 +48,8 @@ class ApiPhotoRepository implements PhotoRepository {
   final ApiClient _api;
 
   @override
-  Future<List<LevelPhoto>> fetchAll() =>
-      _api.getItems('/photos', LevelPhoto.fromJson);
+  Future<List<LevelPhoto>> fetchAll({int? level}) =>
+      _api.getItems('/photos', LevelPhoto.fromJson, query: {'level': ?level});
 
   @override
   Future<LevelPhoto> upload({
@@ -108,12 +108,15 @@ class FakePhotoRepository implements PhotoRepository {
   int _nextId;
 
   @override
-  Future<List<LevelPhoto>> fetchAll() async => [..._photos]
-    ..sort(
-      (a, b) => a.level != b.level
-          ? a.level.compareTo(b.level)
-          : a.slot.compareTo(b.slot),
-    );
+  Future<List<LevelPhoto>> fetchAll({int? level}) async =>
+      [
+        for (final photo in _photos)
+          if (level == null || photo.level == level) photo,
+      ]..sort(
+        (a, b) => a.level != b.level
+            ? a.level.compareTo(b.level)
+            : a.slot.compareTo(b.slot),
+      );
 
   @override
   Future<LevelPhoto> upload({

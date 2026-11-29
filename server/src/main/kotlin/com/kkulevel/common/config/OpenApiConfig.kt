@@ -31,7 +31,7 @@ class OpenApiConfig {
                     SecurityScheme()
                         .type(SecurityScheme.Type.HTTP)
                         .scheme("bearer")
-                        .bearerFormat("JWT"),
+                        .description("로그인 응답의 access_token (세션 ID)"),
                 ),
             ).addSecurityItem(SecurityRequirement().addList(BEARER_AUTH))
 

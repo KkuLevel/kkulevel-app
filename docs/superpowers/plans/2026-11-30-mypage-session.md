@@ -1,0 +1,34 @@
+# 마이페이지 세션 연결 Implementation Plan
+
+> **For agentic workers:** Use superpowers:executing-plans to implement this plan task-by-task.
+
+**Goal:** #132 — 실제 닉네임을 표시하고 서버·기기·로컬 세션을 순서대로 종료한다.
+
+**Architecture:** 기존 Riverpod 인증 데이터·세션을 shared/auth로 옮기고 이전 경로는 export로 유지한다. 사용자별 provider는 세션 사용자 id 변경 시 다시 계산한다. 마이페이지는 세션 로그아웃을 호출하고 중복 탭을 막는다.
+
+**Tech Stack:** Flutter 3.50, Riverpod, Dio, go_router.
+
+**Spec:** Issue #132, docs/auth-contract.md §4, app/docs/conventions.md.
+
+## Constraints and review focus
+
+- 다른 features 사이 import를 만들지 않는다. 인증 담당 브랜치는 병합하지 않는다.
+- DELETE /devices → POST /auth/logout → 토큰·세션·캐시 초기화 순서를 지킨다.
+- 서버 실패 시에도 로컬 로그아웃을 끝내고, 화면 이탈·중복 탭을 처리한다.
+- 계정 변경 시 사진·약속·피드백·온보딩의 사용자 데이터가 남지 않는다.
+- 사용자 API에 없는 프로필 사진 필드는 추가하지 않는다.
+
+## Tasks
+
+- [x] 최신 dev 격리 worktree와 기준선 확인: flutter test 182개 통과.
+- [x] 마이페이지 닉네임, 로그아웃 순서·실패·중복 탭, 계정 전환 회귀 테스트를 추가하고 실패를 확인한다.
+- [x] 인증 데이터·세션을 shared/auth로 이동하고 기존 경로 export를 유지한다.
+- [x] 세션 종료와 마이페이지 UI를 연결하고 사용자별 provider의 세션 의존성을 추가한다.
+- [ ] 관련 테스트, flutter analyze, 전체 flutter test와 git diff --check를 실행한다.
+- [ ] 인증 연결 브랜치와 변경 충돌 범위를 확인하고 결과를 보고한다.
+
+## Review record
+
+- 독립 리뷰에서 이전 사진 응답이 새 계정 상태를 덮어쓰는 경합과, 이전 로그아웃이 새 로그인 세션을 지우는 경합을 발견했다.
+- 지연 응답 테스트에서 사진 새로고침·업로드·교체·이동의 상태 오염과 로그인 전이 경합을 RED로 재현했다. 저장소 동일성 확인과 로그아웃 완료 대기로 수정한 뒤 관련 테스트 13개가 통과했다.
+- 사용자별 저장소를 로그인·로그아웃 때 invalidate하고 이를 watch하는 provider를 갱신한다. 온보딩 요약은 사용자 id 변경 시 초기화한다.

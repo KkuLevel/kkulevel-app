@@ -10,6 +10,9 @@ import '../test_app.dart';
 
 /// 정해진 사용자를 돌려주고 호출을 기록하는 repository.
 class _ScriptedAuthRepository implements AuthRepository {
+  @override
+  Future<void> logout() async {}
+
   _ScriptedAuthRepository({this.user, this.error});
 
   final AuthUser? user;

@@ -4,10 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/api/api_providers.dart';
 import '../../../core/router/app_route.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/widgets.dart';
+import '../../../shared/auth/session_provider.dart';
 import '../../../shared/photo/level_photo.dart';
 import '../providers/my_photos_provider.dart';
 import '../widgets/level_photo_row.dart';
@@ -17,11 +17,18 @@ import '../widgets/photo_thumb.dart';
 ///
 /// 프로필, 레벨 1~5별 내 사진(레벨당 3칸, 썸네일만), 기준 레벨 다시 매기기.
 /// 친구 코드 영역은 확장 범위라 넣지 않았어요.
-class MypageScreen extends ConsumerWidget {
+class MypageScreen extends ConsumerStatefulWidget {
   const MypageScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MypageScreen> createState() => _MypageScreenState();
+}
+
+class _MypageScreenState extends ConsumerState<MypageScreen> {
+  bool _loggingOut = false;
+
+  @override
+  Widget build(BuildContext context) {
     final photos = ref.watch(myPhotosProvider);
     return Scaffold(
       appBar: AppBar(title: const Text('마이')),
@@ -64,7 +71,7 @@ class MypageScreen extends ConsumerWidget {
             ),
             const SizedBox(height: AppSpacing.m),
             TextButton(
-              onPressed: () => unawaited(_logout(context, ref)),
+              onPressed: _loggingOut ? null : () => unawaited(_logout()),
               child: const Text('로그아웃'),
             ),
           ],
@@ -73,31 +80,45 @@ class MypageScreen extends ConsumerWidget {
     );
   }
 
-  /// 로그아웃 순서는 app/docs/conventions.md "로그인 후 토큰 저장 (auth)"를 따라요.
-  /// TODO(auth): 로그아웃 기능(김준엽)이 생기면 그걸 부르게 바꾸고, #30 병합 뒤 푸시 토큰 해제도 넣기
-  Future<void> _logout(BuildContext context, WidgetRef ref) async {
-    await ref.read(tokenStorageProvider).deleteToken();
-    await ref.read(authImageCacheProvider).clear();
-    ref.invalidate(myPhotosProvider);
-    if (context.mounted) context.goRoute(AppRoute.login);
+  Future<void> _logout() async {
+    setState(() => _loggingOut = true);
+    try {
+      await ref.read(sessionProvider.notifier).logout();
+      if (mounted) context.goRoute(AppRoute.login);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('로그아웃하지 못했어요. 다시 시도해 주세요')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _loggingOut = false);
+    }
   }
 }
 
-/// TODO(auth): #28이 병합되면 sessionProvider의 닉네임·프로필 사진으로 바꾸기
-class _Profile extends StatelessWidget {
+class _Profile extends ConsumerWidget {
   const _Profile();
 
   @override
-  Widget build(BuildContext context) {
-    return const Row(
+  Widget build(BuildContext context, WidgetRef ref) {
+    final nickname = ref.watch(sessionProvider)?.user.nickname;
+    return Row(
       children: [
-        CircleAvatar(
+        const CircleAvatar(
           radius: 28,
           backgroundColor: AppColors.surfaceMuted,
           child: Icon(Icons.person, color: AppColors.iconPlaceholder),
         ),
-        SizedBox(width: AppSpacing.l),
-        Text('내 프로필', style: AppTextStyles.subtitle),
+        const SizedBox(width: AppSpacing.l),
+        Expanded(
+          child: Text(
+            nickname?.trim().isNotEmpty == true ? nickname! : '내 프로필',
+            style: AppTextStyles.subtitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
       ],
     );
   }

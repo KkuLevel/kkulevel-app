@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../shared/auth/session_provider.dart';
+
 import '../data/onboarding_models.dart';
 import '../data/onboarding_repository.dart';
 
@@ -16,7 +18,10 @@ final onboardingSummaryProvider =
 
 class OnboardingSummaryNotifier extends Notifier<OnboardingSummary?> {
   @override
-  OnboardingSummary? build() => null;
+  OnboardingSummary? build() {
+    ref.watch(sessionProvider.select((session) => session?.user.id));
+    return null;
+  }
 
   void set(OnboardingSummary? summary) => state = summary;
 }

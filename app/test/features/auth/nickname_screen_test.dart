@@ -9,6 +9,9 @@ import 'package:material_ui/material_ui.dart';
 import '../test_app.dart';
 
 class _RecordingAuthRepository implements AuthRepository {
+  @override
+  Future<void> logout() async {}
+
   final nicknames = <String>[];
 
   @override

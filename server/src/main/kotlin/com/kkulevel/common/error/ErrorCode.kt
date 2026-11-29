@@ -28,6 +28,10 @@ enum class ErrorCode(
     APPOINTMENT_TOO_FEW_SUBMISSIONS(HttpStatus.CONFLICT, "too few participants have submitted levels"),
     INVITE_CODE_NOT_FOUND(HttpStatus.NOT_FOUND, "invite code not found"),
 
+    // feedback
+    FEEDBACK_NOT_ALLOWED(HttpStatus.FORBIDDEN, "feedback is not allowed for this appointment"),
+    FEEDBACK_ALREADY_SUBMITTED(HttpStatus.CONFLICT, "feedback is already submitted for this appointment"),
+
     // photo
     PHOTO_INVALID_FILE(HttpStatus.BAD_REQUEST, "photo file is not a supported image"),
     PHOTO_FORBIDDEN(HttpStatus.FORBIDDEN, "photo belongs to another user"),

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -84,7 +86,7 @@ class _AppointmentJoinScreenState extends ConsumerState<AppointmentJoinScreen> {
         );
       }
     } on ApiException catch (e) {
-      if (mounted) showAppointmentMessage(context, appointmentErrorText(e));
+      if (mounted) unawaited(showAppointmentError(context, e));
     } finally {
       if (mounted) setState(() => _loading = false);
     }

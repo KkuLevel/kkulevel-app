@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -7,7 +9,6 @@ import '../../../shared/appointment/appointment_providers.dart';
 import '../../../shared/appointment/appointment_repository.dart';
 import '../widgets/appointment_form.dart';
 import '../widgets/appointment_parts.dart';
-import '../widgets/appointment_texts.dart';
 
 /// 04 약속 생성
 ///
@@ -32,9 +33,7 @@ class AppointmentCreateScreen extends ConsumerWidget {
               await goToAppointmentAfterJoin(context, ref, created.id);
             }
           } on ApiException catch (e) {
-            if (context.mounted) {
-              showAppointmentMessage(context, appointmentErrorText(e));
-            }
+            if (context.mounted) unawaited(showAppointmentError(context, e));
           }
         },
       ),

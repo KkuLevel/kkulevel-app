@@ -20,6 +20,9 @@ abstract final class AppointmentErrorCode {
   /// 404. 없는 약속
   static const notFound = 'APPOINTMENT_NOT_FOUND';
 
+  /// 409. 기준 착장 평가(스케일)가 없는데 약속을 만들거나 참여함 (scale 코드, #17). 02-0 온보딩으로 보내요.
+  static const scaleRequired = 'SCALE_REQUIRED';
+
   /// 403. 참여 중이 아닌 약속을 봄, 만든 사람이 아닌데 수정·취소
   static const forbidden = 'APPOINTMENT_FORBIDDEN';
 
@@ -36,8 +39,14 @@ abstract final class AppointmentErrorCode {
   static const inviteCodeNotFound = 'INVITE_CODE_NOT_FOUND';
 
   /// 409. 결과가 아직 나오지 않은 약속의 결과를 봄
-  // TODO(api): 서버 결과 API(`GET /appointments/{id}/result`)를 만들 때 같은 코드로 추가해요.
   static const notResulted = 'APPOINTMENT_NOT_RESULTED';
+
+  /// 409. 레벨을 낸 사람이 2명보다 적은데 만든 사람이 결과를 냄 (#36)
+  static const tooFewSubmissions = 'APPOINTMENT_TOO_FEW_SUBMISSIONS';
+
+  /// 404. 만든 사람이 결과를 낼 때 스케일이 없는 **다른 제출자**가 있음 (scale 코드, C-8).
+  /// 결과 내기에서만 써요. 내 스케일이 없다는 뜻이 아니라서 온보딩으로 보내지 않아요.
+  static const scaleNotFound = 'SCALE_NOT_FOUND';
 }
 
 /// 약속 API (#52). 실패하면 `ApiException`을 던져요. 에러 코드는 [AppointmentErrorCode].
@@ -49,6 +58,7 @@ abstract interface class AppointmentRepository {
   Future<AppointmentDetail> fetch(int id);
 
   /// POST /appointments `{title, starts_at, place?}`. 만든 사람도 참여자가 돼요.
+  /// 기준 착장 평가를 하지 않았으면 409 [AppointmentErrorCode.scaleRequired].
   Future<AppointmentDetail> create({
     required String title,
     required DateTime startsAt,
@@ -70,6 +80,7 @@ abstract interface class AppointmentRepository {
   Future<InvitePreview> fetchInvite(String inviteCode);
 
   /// POST /appointments/join `{invite_code}`. 이미 참여 중이면 그대로 돌려줘요.
+  /// 기준 착장 평가를 하지 않았으면 409 [AppointmentErrorCode.scaleRequired].
   Future<AppointmentDetail> join(String inviteCode);
 
   /// POST /appointments/{id}/decline
@@ -77,6 +88,10 @@ abstract interface class AppointmentRepository {
 
   /// PUT /appointments/{id}/my-level `{level}`. 처음 제출과 수정이 같아요.
   Future<AppointmentDetail> submitLevel(int id, int level);
+
+  /// POST /appointments/{id}/close. 만든 사람이 레벨을 낸 사람만으로 결과를 내요 (C-2, #36).
+  /// 내지 않은 사람은 결과 레벨 없이 끝나요. 낸 사람이 2명보다 적으면 409 [AppointmentErrorCode.tooFewSubmissions].
+  Future<AppointmentDetail> close(int id);
 
   /// GET /appointments/{id}/result → 내 결과 레벨과 계산 인원.
   /// 결과가 나오기 전이면 409 [AppointmentErrorCode.notResulted].
@@ -145,6 +160,10 @@ class ApiAppointmentRepository implements AppointmentRepository {
   );
 
   @override
+  Future<AppointmentDetail> close(int id) async =>
+      _detail(await _api.post('/appointments/$id/close'));
+
+  @override
   Future<AppointmentResult> fetchResult(int id) =>
       _api.getObject('/appointments/$id/result', AppointmentResult.fromJson);
 
@@ -176,14 +195,17 @@ class ApiAppointmentRepository implements AppointmentRepository {
 ///
 /// 서버(#52)와 같은 규칙으로 동작해요. 나는 [me]이고, 다른 사람은 레벨만 정해 둔 가짜 참여자예요.
 class FakeAppointmentRepository implements AppointmentRepository {
-  FakeAppointmentRepository({this.me = 1});
+  FakeAppointmentRepository({this.me = 1, this.hasScale = true});
 
   /// 개발 메뉴의 샘플 약속(id 1)과 초대 코드 `MV4KZ8`로 03~10 흐름을 볼 수 있는 데이터.
-  factory FakeAppointmentRepository.sample({DateTime? now}) {
+  factory FakeAppointmentRepository.sample({
+    DateTime? now,
+    bool hasScale = true,
+  }) {
     final today = now ?? DateTime.now();
     DateTime at(int days, int hour, [int minute = 0]) =>
         DateTime(today.year, today.month, today.day + days, hour, minute);
-    return FakeAppointmentRepository()
+    return FakeAppointmentRepository(hasScale: hasScale)
       ..addSample(
         id: 1,
         title: '토요일 성수 브런치',
@@ -225,6 +247,9 @@ class FakeAppointmentRepository implements AppointmentRepository {
 
   /// 로그인한 사용자 id
   final int me;
+
+  /// 기준 착장 평가를 마쳤는지. false면 서버(#86)처럼 생성·입장이 409 `SCALE_REQUIRED`예요.
+  final bool hasScale;
 
   final _items = <int, _FakeAppointment>{};
   var _nextId = 100;
@@ -299,6 +324,7 @@ class FakeAppointmentRepository implements AppointmentRepository {
     required DateTime startsAt,
     String? place,
   }) async {
+    _requireScale();
     final id = _nextId++;
     addSample(
       id: id,
@@ -364,6 +390,7 @@ class FakeAppointmentRepository implements AppointmentRepository {
     final mine = a.members[me];
     if (mine?.joined == true) return _detail(a);
     _requireCollecting(a);
+    _requireScale();
     if (mine == null) {
       a.members[me] = _Member(null);
     } else {
@@ -390,6 +417,22 @@ class FakeAppointmentRepository implements AppointmentRepository {
     final mine = _requireJoined(a);
     _requireCollecting(a);
     mine.level = level;
+    // 서버처럼 참여 중인 사람이 2명 이상이고 전원이 냈으면 결과가 나와요 (#80)
+    final joined = a.joined.toList();
+    if (joined.length >= 2 && joined.every((m) => m.level != null)) {
+      a.status = AppointmentStatus.resulted;
+    }
+    return _detail(a);
+  }
+
+  @override
+  Future<AppointmentDetail> close(int id) async {
+    final a = _createdByMe(id);
+    _requireCollecting(a);
+    if (a.joined.where((m) => m.level != null).length < 2) {
+      throw _error(409, AppointmentErrorCode.tooFewSubmissions);
+    }
+    a.status = AppointmentStatus.resulted;
     return _detail(a);
   }
 
@@ -456,6 +499,10 @@ class FakeAppointmentRepository implements AppointmentRepository {
       throw _error(403, AppointmentErrorCode.forbidden);
     }
     return mine;
+  }
+
+  void _requireScale() {
+    if (!hasScale) throw _error(409, AppointmentErrorCode.scaleRequired);
   }
 
   void _requireCollecting(_FakeAppointment a) {

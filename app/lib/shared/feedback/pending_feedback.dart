@@ -5,6 +5,7 @@
 ///   "appointment_id": 7,
 ///   "title": "토요일 성수 브런치",
 ///   "starts_at": "2026-11-21T11:00:00+09:00",
+///   "status": "resulted",
 ///   "my_level": 4,
 ///   "other_nicknames": ["민지", "서연"]
 /// }
@@ -33,7 +34,7 @@ class PendingFeedback {
   final String title;
   final DateTime startsAt;
 
-  /// 내가 제출한 선택 레벨. 제출하지 않았으면 `null`이에요.
+  /// 내 결과 레벨. 레벨을 내지 않아 결과가 없으면 `null`이에요.
   final int? myLevel;
 
   /// 나를 뺀 참여자 닉네임.

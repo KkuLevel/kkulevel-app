@@ -28,12 +28,15 @@ String appointmentErrorText(Object error) {
   if (error is! ApiException) return '잠시 후 다시 시도해 주세요';
   return switch (error.code) {
     AppointmentErrorCode.notFound => '없는 약속이에요',
+    AppointmentErrorCode.scaleRequired => '기준 착장 평가가 필요해요',
     AppointmentErrorCode.forbidden => '참여 중인 약속이 아니에요',
     AppointmentErrorCode.notCollecting => '레벨을 받는 중인 약속이 아니에요',
     AppointmentErrorCode.alreadyCancelled => '이미 취소된 약속이에요',
     AppointmentErrorCode.alreadyJoined => '이미 참여 중인 약속이에요',
     AppointmentErrorCode.inviteCodeNotFound => '없는 초대 코드예요',
     AppointmentErrorCode.notResulted => '아직 결과가 나오지 않았어요',
+    AppointmentErrorCode.tooFewSubmissions => '2명 이상 레벨을 입력해야 결과를 낼 수 있어요',
+    AppointmentErrorCode.scaleNotFound => '기준 착장 평가를 마치지 않은 참여자가 있어요',
     ApiErrorCode.network || ApiErrorCode.timeout => '인터넷 연결을 확인해 주세요',
     _ => '잠시 후 다시 시도해 주세요',
   };

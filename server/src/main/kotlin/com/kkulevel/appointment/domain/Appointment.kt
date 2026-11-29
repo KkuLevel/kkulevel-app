@@ -37,6 +37,19 @@ class Appointment(
 
     fun isCancelled(): Boolean = status == AppointmentStatus.CANCELLED
 
+    /** 결과가 나온 약속이에요. `done`도 결과가 있어요 */
+    fun isResulted(): Boolean = status == AppointmentStatus.RESULTED || status == AppointmentStatus.DONE
+
+    /** 계산한 공통 레벨을 저장하고 결과가 나온 상태로 바꿔요 (C-4, C-7) */
+    fun markResulted(
+        commonScore: Double,
+        now: OffsetDateTime,
+    ) {
+        status = AppointmentStatus.RESULTED
+        this.commonScore = commonScore
+        resultedAt = now
+    }
+
     fun update(
         title: String,
         startsAt: OffsetDateTime,

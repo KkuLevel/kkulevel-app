@@ -254,6 +254,10 @@ PLAN §5의 공통 규칙을 서버에서는 이렇게 지켜요. 앱의 `ApiCli
 
 API를 추가하거나 바꾸면 앱 담당자가 알 수 있게 PR 설명에 요청·응답 예시를 적어요. API 문서(OpenAPI)는 코드에서 자동으로 만들어요.
 
+API 문서의 DTO 필드도 실제 JSON과 같은 `snake_case`예요. 현재 springdoc 3.2.0의 swagger-core는 문서 생성에 Jackson 2를 쓰고, 실제 응답은 Spring Boot의 Jackson 3를 써요.
+`OpenApiConfig.snakeCaseModelResolver`는 Swagger mapper의 **복사본**에 `SNAKE_CASE`와 Jackson 2 Kotlin 모듈을 적용해요. Kotlin 모듈은 `isMe` 같은 Boolean 필드가 실제 JSON과 같은 `is_me`로 문서화되게 해요.
+필드 이름 정책을 바꾸면 `application.yml`의 `spring.jackson.property-naming-strategy`와 이 resolver를 함께 수정해요. DTO마다 문서 전용 `@JsonNaming`을 붙이거나 전역 Swagger mapper를 직접 바꾸지 않아요.
+
 ## 4. 에러 처리
 
 모든 에러 응답은 한 가지 형식이에요.

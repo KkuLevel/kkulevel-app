@@ -17,10 +17,18 @@ import '../widgets/photo_thumb.dart';
 ///
 /// 사진 권한은 OS가 처음 한 번 물어봐요. Android 13 이상 앨범은 권한 없이 사진 선택기를 써요.
 class PhotoSourceScreen extends ConsumerStatefulWidget {
-  const PhotoSourceScreen({super.key, this.level, this.replaceId});
+  const PhotoSourceScreen({
+    super.key,
+    this.level,
+    this.replaceId,
+    this.popOnSave = false,
+  });
 
   final int? level;
   final int? replaceId;
+
+  /// 06처럼 다른 화면에서 열었으면 08-D 저장 뒤 08-A 대신 그 화면으로 돌아가요.
+  final bool popOnSave;
 
   @override
   ConsumerState<PhotoSourceScreen> createState() => _PhotoSourceScreenState();
@@ -40,10 +48,23 @@ class _PhotoSourceScreenState extends ConsumerState<PhotoSourceScreen> {
         if (mounted) context.pop();
         return;
       }
+      final query = {'path': path, 'level': '${widget.level ?? 3}'};
+      if (widget.popOnSave) {
+        // pushReplacement는 이 화면을 연 쪽의 `await`를 끝내지 않아요 (go_router가 이 화면의
+        // completer를 버리고 08-D에 새로 만들어요). 그래서 08-D를 위에 쌓고, 08-D가 돌려준
+        // 결과(저장한 레벨, 뒤로 가기면 null)를 그대로 넘기며 이 화면도 닫아요.
+        // 08-D에서 뒤로 가도 이 화면을 건너뛰고 연 화면으로 돌아가요.
+        final saved = await context.pushNamed<int>(
+          AppRoute.photoRegister.name,
+          queryParameters: {...query, 'pop_on_save': '1'},
+        );
+        if (mounted) context.pop(saved);
+        return;
+      }
       // 뒤로 가기를 누르면 08-D에서 08-A로 바로 돌아가게 이 화면을 바꿔 끼워요
       context.pushReplacementNamed(
         AppRoute.photoRegister.name,
-        queryParameters: {'path': path, 'level': '${widget.level ?? 3}'},
+        queryParameters: query,
       );
     } on Object catch (e) {
       if (mounted) {

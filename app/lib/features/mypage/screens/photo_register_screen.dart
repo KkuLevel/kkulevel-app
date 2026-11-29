@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/router/app_route.dart';
@@ -14,11 +15,20 @@ import '../widgets/photo_thumb.dart';
 ///
 /// 08-C에서 고른 사진([filePath])의 레벨을 확인하고 저장해요.
 /// 고른 레벨에 3장이 다 차 있으면 바꿀 사진을 골라야 저장할 수 있어요.
+///
+/// 저장한 뒤에는 08-A로 가요. [popOnSave]면(06 등에서 연 경우) 저장한 레벨을 결과로 pop해서
+/// 08-C를 연 화면으로 돌아가요.
 class PhotoRegisterScreen extends ConsumerStatefulWidget {
-  const PhotoRegisterScreen({super.key, this.filePath, this.initialLevel = 3});
+  const PhotoRegisterScreen({
+    super.key,
+    this.filePath,
+    this.initialLevel = 3,
+    this.popOnSave = false,
+  });
 
   final String? filePath;
   final int initialLevel;
+  final bool popOnSave;
 
   @override
   ConsumerState<PhotoRegisterScreen> createState() =>
@@ -40,7 +50,12 @@ class _PhotoRegisterScreenState extends ConsumerState<PhotoRegisterScreen> {
       } else {
         await notifier.upload(level: _level, filePath: path);
       }
-      if (mounted) context.goRoute(AppRoute.mypage);
+      if (!mounted) return;
+      if (widget.popOnSave) {
+        context.pop(_level);
+      } else {
+        context.goRoute(AppRoute.mypage);
+      }
     } on Object catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -66,65 +81,72 @@ class _PhotoRegisterScreenState extends ConsumerState<PhotoRegisterScreen> {
     final full = inLevel.length >= LevelPhoto.slotsPerLevel;
     final canSave = !_saving && (!full || _replaceId != null);
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('사진 등록')),
-      body: ListView(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.screenHorizontal,
-          vertical: AppSpacing.xl,
-        ),
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(AppRadius.image),
-            child: AspectRatio(
-              aspectRatio: 3 / 4,
-              child: Image.file(
-                File(path),
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) =>
-                    const ColoredBox(color: AppColors.surfaceMuted),
+    return PopScope(
+      canPop: !_saving,
+      child: Scaffold(
+        appBar: AppBar(title: const Text('사진 등록')),
+        body: ListView(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.screenHorizontal,
+            vertical: AppSpacing.xl,
+          ),
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(AppRadius.image),
+              child: AspectRatio(
+                aspectRatio: 3 / 4,
+                child: Image.file(
+                  File(path),
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) =>
+                      const ColoredBox(color: AppColors.surfaceMuted),
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: AppSpacing.xxxl),
-          const Text('이 사진은 내 기준 몇 레벨?', style: AppTextStyles.title),
-          const SizedBox(height: AppSpacing.l),
-          LevelSlider(
-            value: _level,
-            onChanged: (v) => setState(() {
-              _level = v;
-              _replaceId = null;
-            }),
-            startLabel: '집 앞 편의점',
-            endLabel: '꾸꾸꾸꾸꾸',
-          ),
-          if (full) ...[
             const SizedBox(height: AppSpacing.xxxl),
-            Text(
-              '레벨 $_level에는 이미 3장이 있어요. 바꿀 사진을 골라 주세요.',
-              style: AppTextStyles.body,
-            ),
+            const Text('이 사진은 내 기준 몇 레벨?', style: AppTextStyles.title),
             const SizedBox(height: AppSpacing.l),
-            Row(
-              children: [
-                for (final p in inLevel) ...[
-                  if (p != inLevel.first) const SizedBox(width: AppSpacing.m),
-                  _ReplaceChoice(
-                    photo: p,
-                    selected: p.id == _replaceId,
-                    onTap: () => setState(() => _replaceId = p.id),
-                  ),
+            LevelSlider(
+              value: _level,
+              onChanged: _saving
+                  ? null
+                  : (v) => setState(() {
+                      _level = v;
+                      _replaceId = null;
+                    }),
+              startLabel: '집 앞 편의점',
+              endLabel: '꾸꾸꾸꾸꾸',
+            ),
+            if (full) ...[
+              const SizedBox(height: AppSpacing.xxxl),
+              Text(
+                '레벨 $_level에는 이미 3장이 있어요. 바꿀 사진을 골라 주세요.',
+                style: AppTextStyles.body,
+              ),
+              const SizedBox(height: AppSpacing.l),
+              Row(
+                children: [
+                  for (final p in inLevel) ...[
+                    if (p != inLevel.first) const SizedBox(width: AppSpacing.m),
+                    _ReplaceChoice(
+                      photo: p,
+                      selected: p.id == _replaceId,
+                      onTap: _saving
+                          ? null
+                          : () => setState(() => _replaceId = p.id),
+                    ),
+                  ],
                 ],
-              ],
+              ),
+            ],
+            const SizedBox(height: AppSpacing.xxxl),
+            AppPrimaryButton(
+              label: full ? '바꿔서 저장' : '저장',
+              isLoading: _saving,
+              onPressed: canSave ? () => _save(path, full) : null,
             ),
           ],
-          const SizedBox(height: AppSpacing.xxxl),
-          AppPrimaryButton(
-            label: full ? '바꿔서 저장' : '저장',
-            isLoading: _saving,
-            onPressed: canSave ? () => _save(path, full) : null,
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -139,7 +161,7 @@ class _ReplaceChoice extends StatelessWidget {
 
   final LevelPhoto photo;
   final bool selected;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {

@@ -2,6 +2,7 @@ package com.kkulevel.common.config
 
 import jakarta.validation.Valid
 import jakarta.validation.constraints.NotBlank
+import jakarta.validation.constraints.Positive
 import org.springframework.boot.context.properties.ConfigurationProperties
 import org.springframework.validation.annotation.Validated
 import java.time.Duration
@@ -17,6 +18,7 @@ data class KkulevelProperties(
     @field:Valid val fcm: Fcm,
     @field:Valid val photo: Photo,
     @field:Valid val oauth: OAuth = OAuth(),
+    @field:Valid val rateLimit: RateLimit = RateLimit(),
 ) {
     /**
      * 소셜 로그인 ID Token 검증 기준 (CLAUDE.md §5). 발급자와 공개 키 주소는 제공자가 정한 값이라 코드에 둬요.
@@ -45,6 +47,14 @@ data class KkulevelProperties(
             val enabledClientIds: List<String> get() = clientIds.map { it.trim() }.filter { it.isNotEmpty() }
         }
     }
+
+    /** 로그인·회원가입 요청 횟수 제한 (common/auth/LoginRateLimitFilter) */
+    data class RateLimit(
+        /** IP 하나가 1분에 보낼 수 있는 로그인·회원가입·소셜 로그인 요청 수 (합쳐서 셈) */
+        @field:Positive val loginPerMinute: Long = 10,
+        /** 메모리에 기록해 둘 IP 수. 넘으면 가장 오래 안 쓴 IP부터 지워요 */
+        @field:Positive val maxClients: Int = 10_000,
+    )
 
     data class Session(
         /** 로그인한 지 이만큼 지나면 계속 쓰고 있어도 세션을 끝내요 (절대 만료). 유휴 만료는 `spring.session.timeout` */

@@ -38,6 +38,8 @@ dependencies {
     implementation("org.flywaydb:flyway-database-postgresql")
     implementation("org.jetbrains.kotlin:kotlin-reflect")
     implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.0")
+    // 로그인·회원가입 요청 횟수 제한(common/auth/LoginRateLimitFilter). 토큰 버킷을 직접 짜지 않으려고 써요. 의존성 없는 core만
+    implementation("com.bucket4j:bucket4j_jdk17-core:8.22.0")
     // FCM 발송(notify)에만 써요. Firestore, Cloud Storage 클라이언트는 쓰지 않아서 뺐어요
     implementation("com.google.firebase:firebase-admin:9.11.0") {
         exclude(group = "com.google.cloud", module = "google-cloud-firestore")

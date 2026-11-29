@@ -5,25 +5,34 @@ on:
     paths:
       - "server/**"
       - ".github/workflows/server-ci.yml"
+  # dev push는 deploy.yml이 이 워크플로를 불러서 검사해요 (같은 검사를 두 번 돌리지 않으려고 main만 남겨요)
   push:
-    branches: [main, dev]
+    branches: [main]
     paths:
       - "server/**"
       - ".github/workflows/server-ci.yml"
+  # deploy.yml에서 배포 전에 불러요
+  workflow_call:
+
+permissions:
+  contents: read
 
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: server
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
           # build.gradle.kts의 toolchain과 같은 버전이에요
           java-version: "21"
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
       # ktlint + 테스트. 테스트는 Testcontainers로 PostgreSQL을 띄워요 (러너의 Docker 사용)
       - run: ./gradlew check

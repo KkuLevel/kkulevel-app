@@ -3,8 +3,6 @@ kkulevel:
   feedback:
     scheduler:
       enabled: false
-  jwt:
-    secret: test-only-jwt-secret-0123456789abcdef
   fcm:
     credentials-path: build/test-fcm.json
   photo:

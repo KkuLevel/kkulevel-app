@@ -17,6 +17,13 @@ abstract final class AppTextStyles {
     color: AppColors.textPrimary,
   );
 
+  /// 안내·완료 화면의 큰 제목 (02-0 "먼저 내 꾸밈 기준을 알려 주세요"). 24 Bold.
+  static const headline = TextStyle(
+    fontSize: 24,
+    fontWeight: FontWeight.w700,
+    color: AppColors.textPrimary,
+  );
+
   /// 화면 제목 ("이 착장은 내 기준 몇 점?"). 22 Bold.
   static const title = TextStyle(
     fontSize: 22,
@@ -43,6 +50,13 @@ abstract final class AppTextStyles {
     fontSize: 15,
     fontWeight: FontWeight.w400,
     color: AppColors.textPrimary,
+  );
+
+  /// [headline] 아래 설명 (02-0, 02-9). 15 Regular.
+  static const lead = TextStyle(
+    fontSize: 15,
+    fontWeight: FontWeight.w400,
+    color: AppColors.textTertiary,
   );
 
   /// 부제목, 설명 문단. 14 Regular.

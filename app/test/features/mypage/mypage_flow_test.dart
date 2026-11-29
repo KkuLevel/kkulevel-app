@@ -3,9 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kkulevel/app.dart';
 import 'package:kkulevel/core/router/app_router.dart';
-import 'package:kkulevel/features/mypage/data/level_photo.dart';
+import 'package:kkulevel/shared/photo/level_photo.dart';
 import 'package:kkulevel/features/mypage/data/photo_picker.dart';
-import 'package:kkulevel/features/mypage/data/photo_repository.dart';
+import 'package:kkulevel/shared/photo/photo_repository.dart';
 import 'package:material_ui/material_ui.dart';
 
 class _FakePicker implements PhotoPicker {
@@ -88,6 +88,8 @@ void main() {
     expect(picker.sources, [PhotoSource.gallery]);
     expect(router.state.name, AppRoute.photoRegister.name);
     expect(router.state.uri.queryParameters['level'], '4');
+    // 08-A에서 열면 저장 뒤 연 화면으로 돌아가지 않고 08-A로 가요 (#68)
+    expect(router.state.uri.queryParameters['pop_on_save'], isNull);
 
     await tapAndSettle(tester, find.text('저장'));
 

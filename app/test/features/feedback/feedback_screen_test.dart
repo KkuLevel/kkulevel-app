@@ -1,12 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kkulevel/app.dart';
 import 'package:kkulevel/core/api/api_exception.dart';
 import 'package:kkulevel/core/router/app_router.dart';
-import 'package:kkulevel/features/feedback/data/feedback_answer.dart';
-import 'package:kkulevel/features/feedback/data/feedback_repository.dart';
-import 'package:kkulevel/features/feedback/data/pending_feedback.dart';
+import 'package:kkulevel/shared/feedback/feedback_answer.dart';
+import 'package:kkulevel/shared/feedback/feedback_repository.dart';
+import 'package:kkulevel/shared/feedback/pending_feedback.dart';
+import 'package:kkulevel/shared/feedback/pending_feedback_provider.dart';
 import 'package:kkulevel/shared/appointment/appointment_repository.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -42,6 +45,58 @@ class _FlakyRepository extends FakeFeedbackRepository {
   }
 }
 
+/// 목록을 연 뒤 제출할 때 서버에서 오는 에러를 재현해요.
+class _SubmitErrorRepository extends FakeFeedbackRepository {
+  _SubmitErrorRepository(super.pending, this.error);
+
+  final ApiException error;
+
+  @override
+  Future<void> submit({
+    required int appointmentId,
+    required FeedbackAnswer answer,
+  }) async => throw error;
+}
+
+class _NotAllowedRepository extends FakeFeedbackRepository {
+  _NotAllowedRepository(super.pending);
+  bool allowed = true;
+  int fetchCalls = 0;
+
+  @override
+  Future<List<PendingFeedback>> fetchPending() async {
+    fetchCalls++;
+    return allowed ? super.fetchPending() : [];
+  }
+
+  @override
+  Future<void> submit({
+    required int appointmentId,
+    required FeedbackAnswer answer,
+  }) async {
+    allowed = false;
+    throw const ApiException(
+      statusCode: 403,
+      code: feedbackNotAllowed,
+      message: 'no longer allowed',
+    );
+  }
+}
+
+class _DelayedRepository extends FakeFeedbackRepository {
+  _DelayedRepository(super.pending);
+  final submittedAfterClose = Completer<void>();
+
+  @override
+  Future<void> submit({
+    required int appointmentId,
+    required FeedbackAnswer answer,
+  }) async {
+    await submittedAfterClose.future;
+    await super.submit(appointmentId: appointmentId, answer: answer);
+  }
+}
+
 void main() {
   late GoRouter router;
 
@@ -71,6 +126,106 @@ void main() {
   }
 
   Finder submitButton() => find.widgetWithText(FilledButton, '제출');
+
+  Future<void> submitWithError(
+    WidgetTester tester,
+    int status,
+    String code,
+  ) async {
+    await pumpFeedback(
+      tester,
+      _SubmitErrorRepository([
+        _item(),
+      ], ApiException(statusCode: status, code: code, message: 'server error')),
+    );
+    await tester.tap(find.text('비슷했어'));
+    await tester.pump();
+    await tester.tap(submitButton());
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('403이면 대기 목록을 다시 읽고 제출 불가 안내로 바꾼다', (tester) async {
+    final repo = _NotAllowedRepository([_item()]);
+    await pumpFeedback(tester, repo);
+    await tester.tap(find.text('비슷했어'));
+    await tester.pump();
+    await tester.tap(submitButton());
+    await tester.pumpAndSettle();
+
+    expect(repo.fetchCalls, 2);
+    expect(find.text('이미 피드백을 남겼거나\n피드백을 남길 수 없는 약속이에요'), findsOneWidget);
+    expect(router.state.name, AppRoute.feedback.name);
+    expect(submitButton(), findsNothing);
+  });
+
+  testWidgets('제출 중 닫아도 성공하면 대기 목록을 갱신한다', (tester) async {
+    final repo = _DelayedRepository([_item()]);
+    await pumpFeedback(tester, repo);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(KkuLevelApp)),
+    );
+    expect(await container.read(pendingFeedbacksProvider.future), hasLength(1));
+    await tester.tap(find.text('비슷했어'));
+    await tester.pump();
+    await tester.tap(submitButton());
+    await tester.pump();
+    await tester.tap(find.byTooltip('닫기'));
+    await tester.pumpAndSettle();
+    expect(router.state.name, isNot(AppRoute.feedback.name));
+
+    repo.submittedAfterClose.complete();
+    await tester.pumpAndSettle();
+    expect(repo.submitted, {7: FeedbackAnswer.similar});
+    expect(await container.read(pendingFeedbacksProvider.future), isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('제출 시 이미 남긴 409면 홈으로 돌아가고 대기 목록을 갱신한다', (tester) async {
+    final repo = FakeFeedbackRepository([_item()]);
+    await pumpFeedback(tester, repo);
+    // 다른 기기에서 먼저 제출한 상황이에요. 화면에는 아직 이전 목록이 보여요.
+    await repo.submit(appointmentId: 7, answer: FeedbackAnswer.more);
+    await tester.tap(find.text('비슷했어'));
+    await tester.pump();
+    await tester.tap(submitButton());
+    await tester.pumpAndSettle();
+
+    expect(find.text('이미 피드백을 남긴 약속이에요'), findsOneWidget);
+    expect(router.state.name, AppRoute.home.name);
+    router.go('/home/appointments/7/feedback');
+    await tester.pumpAndSettle();
+    expect(find.text('이미 피드백을 남겼거나\n피드백을 남길 수 없는 약속이에요'), findsOneWidget);
+    expect(submitButton(), findsNothing);
+  });
+
+  testWidgets('내 스케일이 없으면 안내창에서 온보딩으로 이동한다', (tester) async {
+    await submitWithError(tester, 404, 'SCALE_NOT_FOUND');
+
+    expect(find.text('기준 착장 평가가 필요해요'), findsOneWidget);
+    await tester.tap(find.text('평가하러 가기'));
+    await tester.pumpAndSettle();
+    expect(router.state.name, AppRoute.onboardingIntro.name);
+  });
+
+  testWidgets('스케일 안내창을 닫으면 피드백을 유지하고 다시 제출할 수 있다', (tester) async {
+    await submitWithError(tester, 404, 'SCALE_NOT_FOUND');
+
+    await tester.tap(find.text('나중에'));
+    await tester.pumpAndSettle();
+    expect(router.state.name, AppRoute.feedback.name);
+    expect(tester.widget<FilledButton>(submitButton()).onPressed, isNotNull);
+    await tester.tap(submitButton());
+    await tester.pumpAndSettle();
+    expect(find.text('기준 착장 평가가 필요해요'), findsOneWidget);
+  });
+
+  testWidgets('다른 404는 온보딩 안내 없이 재시도할 수 있다', (tester) async {
+    await submitWithError(tester, 404, 'OTHER_NOT_FOUND');
+
+    expect(find.text('기준 착장 평가가 필요해요'), findsNothing);
+    expect(find.text('잠시 후 다시 시도해 주세요'), findsOneWidget);
+    expect(tester.widget<FilledButton>(submitButton()).onPressed, isNotNull);
+  });
 
   testWidgets('약속 요약, 질문, 참여자, 선택지 세 개를 보여 준다', (tester) async {
     await pumpFeedback(tester, FakeFeedbackRepository([_item()]));

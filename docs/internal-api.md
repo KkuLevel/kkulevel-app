@@ -86,7 +86,7 @@
 
 `ScaleService.computeCommonLevel(appointmentId, participants)` (예전: `POST /internal/common-level`)
 
-dev에서는 참여 중인 사람이 2명 이상이고 전원이 제출하면 호출해요 (#80). 약속을 만든 사람이 제출한 사람만으로 결과를 내는 API는 #82의 후속 변경이며, dev 반영 전이에요. scale은 DB에 쓰지 않고 계산 결과만 돌려줘요. 저장은 appointment가 해요.
+참여 중인 사람이 2명 이상이고 전원이 제출하면 호출해요 (#80). 약속을 만든 사람이 제출한 사람만으로 결과를 낼 때(`POST /appointments/{id}/close`, #82)도 제출한 사람만 넘겨 호출해요. scale은 DB에 쓰지 않고 계산 결과만 돌려줘요. 저장은 appointment가 해요.
 
 입력:
 
@@ -131,7 +131,7 @@ fun hasScale(userId: Long): Boolean
 
 appointment는 결과 계산 전에 제출한 참여자의 스케일을 확인해요. 하나라도 없으면 계산을 건너뛰고 제출은 저장하며 약속을 `collecting`으로 유지해요 (#80). `ScaleService`는 `@Transactional`이므로 같은 트랜잭션에서 `computeCommonLevel`이 예외를 던지면 호출자가 잡아도 rollback-only가 되어 제출 저장까지 실패할 수 있어요. 이를 피하려고 `hasScale`로 먼저 확인해요.
 
-생성·입장에서 `hasScale`이 false면 `SCALE_REQUIRED`(409)로 막는 변경은 #86에 있어요. 현재 부모 기능 브랜치에 병합됐고 dev 반영 전이에요. 이미 참여 중인 사용자의 재입장, 초대 미리보기, 거절, 레벨 제출은 이 차단 대상에 넣지 않아요. 정책 결정 Issue #17은 아직 열려 있어요.
+생성·입장에서 `hasScale`이 false면 `SCALE_REQUIRED`(409)로 막아요 (#86). 이미 참여 중인 사용자의 재입장, 초대 미리보기, 거절, 레벨 제출은 이 차단 대상에 넣지 않아요. 정책 결정 Issue #17은 아직 열려 있어요.
 
 ---
 
@@ -252,7 +252,7 @@ fun findPastAppointments(userId: Long): List<PastAppointment>
 
 ## 6. 피드백 요청 대상 조회와 스케줄러 · feedback → appointment/notify
 
-> 스케줄러는 #20에 따라 feedback에 둬요. 조회(#62), 중복 기록 조회(#71), 스케줄러(#90)는 dev에 병합됐어요. 아래 범위 조건은 현재 dev 기준이며, 늦게 나온 결과 처리(#100)는 아직 dev 반영 전이에요.
+> 스케줄러는 #20에 따라 feedback에 둬요. 조회(#62), 중복 기록 조회(#71), 스케줄러(#90), 늦게 나온 결과 처리(#100)는 dev에 병합됐어요.
 
 ```kotlin
 fun findFeedbackTargets(
@@ -261,13 +261,11 @@ fun findFeedbackTargets(
 ): List<FeedbackTarget>
 ```
 
-`startedAfter <= starts_at < startedBefore`인 `resulted`·`done` 약속을 시작 시각이 오래된 순서로 돌려줘요. 하한은 포함하고 상한은 제외해요. 하한이 상한보다 늦거나 같으면 빈 목록이에요. 시간 범위는 feedback이 계산하고 appointment는 범위 조건으로 조회해요.
+`startedAfter <= max(starts_at, resulted_at) < startedBefore`인 `resulted`·`done` 약속을 시작 시각이 오래된 순서로 돌려줘요. `resulted_at`이 없으면 시작 시각을 써요. 하한은 포함하고 상한은 제외해요. 약속이 지난 뒤 결과가 나와도 두 시각 중 늦은 쪽의 다음 날 10:00(KST) 이후에 요청할 수 있어요 (#100). 하한이 상한보다 늦거나 같으면 빈 목록이에요. 시간 범위는 feedback이 계산하고 appointment는 범위 조건으로 조회해요.
 
 ```json
 [{ "appointment_id": 7, "title": "토요일 성수 브런치", "user_ids": [42, 51, 63] }]
 ```
-
-**dev 반영 전 변경 (#100):** #100은 `feature/85-appointment-scale-required`에 병합됐지만 아직 dev에는 없어요. 반영되면 범위 기준은 `startedAfter <= max(starts_at, resulted_at) < startedBefore`로 바뀌고, `resulted_at`이 없으면 시작 시각을 사용해요. 약속이 지난 뒤 결과가 나와도 두 시각 중 늦은 쪽의 다음 날 10:00(KST) 이후에 요청할 수 있어요. Service 시그니처와 반환 필드는 그대로예요.
 
 `user_ids`는 참여 중(`joined`)인 전원이에요. 레벨을 내지 않은 사람도 포함하고 거절한 사람은 제외해요. 이미 요청을 보냈는지는 appointment가 판단하지 않아요.
 
@@ -305,3 +303,4 @@ fun findNicknames(userIds: Collection<Long>): Map<Long, String>
 | 2026-11-17 | 서비스 간 HTTP API를 기능 간 Service 메서드 호출로 변경 (Issue #6). 필드는 그대로 | PR #8 |
 | 2026-11-28 | #70 검토 초안: #16·#18·#19 확정 내용, #20 확인 중인 수정안, #62·#63·#65 계약과 닉네임 조회 제안 정리 | 손의권 |
 | 2026-11-29 | #20 확인 기간 종료 반영, #71·#90 dev 반영 표시, hasScale·트랜잭션 주의점 추가, #82·#86·#100의 dev 미반영 상태 구분 | 손의권 |
+| 2026-11-29 | #82·#86·#100 dev 반영(#126): close 호출, SCALE_REQUIRED, `max(starts_at, resulted_at)` 범위로 갱신 | 최서준 |

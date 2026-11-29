@@ -95,6 +95,35 @@ class AppointmentServiceTest(
     }
 
     @Test
+    fun `시작한 지 오래됐어도 결과가 범위 안에 나왔으면 들어가고, 결과가 아직 범위 뒤면 빠진다`() {
+        // 범위는 [11-24 00:00, 11-27 00:00)예요. 시작 시각과 결과가 나온 시각 중 늦은 쪽으로 봐요 (#99)
+        val resultedAtAfter =
+            save("딱 startedAfter에 결과", STARTED_AFTER.minusDays(5).plusHours(12), joined = mapOf(ME to 3), resultedAt = STARTED_AFTER)
+        val lateResult =
+            save(
+                "4일 지나 결과를 낸 약속",
+                STARTED_AFTER.minusDays(4).plusHours(19),
+                joined = mapOf(ME to 3, FRIEND to null),
+                resultedAt = STARTED_AFTER.plusDays(1).plusHours(12),
+            )
+        val usual =
+            save(
+                "약속 전에 결과가 나온 약속",
+                STARTED_AFTER.plusDays(1).plusHours(19),
+                joined = mapOf(ME to 4),
+                resultedAt = STARTED_AFTER.minusDays(14),
+            )
+        save("오늘 아침 결과를 낸 약속", STARTED_AFTER.plusDays(1).plusHours(20), joined = mapOf(ME to 4), resultedAt = STARTED_BEFORE.plusHours(9))
+        save("딱 startedBefore에 결과", STARTED_AFTER.plusDays(1).plusHours(21), joined = mapOf(ME to 4), resultedAt = STARTED_BEFORE)
+        save("오래전 약속, 오래전 결과", STARTED_AFTER.minusDays(4).plusHours(10), joined = mapOf(ME to 4), resultedAt = STARTED_AFTER.minusDays(3))
+
+        val targets = appointmentService.findFeedbackTargets(STARTED_AFTER, STARTED_BEFORE)
+
+        assertThat(targets.map { it.appointmentId }).containsExactly(resultedAtAfter.id, lateResult.id, usual.id)
+        assertThat(targets[1].userIds).containsExactlyInAnyOrder(ME, FRIEND)
+    }
+
+    @Test
     fun `대상 약속이 없으면 빈 목록이다`() {
         save("성수 브런치", STARTED_BEFORE.plusHours(1), joined = mapOf(ME to 4))
 
@@ -111,6 +140,7 @@ class AppointmentServiceTest(
     /**
      * 약속을 바로 저장해요. [joined]는 참여 중인 사람과 결과 레벨(내지 않았으면 null)이에요.
      * 결과 계산이 아직 없어서, 레벨을 낸 사람은 선택 레벨을 결과 레벨과 같은 값으로 넣어요. 다르게 넣을 사람만 [selected]에 적어요.
+     * [resultedAt]을 비우면 결과가 나온 시각 없이 저장해요 (findFeedbackTargets는 이때 시작 시각만 봐요).
      */
     private fun save(
         title: String,
@@ -119,6 +149,7 @@ class AppointmentServiceTest(
         joined: Map<Long, Int?>,
         declined: List<Long> = emptyList(),
         selected: Map<Long, Int> = emptyMap(),
+        resultedAt: OffsetDateTime? = null,
     ): Appointment {
         val creatorId = joined.keys.first()
         val appointment =
@@ -130,6 +161,7 @@ class AppointmentServiceTest(
                     place = null,
                     inviteCode = InviteCode.generate(),
                     status = status,
+                    resultedAt = resultedAt,
                     createdAt = startsAt.minusDays(7),
                 ),
             )

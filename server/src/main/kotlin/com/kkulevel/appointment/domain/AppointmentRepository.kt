@@ -36,10 +36,23 @@ interface AppointmentRepository : JpaRepository<Appointment, Long> {
         startsAt: OffsetDateTime,
     ): List<Appointment>
 
-    /** [statuses]이고 시작 시각이 [startsAtFrom] 이후(같은 시각 포함), [startsAtTo]보다 이른 약속을 오래된 순으로 */
-    fun findAllByStatusInAndStartsAtGreaterThanEqualAndStartsAtBeforeOrderByStartsAtAscIdAsc(
+    /**
+     * [statuses]이고, 시작 시각과 결과가 나온 시각 중 늦은 쪽이 [startedAfter] 이후(같은 시각 포함)·[startedBefore]보다 이른 약속을 시작 시각이 오래된 순으로.
+     * 결과가 나온 시각이 없으면(결과 계산 전에 만든 데이터) 시작 시각만 봐요.
+     */
+    @Query(
+        """
+        SELECT a FROM Appointment a
+        WHERE a.status IN :statuses
+          AND a.startsAt < :startedBefore
+          AND (a.resultedAt IS NULL OR a.resultedAt < :startedBefore)
+          AND (a.startsAt >= :startedAfter OR a.resultedAt >= :startedAfter)
+        ORDER BY a.startsAt ASC, a.id ASC
+        """,
+    )
+    fun findFeedbackTargets(
         statuses: Collection<AppointmentStatus>,
-        startsAtFrom: OffsetDateTime,
-        startsAtTo: OffsetDateTime,
+        startedAfter: OffsetDateTime,
+        startedBefore: OffsetDateTime,
     ): List<Appointment>
 }

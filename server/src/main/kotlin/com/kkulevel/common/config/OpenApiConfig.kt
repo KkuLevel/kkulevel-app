@@ -11,6 +11,7 @@ import io.swagger.v3.oas.models.security.SecurityRequirement
 import io.swagger.v3.oas.models.security.SecurityScheme
 import org.springdoc.core.providers.ObjectMapperProvider
 import org.springdoc.core.utils.SpringDocUtils
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 
@@ -19,6 +20,7 @@ import org.springframework.context.annotation.Configuration
  * Swagger UI의 Authorize 버튼에 액세스 토큰을 넣으면 인증이 필요한 API도 호출할 수 있어요.
  */
 @Configuration
+@ConditionalOnProperty(prefix = "springdoc.api-docs", name = ["enabled"], havingValue = "true", matchIfMissing = true)
 class OpenApiConfig {
     init {
         // @LoginUser 파라미터는 토큰에서 채우므로 문서의 요청 파라미터에 보이지 않게 해요

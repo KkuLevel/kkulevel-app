@@ -16,6 +16,7 @@ enum class ErrorCode(
     FORBIDDEN(HttpStatus.FORBIDDEN, "access denied"),
     NOT_FOUND(HttpStatus.NOT_FOUND, "resource not found"),
     METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "method not allowed"),
+    RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "too many requests"),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "internal server error"),
 
     // auth
@@ -58,6 +59,7 @@ enum class ErrorCode(
                 status == 403 -> FORBIDDEN
                 status == 404 -> NOT_FOUND
                 status == 405 -> METHOD_NOT_ALLOWED
+                status == 429 -> RATE_LIMITED
                 status >= 500 -> INTERNAL_ERROR
                 else -> INVALID_REQUEST
             }

@@ -1,10 +1,12 @@
+import java.util.Base64
+
 // `flutter build/run --dart-define=KEY=VALUE` 값을 읽어요. Flutter가 `dart-defines` 속성에 base64로 넘겨줘요.
 // 카카오 로그인 리다이렉트 scheme(kakao<네이티브 앱 키>)을 매니페스트에 넣으려고 써요 (app/docs/social-login.md)
 val dartDefines: Map<String, String> =
     (project.findProperty("dart-defines") as String?)
         ?.split(",")
         ?.mapNotNull { encoded ->
-            runCatching { String(java.util.Base64.getDecoder().decode(encoded)) }.getOrNull()
+            runCatching { String(Base64.getDecoder().decode(encoded)) }.getOrNull()
         }?.mapNotNull { entry ->
             entry.split("=", limit = 2).takeIf { it.size == 2 }?.let { it[0] to it[1] }
         }?.toMap()

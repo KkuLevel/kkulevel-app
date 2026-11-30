@@ -38,6 +38,8 @@ class _AccountServer implements HttpClientAdapter {
   int unregisterStatus = 204;
   String? nickname;
   Completer<void>? logoutGate;
+  Completer<void>? nicknameGate;
+  final nicknameStarted = Completer<void>();
   final logoutStarted = Completer<void>();
 
   ResponseBody json(Object body, [int status = 200]) => ResponseBody.fromString(
@@ -68,6 +70,25 @@ class _AccountServer implements HttpClientAdapter {
           'onboarded': true,
         },
       });
+    }
+    if (options.path == '/appointments/invites/NEW123') {
+      if (options.headers['Authorization'] == null) {
+        return json({
+          'error': {'code': 'UNAUTHORIZED', 'message': 'login required'},
+        }, 401);
+      }
+      return json({
+        'id': 7,
+        'title': '가입 초대 약속',
+        'starts_at': '2026-12-05T12:00:00+09:00',
+        'status': 'collecting',
+        'participant_count': 1,
+      });
+    }
+    if (options.path == '/users/me' && options.method == 'PATCH') {
+      if (!nicknameStarted.isCompleted) nicknameStarted.complete();
+      await nicknameGate?.future;
+      return json({'id': id, 'nickname': '이전닉네임', 'onboarded': true});
     }
     if (options.path == '/auth/signup') {
       return json({
@@ -202,7 +223,13 @@ void main() {
   ) async {
     await start(tester);
     await tapText(tester, '로그아웃');
-    container.read(pendingInviteCodeProvider.notifier).remember('NEW123');
+    router.goNamed(
+      AppRoute.appointmentJoin.name,
+      queryParameters: {'code': 'NEW123'},
+    );
+    await tester.pumpAndSettle();
+    expect(router.state.name, AppRoute.login.name);
+    expect(container.read(pendingInviteCodeProvider), 'NEW123');
     server.requests.clear();
 
     await tester.runAsync(
@@ -214,12 +241,17 @@ void main() {
             nickname: '가입계정',
           ),
     );
+    router.goNamed(AppRoute.onboardingDone.name);
+    await tester.pumpAndSettle();
+    await tapText(tester, '초대받은 약속 보기');
+    expect(router.state.uri.queryParameters['code'], 'NEW123');
+    expect(find.text('가입 초대 약속'), findsOneWidget);
+    expect(container.read(pendingInviteCodeProvider), isNull);
     router.goNamed(AppRoute.mypage.name);
     await tester.pumpAndSettle();
 
     expect(find.text('가입계정'), findsOneWidget);
     expect(await tokens.readToken(), 'session-2');
-    expect(container.read(pendingInviteCodeProvider), 'NEW123');
     final signup = server.requests.firstWhere((r) => r.path == '/auth/signup');
     expect(signup.headers['Authorization'], isNull);
     expect(signup.data, {
@@ -237,6 +269,64 @@ void main() {
     expect(await tokens.readToken(), isNull);
     expect(container.read(pendingInviteCodeProvider), isNull);
   });
+
+  testWidgets('로그인 전 초대 링크는 기존 계정으로 로그인해도 그 약속 미리보기로 돌아간다', (tester) async {
+    await start(tester);
+    await tapText(tester, '로그아웃');
+    router.goNamed(
+      AppRoute.appointmentJoin.name,
+      queryParameters: {'code': 'NEW123'},
+    );
+    await tester.pumpAndSettle();
+    expect(router.state.name, AppRoute.login.name);
+    await tester.enterText(find.byType(TextField).at(0), 'first@example.com');
+    await tester.enterText(find.byType(TextField).at(1), 'password');
+    await tester.pump();
+    await tapText(tester, '로그인');
+    expect(router.state.name, AppRoute.appointmentJoin.name);
+    expect(find.text('가입 초대 약속'), findsOneWidget);
+    expect(container.read(pendingInviteCodeProvider), isNull);
+  });
+
+  for (final signInAgain in [false, true]) {
+    testWidgets(
+      '이전 닉네임 저장 응답이 로그아웃 뒤 ${signInAgain ? '새 계정을 덮어쓰지' : '세션을 되살리지'} 않는다',
+      (tester) async {
+        await start(tester);
+        final gate = Completer<void>();
+        server.nicknameGate = gate;
+        late Future<Object?> update;
+        update = container
+            .read(sessionProvider.notifier)
+            .updateNickname('이전닉네임');
+        await tester.pumpAndSettle();
+        expect(server.nicknameStarted.isCompleted, isTrue);
+        await tapText(tester, '로그아웃');
+        if (signInAgain) {
+          await tester.runAsync(
+            () => container
+                .read(sessionProvider.notifier)
+                .loginWithEmail(
+                  email: 'second@example.com',
+                  password: 'password',
+                ),
+          );
+        }
+        gate.complete();
+        await tester.pumpAndSettle();
+        await update;
+        expect(
+          container.read(sessionProvider)?.user.id,
+          signInAgain ? 2 : null,
+        );
+        expect(
+          container.read(sessionProvider)?.user.nickname,
+          signInAgain ? '두번째' : null,
+        );
+        expect(await tokens.readToken(), signInAgain ? 'session-2' : null);
+      },
+    );
+  }
 
   testWidgets('08-A에 로그인한 사용자의 실제 닉네임을 표시한다', (tester) async {
     await start(tester);

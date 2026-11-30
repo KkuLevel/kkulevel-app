@@ -64,7 +64,13 @@ class _AppointmentJoinScreenState extends ConsumerState<AppointmentJoinScreen> {
       final preview = await _repo.fetchInvite(code);
       if (mounted) setState(() => _preview = preview);
     } on ApiException catch (e) {
-      if (mounted) setState(() => _codeError = appointmentErrorText(e));
+      if (!mounted) return;
+      if (e.isUnauthorized) {
+        ref.read(pendingInviteCodeProvider.notifier).remember(code);
+        context.goRoute(AppRoute.login);
+      } else {
+        setState(() => _codeError = appointmentErrorText(e));
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }

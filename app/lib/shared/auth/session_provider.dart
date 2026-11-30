@@ -70,8 +70,9 @@ class SessionNotifier extends Notifier<Session?> {
 
   /// 01-C에서 닉네임을 저장해요.
   Future<AuthUser> updateNickname(String nickname) async {
-    final user = await _repo.updateNickname(nickname);
     final current = state;
+    final user = await _repo.updateNickname(nickname);
+    if (!identical(state, current)) return user;
     state = current == null
         ? Session(user: user)
         : current.copyWith(user: user);

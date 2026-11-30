@@ -1,11 +1,13 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/api/api_exception.dart';
 import '../../../core/router/app_route.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/widgets.dart';
+import '../../../shared/appointment/pending_invite_code_provider.dart';
 import '../data/auth_user.dart';
 import '../data/social_sign_in.dart';
 import '../providers/session_provider.dart';
@@ -74,7 +76,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     try {
       final user = await login();
       if (!mounted) return;
-      context.goRoute(routeAfterLogin(user));
+      final next = routeAfterLogin(user);
+      final code = ref.read(pendingInviteCodeProvider);
+      if (next == AppRoute.home && code != null) {
+        ref.read(pendingInviteCodeProvider.notifier).clear();
+        context.goNamed(
+          AppRoute.appointmentJoin.name,
+          queryParameters: {'code': code},
+        );
+      } else {
+        context.goRoute(next);
+      }
     } on SocialSignInCancelled {
       // 사용자가 로그인 창을 닫았어요. 아무것도 보여 주지 않아요.
     } on SocialSignInUnavailable catch (e) {

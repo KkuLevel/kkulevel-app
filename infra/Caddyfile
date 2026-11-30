@@ -1,6 +1,8 @@
 # 앞단 프록시 (TLS 종료 → app:8080). 도메인이 없어서 공인 IP로 인증서를 받아요 (docs/infra-info.md).
 # Let's Encrypt의 IP 인증서는 짧은 유효기간(shortlived, 약 6일) 프로필로만 나와요. Caddy가 알아서 갱신해요.
 {
+	# Docker NAT 뒤에서는 SNI 없는 IP 접속도 이 공인 IP의 인증서를 선택해야 해요.
+	default_sni {$PUBLIC_IP}
 	cert_issuer acme {
 		profile shortlived
 	}

@@ -69,6 +69,17 @@ class _AccountServer implements HttpClientAdapter {
         },
       });
     }
+    if (options.path == '/auth/signup') {
+      return json({
+        'access_token': 'session-2',
+        'user': {
+          'id': 2,
+          'nickname': (options.data as Map)['nickname'],
+          'onboarded': false,
+          'is_new': true,
+        },
+      });
+    }
     if (options.path == '/auth/logout') {
       if (!logoutStarted.isCompleted) logoutStarted.complete();
       await logoutGate?.future;
@@ -175,6 +186,57 @@ void main() {
     await tester.pumpAndSettle();
     server.requests.clear();
   }
+
+  testWidgets('로그아웃하면 이전 계정의 보관된 초대 코드를 지운다', (tester) async {
+    await start(tester);
+    container.read(pendingInviteCodeProvider.notifier).remember('OLD123');
+    expect(container.read(pendingInviteCodeProvider), 'OLD123');
+
+    await tapText(tester, '로그아웃');
+
+    expect(container.read(pendingInviteCodeProvider), isNull);
+  });
+
+  testWidgets('로그인 전에 받은 초대 코드는 API 가입 뒤에도 유지하고 새 계정으로 기기를 등록한다', (
+    tester,
+  ) async {
+    await start(tester);
+    await tapText(tester, '로그아웃');
+    container.read(pendingInviteCodeProvider.notifier).remember('NEW123');
+    server.requests.clear();
+
+    await tester.runAsync(
+      () => container
+          .read(sessionProvider.notifier)
+          .signup(
+            email: 'new@example.com',
+            password: 'abcd1234',
+            nickname: '가입계정',
+          ),
+    );
+    router.goNamed(AppRoute.mypage.name);
+    await tester.pumpAndSettle();
+
+    expect(find.text('가입계정'), findsOneWidget);
+    expect(await tokens.readToken(), 'session-2');
+    expect(container.read(pendingInviteCodeProvider), 'NEW123');
+    final signup = server.requests.firstWhere((r) => r.path == '/auth/signup');
+    expect(signup.headers['Authorization'], isNull);
+    expect(signup.data, {
+      'email': 'new@example.com',
+      'password': 'abcd1234',
+      'nickname': '가입계정',
+      'terms_agreed': true,
+    });
+    final registration = server.requests.firstWhere(
+      (r) => r.path == '/devices',
+    );
+    expect(registration.method, 'POST');
+    expect(registration.headers['Authorization'], 'Bearer session-2');
+    await tapText(tester, '로그아웃');
+    expect(await tokens.readToken(), isNull);
+    expect(container.read(pendingInviteCodeProvider), isNull);
+  });
 
   testWidgets('08-A에 로그인한 사용자의 실제 닉네임을 표시한다', (tester) async {
     await start(tester);

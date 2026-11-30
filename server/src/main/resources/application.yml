@@ -55,3 +55,18 @@ kkulevel:
     credentials-path: ${FCM_CREDENTIALS_PATH}
   photo:
     dir: ${PHOTO_DIR}
+  # 로그인·회원가입·소셜 로그인 요청을 IP마다 1분에 이만큼만 받아요 (넘으면 429)
+  rate-limit:
+    login-per-minute: 10
+  # 소셜 로그인 ID Token 검증 (auth). client-ids가 비어 있으면 그 로그인은 503이에요
+  oauth:
+    kakao:
+      # 카카오 앱 키 (ID Token의 aud). 쉼표로 여러 개
+      client-ids: ${KAKAO_CLIENT_IDS:}
+      issuers: https://kauth.kakao.com
+      jwk-set-uri: https://kauth.kakao.com/.well-known/jwks.json
+    google:
+      # 구글 웹 클라이언트 ID (앱 google_sign_in의 serverClientId, ID Token의 aud). 쉼표로 여러 개
+      client-ids: ${GOOGLE_CLIENT_IDS:}
+      issuers: https://accounts.google.com,accounts.google.com
+      jwk-set-uri: https://www.googleapis.com/oauth2/v3/certs

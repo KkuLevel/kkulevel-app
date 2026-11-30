@@ -19,16 +19,28 @@ abstract interface class AuthRepository {
     SocialCredential credential,
   );
 
-  /// `PATCH /users/me` `{nickname}` → 내 정보
+  /// `POST /auth/signup` `{email, password, nickname, terms_agreed}` (01-B 이메일 가입)
+  Future<AuthResult> signup({
+    required String email,
+    required String password,
+    required String nickname,
+  });
+
+  /// `PATCH /users/me` `{nickname, terms_agreed: true}` → 내 정보 (01-C. 약관 동의 후에만 불러요)
   Future<AuthUser> updateNickname(String nickname);
 
   /// POST /auth/logout. 현재 서버 세션을 종료해요.
   Future<void> logout();
 }
 
-// TODO(api): 서버가 붙으면 `ApiAuthRepository(ref.watch(apiClientProvider))`로 교체.
+/// `--dart-define=FAKE_AUTH=true`로 실행하면 서버 없이 가짜 로그인으로 01-A~01-C를 확인해요.
+const _useFakeAuth = bool.fromEnvironment('FAKE_AUTH');
+
+/// 서버 API를 써요. 소셜 로그인 ID Token은 `socialSignInProvider`(카카오·구글 SDK)가 받아요.
 final authRepositoryProvider = Provider<AuthRepository>(
-  (ref) => FakeAuthRepository(),
+  (ref) => _useFakeAuth
+      ? FakeAuthRepository()
+      : ApiAuthRepository(ref.watch(apiClientProvider)),
 );
 
 /// 서버 auth API를 부르는 구현.
@@ -67,9 +79,29 @@ class ApiAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<AuthResult> signup({
+    required String email,
+    required String password,
+    required String nickname,
+  }) async {
+    final body = await _api.post(
+      '/auth/signup',
+      data: {
+        'email': email,
+        'password': password,
+        'nickname': nickname,
+        'terms_agreed': true,
+      },
+    );
+    return ApiClient.parseObject(body, AuthResult.fromJson);
+  }
+
+  @override
   Future<AuthUser> updateNickname(String nickname) async {
-    // TODO(api): 약관 동의 기록 방식이 정해지면 같이 보내요 (auth-contract Q5).
-    final body = await _api.patch('/users/me', data: {'nickname': nickname});
+    final body = await _api.patch(
+      '/users/me',
+      data: {'nickname': nickname, 'terms_agreed': true},
+    );
     return ApiClient.parseObject(body, AuthUser.fromJson);
   }
 }
@@ -114,6 +146,16 @@ class FakeAuthRepository implements AuthRepository {
         onboarded: false,
       ),
     },
+  );
+
+  @override
+  Future<AuthResult> signup({
+    required String email,
+    required String password,
+    required String nickname,
+  }) async => AuthResult(
+    accessToken: _token,
+    user: AuthUser(id: 4, nickname: nickname, onboarded: false, isNew: true),
   );
 
   @override

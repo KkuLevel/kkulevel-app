@@ -6,6 +6,7 @@ import 'package:kkulevel/core/router/app_router.dart';
 import 'package:kkulevel/shared/photo/level_photo.dart';
 import 'package:kkulevel/features/mypage/data/photo_picker.dart';
 import 'package:kkulevel/shared/photo/photo_repository.dart';
+import 'package:kkulevel/features/onboarding/data/onboarding_repository.dart';
 import 'package:material_ui/material_ui.dart';
 
 class _FakePicker implements PhotoPicker {
@@ -51,6 +52,9 @@ void main() {
           routerProvider.overrideWithValue(router),
           photoRepositoryProvider.overrideWithValue(repo),
           photoPickerProvider.overrideWithValue(picker),
+          onboardingRepositoryProvider.overrideWithValue(
+            FakeOnboardingRepository(),
+          ),
         ],
         child: const KkuLevelApp(),
       ),

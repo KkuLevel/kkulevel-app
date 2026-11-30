@@ -12,6 +12,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../shared/appointment/appointment.dart';
 import '../../../shared/appointment/appointment_providers.dart';
 import '../../../shared/appointment/appointment_repository.dart';
+import '../../../shared/appointment/pending_invite_code_provider.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../widgets/appointment_parts.dart';
 import '../widgets/appointment_texts.dart';
@@ -86,7 +87,12 @@ class _AppointmentJoinScreenState extends ConsumerState<AppointmentJoinScreen> {
         );
       }
     } on ApiException catch (e) {
-      if (mounted) unawaited(showAppointmentError(context, e));
+      if (mounted) {
+        if (e.code == AppointmentErrorCode.scaleRequired) {
+          ref.read(pendingInviteCodeProvider.notifier).remember(_code.text);
+        }
+        unawaited(showAppointmentError(context, e));
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }

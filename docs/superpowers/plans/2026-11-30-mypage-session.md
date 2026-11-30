@@ -34,3 +34,7 @@
 - 사용자별 저장소를 로그인·로그아웃 때 invalidate하고 이를 watch하는 provider를 갱신한다. 온보딩 요약은 사용자 id 변경 시 초기화한다.
 - `git merge-tree`로 `feature/105-app-api-connect`와의 병합을 검사했다. 기존 dev에도 pubspec.yaml·app_router_test.dart 충돌이 있으며, 이번 이동 때문에 auth_repository.dart·social_sign_in.dart·session_provider.dart 3개가 추가로 충돌한다. 인증 브랜치의 API 연결·가입·SDK 변경은 shared/auth로 옮겨 합쳐야 한다. 인증 브랜치 자체는 이 작업에 병합하지 않았다.
 - 실제 서버·실기기 검증은 하지 않았다. 현재 dev의 기본 가짜 인증은 유지하며 실제 API 선택은 인증 연결 작업에 맡긴다.
+
+## 후속 통합 (Issue #141)
+
+초기 작업의 인증 브랜치 분리 제약은 당시 PR 범위였어요. 후속 사용자 요청으로 #141 인증 복구 브랜치를 병합해 shared/auth에 API·signup·소셜 SDK를 적용했고, 기존 로그아웃·계정 초기화 처리를 유지했어요. 최종 검증과 병합 순서는 `2026-11-30-auth-integration.md`를 따라요.

@@ -6,15 +6,17 @@ import '../../../core/router/app_route.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/appointment/appointment.dart';
 import '../../../shared/appointment/appointment_providers.dart';
+import '../../../shared/feedback/pending_feedback_provider.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../widgets/appointment_card.dart';
+import '../widgets/feedback_banner.dart';
 
 /// 03 홈
 ///
 /// 내가 참여 중인 약속 카드 목록이에요. 카드를 누르면 결과가 나온 약속은 06 결과,
 /// 내가 아직 안 냈으면 05 레벨 입력, 냈으면 05-B 대기로 가요.
 /// [+]로 04 약속 만들기 또는 04-B 초대 코드 입장을 골라요.
-// TODO(api): 피드백 안 남긴 지난 약속 배너(→ 07-B). feedback의 provider를 shared/로 옮긴 뒤 붙여요.
+/// 피드백을 안 남긴 지난 약속이 있으면 목록 맨 위에 배너를 띄우고, 누르면 07-B로 가요 ([FeedbackBanner]).
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key, this.now});
 
@@ -111,7 +113,11 @@ class _AppointmentList extends ConsumerWidget {
       ..sort((a, b) => b.startsAt.compareTo(a.startsAt));
 
     return RefreshIndicator(
-      onRefresh: () => ref.refresh(myAppointmentsProvider.future),
+      onRefresh: () {
+        // 배너도 같이 다시 불러요. 배너를 못 불러와도 목록 새로고침은 끝나요
+        ref.invalidate(pendingFeedbacksProvider);
+        return ref.refresh(myAppointmentsProvider.future);
+      },
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(
@@ -121,6 +127,7 @@ class _AppointmentList extends ConsumerWidget {
           96, // FAB에 마지막 카드가 가리지 않게
         ),
         children: [
+          FeedbackBanner(now: now),
           if (upcoming.isNotEmpty) ...[
             _ListHeader(title: '다가오는 약속', count: upcoming.length),
             for (final a in upcoming) _card(context, a),

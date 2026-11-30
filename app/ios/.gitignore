@@ -32,3 +32,6 @@ Runner/GeneratedPluginRegistrant.*
 !default.mode2v3
 !default.pbxuser
 !default.perspectivev3
+
+# 소셜 로그인 키 (공개 값이지만 사람마다 다른 앱 키를 쓸 수 있어서 커밋하지 않아요. SocialKeys.xcconfig.example 참고)
+Flutter/SocialKeys.xcconfig

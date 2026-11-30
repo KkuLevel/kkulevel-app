@@ -3,6 +3,7 @@ package com.kkulevel.common.config
 import com.kkulevel.common.auth.AbsoluteSessionTimeoutFilter
 import com.kkulevel.common.auth.ApiAccessDeniedHandler
 import com.kkulevel.common.auth.ApiAuthenticationEntryPoint
+import com.kkulevel.common.auth.LoginRateLimitFilter
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
@@ -11,6 +12,7 @@ import org.springframework.security.config.http.SessionCreationPolicy
 import org.springframework.security.web.SecurityFilterChain
 import org.springframework.security.web.context.SecurityContextHolderFilter
 import org.springframework.security.web.savedrequest.NullRequestCache
+import tools.jackson.databind.ObjectMapper
 
 /**
  * 아래 [PUBLIC_PATHS]를 뺀 모든 경로는 `Authorization: Bearer <access_token>`이 필요해요.
@@ -22,6 +24,7 @@ class SecurityConfig(
     private val authenticationEntryPoint: ApiAuthenticationEntryPoint,
     private val accessDeniedHandler: ApiAccessDeniedHandler,
     private val properties: KkulevelProperties,
+    private val objectMapper: ObjectMapper,
 ) {
     @Bean
     fun securityFilterChain(http: HttpSecurity): SecurityFilterChain {
@@ -34,6 +37,8 @@ class SecurityConfig(
             // 세션은 로그인 API(SessionTokenService)만 만들어요. 인증이 안 된 요청은 세션을 만들지 않아요
             sessionManagement { sessionCreationPolicy = SessionCreationPolicy.NEVER }
             requestCache { requestCache = NullRequestCache() }
+            // 로그인·회원가입은 IP마다 1분에 정해진 횟수까지만 받아요 (넘으면 429). 세션을 보기 전에 먼저 막아요
+            addFilterBefore<SecurityContextHolderFilter>(LoginRateLimitFilter(properties.rateLimit, objectMapper))
             addFilterBefore<SecurityContextHolderFilter>(AbsoluteSessionTimeoutFilter(properties.session.absoluteTimeout))
             authorizeHttpRequests {
                 PUBLIC_PATHS.forEach { authorize(it, permitAll) }

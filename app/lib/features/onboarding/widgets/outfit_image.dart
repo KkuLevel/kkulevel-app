@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../shared/widgets/app_auth_image.dart';
 
 /// 이미지 자리 (Figma 와이어프레임의 X 박스 + 가운데 라벨).
 ///
@@ -116,23 +117,18 @@ class OutfitImage extends StatelessWidget {
         ),
       );
     }
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(AppRadius.image),
+    // 서버 경로(`/onboarding/outfits/3/image`)라 로그인 토큰을 붙여 받아요 (AppAuthImage)
+    return Semantics(
+      label: semanticLabel,
+      image: true,
       child: ColoredBox(
         color: AppColors.surfaceMuted,
-        child: Image.network(
-          imageUrl,
+        child: AppAuthImage(
+          url: imageUrl,
           height: height,
           width: double.infinity,
           fit: BoxFit.contain,
-          semanticLabel: semanticLabel,
-          loadingBuilder: (context, child, progress) =>
-              progress == null ? child : ImagePlaceholder(height: height),
-          errorBuilder: (context, error, stackTrace) => ImagePlaceholder(
-            height: height,
-            title: _placeholderTitle,
-            subtitle: '이미지를 불러오지 못했어요',
-          ),
+          borderRadius: AppRadius.image,
         ),
       ),
     );

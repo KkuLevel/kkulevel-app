@@ -10,6 +10,9 @@ import 'package:material_ui/material_ui.dart';
 
 import 'appointment_test_app.dart';
 
+/// 공통 스케일 안내창 본문 (`showScaleRequiredDialog`).
+const _scaleDialogBody = '내 꾸밈 기준이 필요해요. 기준 착장 몇 개에 점수를 매기면 돼요.';
+
 void main() {
   group('04 약속 생성', () {
     testWidgets('이름과 일시를 채워야 버튼이 켜지고, 만들면 초대 코드가 있는 10으로 간다', (tester) async {
@@ -62,7 +65,9 @@ void main() {
 
       await tester.tap(find.widgetWithText(FilledButton, '약속 만들기'));
       await tester.pumpAndSettle();
+      // 07-B와 같은 공통 안내창이에요 (shared/widgets/scale_required_dialog.dart)
       expect(find.text('기준 착장 평가가 필요해요'), findsOneWidget);
+      expect(find.text(_scaleDialogBody), findsOneWidget);
       await tester.tap(find.text('평가하러 가기'));
       await tester.pumpAndSettle();
 
@@ -128,6 +133,7 @@ void main() {
       await tester.tap(find.text('참여하고 레벨 입력'));
       await tester.pumpAndSettle();
       expect(find.text('기준 착장 평가가 필요해요'), findsOneWidget);
+      expect(find.text(_scaleDialogBody), findsOneWidget);
       await tester.tap(find.text('나중에'));
       await tester.pumpAndSettle();
 

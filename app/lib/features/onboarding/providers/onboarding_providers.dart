@@ -5,6 +5,8 @@ import '../../../shared/auth/session_provider.dart';
 import '../data/onboarding_models.dart';
 import '../data/onboarding_repository.dart';
 
+export '../../../shared/appointment/pending_invite_code_provider.dart';
+
 /// 기준 착장 목록 + 구간 문구. 02-0에서 미리 불러와서 02에서 그대로 써요.
 final onboardingSetProvider = FutureProvider<OnboardingSet>(
   (ref) => ref.watch(onboardingRepositoryProvider).fetchSet(),

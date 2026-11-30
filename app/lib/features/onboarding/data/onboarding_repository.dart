@@ -15,9 +15,13 @@ abstract interface class OnboardingRepository {
   Future<OnboardingSummary?> submitRatings(Map<int, int> scoreByOutfitId);
 }
 
-// TODO(api): 서버가 붙으면 `ApiOnboardingRepository(ref.watch(apiClientProvider))`로 교체.
+/// `--dart-define=FAKE_ONBOARDING=true`로 실행하면 서버 없이 가짜 착장 8개로 02-0~02-9를 확인해요.
+const _useFakeOnboarding = bool.fromEnvironment('FAKE_ONBOARDING');
+
 final onboardingRepositoryProvider = Provider<OnboardingRepository>(
-  (ref) => FakeOnboardingRepository(),
+  (ref) => _useFakeOnboarding
+      ? FakeOnboardingRepository()
+      : ApiOnboardingRepository(ref.watch(apiClientProvider)),
 );
 
 /// 서버 온보딩 API를 부르는 구현.
@@ -26,14 +30,25 @@ class ApiOnboardingRepository implements OnboardingRepository {
 
   final ApiClient _api;
 
+  /// 응답: `{"items": [...], "level_labels": [{"level": 1, "label": "..."}]}`
   @override
   Future<OnboardingSet> fetchSet() async {
-    final outfits = await _api.getItems(
-      '/onboarding/outfits',
-      ReferenceOutfit.fromJson,
-    );
-    outfits.sort((a, b) => a.displayOrder.compareTo(b.displayOrder));
-    return OnboardingSet(outfits: outfits, levelLabels: kDefaultLevelLabels);
+    final body = await _api.get('/onboarding/outfits');
+    final outfits = ApiClient.parseItems(body, ReferenceOutfit.fromJson)
+      ..sort((a, b) => a.displayOrder.compareTo(b.displayOrder));
+    return OnboardingSet(outfits: outfits, levelLabels: _levelLabels(body));
+  }
+
+  /// 서버 문구가 없거나 형식이 다르면 기본 문구를 써요.
+  static Map<int, String> _levelLabels(Object? body) {
+    final raw = body is Map ? body['level_labels'] : null;
+    if (raw is! List || raw.isEmpty) return kDefaultLevelLabels;
+    return {
+      ...kDefaultLevelLabels,
+      for (final e in raw)
+        if (e is Map && e['level'] is int && e['label'] is String)
+          e['level'] as int: e['label'] as String,
+    };
   }
 
   @override

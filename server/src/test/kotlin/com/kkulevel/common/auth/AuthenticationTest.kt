@@ -150,10 +150,13 @@ class AuthenticationTest(
         ],
     )
     fun `이메일과 소셜 로그인 및 회원가입은 토큰 없이 열려 있다`(path: String) {
-        // 아직 로그인 API가 없어서 404예요. 401이 아니면 인증 없이 통과한 거예요
-        mockMvc.post(path).andExpect {
-            status { isNotFound() }
-        }
+        // 바디가 없거나(400) 경로가 없어도(404) 401만 아니면 인증 없이 통과한 거예요
+        val status =
+            mockMvc
+                .post(path)
+                .andReturn()
+                .response.status
+        assertThat(status).isNotEqualTo(401)
     }
 
     private fun expectInvalidToken(authorization: String) {

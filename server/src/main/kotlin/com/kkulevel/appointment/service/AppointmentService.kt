@@ -45,12 +45,16 @@ class AppointmentService(
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
-    /** 약속을 만들고 만든 사람도 참여자로 넣어요. 초대 코드는 응답에 들어 있어요. */
+    /**
+     * 약속을 만들고 만든 사람도 참여자로 넣어요. 초대 코드는 응답에 들어 있어요.
+     * 스케일이 없으면 409 `SCALE_REQUIRED`예요 (#17 제안).
+     */
     @Transactional
     fun create(
         userId: Long,
         request: CreateAppointmentRequest,
     ): AppointmentResponse {
+        requireScale(userId)
         val now = OffsetDateTime.now()
         val appointment =
             appointmentRepository.save(
@@ -151,7 +155,7 @@ class AppointmentService(
 
     /**
      * 초대 코드로 참여해요. 이미 참여 중이면 그대로 돌려주고, 거절했던 사람은 다시 참여해요.
-     * 레벨을 입력받는 중인 약속에만 들어갈 수 있어요.
+     * 레벨을 입력받는 중인 약속에만 들어갈 수 있고, 스케일이 없으면 409 `SCALE_REQUIRED`예요 (#17 제안).
      */
     @Transactional
     fun join(
@@ -163,13 +167,13 @@ class AppointmentService(
         if (me?.isJoined() == true) return toResponse(appointment, userId)
 
         requireCollecting(appointment)
+        requireScale(userId)
         val now = OffsetDateTime.now()
         if (me == null) {
             participantRepository.save(AppointmentParticipant.joined(appointment.id, userId, now))
         } else {
             me.join(now)
         }
-        // TODO(api): 스케일이 없는 사용자를 막을지 #17 결론에 맞춰 추가
         return toResponse(appointment, userId)
     }
 
@@ -224,6 +228,33 @@ class AppointmentService(
         return toResponse(appointment, userId, joined)
     }
 
+    /**
+     * 만든 사람이 제출한 사람만으로 결과를 내요 (10, C-2, #36). 응답의 `status`가 `resulted`로 와요.
+     * 제출하지 않은 사람은 결과 레벨 없이 끝나고 이후에는 제출할 수 없어요 (A-7). 결과 알림은 이 사람들에게도 가요.
+     *
+     * 제출한 사람이 2명보다 적으면 409예요 (#17 제안). 스케일이 없는 제출자가 있으면 `SCALE_NOT_FOUND`이고 약속은 그대로예요.
+     */
+    @Transactional
+    fun close(
+        userId: Long,
+        appointmentId: Long,
+    ): AppointmentResponse {
+        val appointment = getCreatedBy(appointmentId, userId)
+        requireCollecting(appointment)
+        val joined = findJoined(appointment.id)
+        val submittedCount = joined.count { it.isSubmitted() }
+        if (submittedCount < MIN_RESULT_PARTICIPANTS) {
+            throw ApiException(
+                ErrorCode.APPOINTMENT_TOO_FEW_SUBMISSIONS,
+                "$submittedCount submitted, at least $MIN_RESULT_PARTICIPANTS required",
+            )
+        }
+        if (!calculateResult(appointment, joined, OffsetDateTime.now())) {
+            throw ApiException(ErrorCode.SCALE_NOT_FOUND, "a participant of appointment $appointmentId has no scale")
+        }
+        return toResponse(appointment, userId, joined)
+    }
+
     /** 내 결과 레벨과 결과 계산에 들어간 인원이에요 (06). 다른 참여자의 결과 레벨은 담지 않아요 (A-9). */
     fun getResult(
         userId: Long,
@@ -271,10 +302,12 @@ class AppointmentService(
     }
 
     /**
-     * 시작 시각이 [startedAfter]와 [startedBefore] 사이이고 결과가 나온 약속(`resulted`·`done`)과,
+     * 결과가 나온 약속(`resulted`·`done`) 중 **시작 시각과 결과가 나온 시각 중 늦은 쪽**이 [startedAfter]와 [startedBefore] 사이인 약속과,
      * 그 약속에 참여 중인 사람 전원을 돌려줘요. feedback의 피드백 요청 스케줄러가 알림 보낼 대상을 찾을 때 써요 (#20).
      *
-     * 두 시각은 feedback이 정하고, 여기서는 `startedAfter <= starts_at < startedBefore`로만 걸러요.
+     * 두 시각은 feedback이 정하고, 여기서는 `startedAfter <= max(starts_at, resulted_at) < startedBefore`로만 걸러요.
+     * 보통은 결과가 약속 전에 나와서 시작 시각으로 걸러져요. 만든 사람이 약속이 지나고 며칠 뒤 결과를 내면(C-2, #36)
+     * 결과가 나온 시각으로 걸러져서, 요청이 빠지지 않고 결과가 나온 다음 날 보내져요 (#99).
      * [startedAfter]가 [startedBefore]보다 늦거나 같으면 빈 목록이에요.
      * 이미 요청을 보낸 약속은 feedback이 notify에 물어 걸러요.
      */
@@ -283,11 +316,7 @@ class AppointmentService(
         startedBefore: OffsetDateTime,
     ): List<FeedbackTarget> {
         val appointments =
-            appointmentRepository.findAllByStatusInAndStartsAtGreaterThanEqualAndStartsAtBeforeOrderByStartsAtAscIdAsc(
-                RESULTED_STATUSES,
-                startedAfter,
-                startedBefore,
-            )
+            appointmentRepository.findFeedbackTargets(RESULTED_STATUSES, startedAfter, startedBefore)
         if (appointments.isEmpty()) return emptyList()
 
         val userIdsByAppointment =
@@ -305,7 +334,7 @@ class AppointmentService(
 
     /**
      * [joined] 중 레벨을 낸 사람의 선택 레벨로 결과를 계산해 저장하고, [joined] 전원에게 결과 알림을 보내요 (C-3~C-7).
-     * 내지 않은 사람은 결과 레벨 없이 남아요. 만든 사람이 결과를 내는 경우(C-2, #36)도 이 메서드를 쓸 수 있어요.
+     * 내지 않은 사람은 결과 레벨 없이 남아요. 만든 사람이 결과를 낼 때(C-2, #36)도 이 메서드를 써요.
      *
      * 스케일이 없는 참여자가 있으면 계산하지 않고 false를 돌려줘요. 제출은 그대로 저장되고 약속은 `collecting`으로 남아요 (#17).
      * `computeCommonLevel`이 `SCALE_NOT_FOUND`를 던지게 두면, 잡더라도 이 트랜잭션이 rollback-only가 돼서 제출까지 취소돼요.
@@ -410,6 +439,17 @@ class AppointmentService(
         }
     }
 
+    /**
+     * 기준 착장 평가로 스케일이 생긴 사용자만 약속을 만들거나 새로 들어와요 (#17 제안).
+     * 스케일이 없는 참여자가 레벨을 내면 결과 계산이 실패해요 (C-8). 앱은 이 코드를 받으면 온보딩(02-0)으로 보내요.
+     * 스케일은 한 번 생기면 없어지지 않아서 제출할 때는 다시 확인하지 않아요.
+     */
+    private fun requireScale(userId: Long) {
+        if (!scaleService.hasScale(userId)) {
+            throw ApiException(ErrorCode.SCALE_REQUIRED, "user $userId has no scale")
+        }
+    }
+
     private fun countJoined(appointmentId: Long): Int =
         participantRepository.countByAppointmentIdAndStatus(appointmentId, ParticipantStatus.JOINED).toInt()
 
@@ -426,7 +466,7 @@ class AppointmentService(
         private const val INVITE_CODE_ATTEMPTS = 10
 
         /**
-         * 전원 제출로 결과를 낼 수 있는 최소 참여 인원이에요 (#17 제안).
+         * 결과를 낼 수 있는 최소 인원이에요 (#17 제안). 전원 제출이면 참여 중인 인원, 만든 사람이 낼 때는 제출한 인원으로 봐요.
          * 1명이면 만든 사람이 친구가 들어오기 전에 먼저 내는 순간 결과가 나와서 약속이 닫혀요.
          */
         private const val MIN_RESULT_PARTICIPANTS = 2

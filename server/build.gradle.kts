@@ -40,6 +40,8 @@ dependencies {
     implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.0")
     // 로그인·회원가입 요청 횟수 제한(common/auth/LoginRateLimitFilter). 토큰 버킷을 직접 짜지 않으려고 써요. 의존성 없는 core만
     implementation("com.bucket4j:bucket4j_jdk17-core:8.22.0")
+    // swagger-core는 Jackson 2로 스키마를 만들어요. Kotlin의 isMe 같은 Boolean 이름도 실제 JSON과 맞춰요
+    implementation("com.fasterxml.jackson.module:jackson-module-kotlin")
     // FCM 발송(notify)에만 써요. Firestore, Cloud Storage 클라이언트는 쓰지 않아서 뺐어요
     implementation("com.google.firebase:firebase-admin:9.11.0") {
         exclude(group = "com.google.cloud", module = "google-cloud-firestore")
@@ -82,4 +84,13 @@ ktlint {
 
 tasks.withType<Test> {
     useJUnitPlatform()
+}
+
+// 배포 이미지(server/Dockerfile)가 build/libs/app.jar 하나만 복사해요. 실행할 수 없는 plain jar는 만들지 않아요
+tasks.bootJar {
+    archiveFileName = "app.jar"
+}
+
+tasks.jar {
+    enabled = false
 }

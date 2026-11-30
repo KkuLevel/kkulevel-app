@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kkulevel/core/router/app_route.dart';
 import 'package:kkulevel/shared/appointment/appointment.dart';
@@ -6,6 +9,9 @@ import 'package:kkulevel/shared/widgets/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'appointment_test_app.dart';
+
+/// 공통 스케일 안내창 본문 (`showScaleRequiredDialog`).
+const _scaleDialogBody = '내 꾸밈 기준이 필요해요. 기준 착장 몇 개에 점수를 매기면 돼요.';
 
 void main() {
   group('04 약속 생성', () {
@@ -59,7 +65,9 @@ void main() {
 
       await tester.tap(find.widgetWithText(FilledButton, '약속 만들기'));
       await tester.pumpAndSettle();
+      // 07-B와 같은 공통 안내창이에요 (shared/widgets/scale_required_dialog.dart)
       expect(find.text('기준 착장 평가가 필요해요'), findsOneWidget);
+      expect(find.text(_scaleDialogBody), findsOneWidget);
       await tester.tap(find.text('평가하러 가기'));
       await tester.pumpAndSettle();
 
@@ -125,6 +133,7 @@ void main() {
       await tester.tap(find.text('참여하고 레벨 입력'));
       await tester.pumpAndSettle();
       expect(find.text('기준 착장 평가가 필요해요'), findsOneWidget);
+      expect(find.text(_scaleDialogBody), findsOneWidget);
       await tester.tap(find.text('나중에'));
       await tester.pumpAndSettle();
 
@@ -335,6 +344,98 @@ void main() {
 
       expect(find.text('일요일 브런치'), findsOneWidget);
       expect(find.text('토요일 성수 브런치'), findsNothing);
+    });
+
+    testWidgets('[공유]를 누르면 약속 이름·일시·장소·초대 코드와 입장 방법을 보낸다', (tester) async {
+      final sharer = FakeInviteSharer();
+      final app = await pumpAppointmentApp(
+        tester,
+        '/home/appointments/1',
+        inviteSharer: sharer,
+      );
+      final startsAt = (await app.repo.fetch(1)).startsAt;
+      final share = find.widgetWithText(OutlinedButton, '공유');
+
+      await tester.tap(share);
+      await tester.pumpAndSettle();
+
+      expect(sharer.texts, [
+        "[꾸레벨] '토요일 성수 브런치' 약속에 초대해요\n"
+            '일시: ${formatAppointmentDateTime(startsAt)}\n'
+            '장소: 성수역 3번 출구\n'
+            '초대 코드: K7Q2MX\n'
+            '꾸레벨 앱 홈 > + > 초대 코드로 입장에서 코드를 넣어 주세요',
+      ]);
+      // iPad에서 공유 창을 띄울 위치로 누른 버튼 영역을 넘겨요
+      expect(sharer.origins.single, tester.getRect(share));
+    });
+
+    testWidgets('장소가 없는 약속은 장소 줄 없이 보낸다', (tester) async {
+      final repo = FakeAppointmentRepository.sample();
+      final created = await repo.create(
+        title: '번개',
+        startsAt: DateTime(2026, 12, 1, 19),
+      );
+      final sharer = FakeInviteSharer();
+      await pumpAppointmentApp(
+        tester,
+        '/home/appointments/${created.id}',
+        repo: repo,
+        inviteSharer: sharer,
+      );
+
+      await tester.tap(find.widgetWithText(OutlinedButton, '공유'));
+      await tester.pumpAndSettle();
+
+      expect(sharer.texts.single, isNot(contains('장소')));
+      expect(sharer.texts.single, contains('초대 코드: ${created.inviteCode}'));
+    });
+
+    testWidgets('공유 시트가 떠 있는 동안에는 [공유]를 다시 누를 수 없다', (tester) async {
+      final pending = Completer<void>();
+      final sharer = FakeInviteSharer(pending: pending);
+      await pumpAppointmentApp(
+        tester,
+        '/home/appointments/1',
+        inviteSharer: sharer,
+      );
+      final share = find.widgetWithText(OutlinedButton, '공유');
+
+      await tester.tap(share);
+      await tester.pump();
+      expect(tester.widget<OutlinedButton>(share).onPressed, isNull);
+      await tester.tap(share, warnIfMissed: false);
+      await tester.pump();
+      expect(sharer.texts, hasLength(1));
+
+      pending.complete();
+      await tester.pumpAndSettle();
+      expect(tester.widget<OutlinedButton>(share).onPressed, isNotNull);
+    });
+
+    testWidgets('공유 시트를 열지 못하면 코드를 복사해서 보내라고 알린다', (tester) async {
+      final sharer = FakeInviteSharer(
+        error: PlatformException(code: 'share_failed'),
+      );
+      await pumpAppointmentApp(
+        tester,
+        '/home/appointments/1',
+        inviteSharer: sharer,
+      );
+      final share = find.widgetWithText(OutlinedButton, '공유');
+
+      await tester.tap(share);
+      await tester.pumpAndSettle();
+
+      expect(find.text('공유하지 못했어요. 코드를 복사해서 보내 주세요'), findsOneWidget);
+      expect(tester.widget<OutlinedButton>(share).onPressed, isNotNull);
+    });
+
+    testWidgets('입력받는 중이 아닌 약속에는 초대 코드와 [공유]가 없다', (tester) async {
+      await pumpAppointmentApp(tester, '/home/appointments/3');
+
+      expect(find.text('초대 코드'), findsNothing);
+      expect(find.widgetWithText(OutlinedButton, '공유'), findsNothing);
     });
   });
 }

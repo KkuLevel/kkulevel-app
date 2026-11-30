@@ -33,6 +33,7 @@ enum class ErrorCode(
     APPOINTMENT_ALREADY_CANCELLED(HttpStatus.CONFLICT, "appointment is already cancelled"),
     APPOINTMENT_ALREADY_JOINED(HttpStatus.CONFLICT, "already joined this appointment"),
     APPOINTMENT_NOT_RESULTED(HttpStatus.CONFLICT, "appointment result is not ready"),
+    APPOINTMENT_TOO_FEW_SUBMISSIONS(HttpStatus.CONFLICT, "too few participants have submitted levels"),
     INVITE_CODE_NOT_FOUND(HttpStatus.NOT_FOUND, "invite code not found"),
 
     // feedback
@@ -49,6 +50,7 @@ enum class ErrorCode(
     // scale
     SCALE_NOT_FITTABLE(HttpStatus.UNPROCESSABLE_CONTENT, "scale cannot be fitted"),
     SCALE_NOT_FOUND(HttpStatus.NOT_FOUND, "scale not found"),
+    SCALE_REQUIRED(HttpStatus.CONFLICT, "reference outfit rating is required first"),
     ;
 
     companion object {

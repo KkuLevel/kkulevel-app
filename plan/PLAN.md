@@ -79,9 +79,9 @@ Flutter 앱 ──HTTPS/JSON──▶ Spring Boot 앱 (server/, 기능 패키지
 
 - 서버는 Spring Boot 앱 하나예요. 담당은 기능 패키지로 나누고, 앱은 base URL 하나만 알면 돼요. 서버 개발 규칙은 [`server/docs/conventions.md`](../server/docs/conventions.md)에 있어요.
 - **(제안)** DB는 PostgreSQL 하나를 쓰고, **테이블마다 쓰기 담당 기능을 하나로** 정해요(§6의 `소유`). 다른 기능의 데이터가 필요하면 그 기능의 Service를 호출하는 게 원칙이에요.
-- **(제안)** 인증은 auth 기능이 JWT(access token)를 발급하고, 공통 필터가 모든 요청에서 검증해요. `sub` = `user_id`.
+- 인증은 **Spring Security + 서버 세션**(Spring Session JDBC)이에요. 로그인(이메일·카카오·구글)하면 auth 기능이 세션을 만들고 세션 ID를 `access_token`으로 줘요. 공통 보안 필터가 모든 요청에서 세션을 확인하고, 로그아웃·탈퇴는 바로 반영돼요. 계약은 [`docs/auth-contract.md`](../docs/auth-contract.md)에 있어요 (#78).
 - 기능 사이의 호출은 HTTP가 아니라 앱 안의 Service 메서드 호출이에요. 주고받는 값은 [`docs/internal-api.md`](../docs/internal-api.md)의 예시를 따라요.
-- VM에서는 Docker Compose로 Spring Boot 앱과 PostgreSQL 두 컨테이너를 띄워요. jar는 GitHub Actions에서 빌드해요. 현재 `server/`(FastAPI)와 GitHub Actions 배포(rsync + systemd)는 이 기준으로 바꿔야 해요.
+- VM에서는 Docker Compose로 proxy(Caddy, HTTPS)·Spring Boot 앱·PostgreSQL 세 컨테이너를 띄워요. jar는 GitHub Actions에서 빌드하고, 테스트와 보안 검사를 통과해야 배포해요.
 - 서버 뼈대는 이종원이 만들고, 스키마는 Flyway 마이그레이션으로 관리해요.
 
 ### API 공통 규칙 (제안)

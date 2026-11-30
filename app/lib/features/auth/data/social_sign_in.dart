@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'auth_user.dart';
+import 'sdk_social_sign_in.dart';
 
 /// 제공자 SDK 로그인으로 받은 값. 서버에 그대로 보내서 검증받아요.
 ///
@@ -19,21 +20,50 @@ class SocialSignInCancelled implements Exception {
   const SocialSignInCancelled();
 }
 
+/// 이 빌드에 제공자 키가 없어서 그 로그인을 쓸 수 없을 때 (`--dart-define`, 아래 [SocialKeys]).
+class SocialSignInUnavailable implements Exception {
+  const SocialSignInUnavailable(this.provider);
+
+  final SocialProvider provider;
+}
+
 /// 카카오·구글 SDK 로그인을 감싸요. 화면은 SDK를 직접 부르지 않아요.
 abstract interface class SocialSignIn {
-  /// 실패하면 [SocialSignInCancelled] 또는 다른 예외를 던져요.
+  /// 실패하면 [SocialSignInCancelled], [SocialSignInUnavailable] 또는 다른 예외를 던져요.
   Future<SocialCredential> signIn(SocialProvider provider);
 }
 
-// TODO(sdk): kakao_flutter_sdk_user, google_sign_in을 붙이면 실제 구현으로 교체.
-// - 카카오: OpenID Connect를 켜야 ID Token이 와요. 앱에는 네이티브 앱 키만 넣어요.
-// - 구글: `serverClientId`(웹 클라이언트 ID)를 넣어야 서버용 ID Token이 와요.
-// - nonce를 앱에서 만들면 `Random.secure()`를 써요.
+/// 제공자 키. 모두 앱에 들어가도 되는 공개 값이에요 (secret 아님). 빌드할 때 `--dart-define`으로 넣어요.
+///
+/// ```
+/// flutter run \
+///   --dart-define=KAKAO_NATIVE_APP_KEY=<카카오 네이티브 앱 키> \
+///   --dart-define=GOOGLE_SERVER_CLIENT_ID=<구글 웹 클라이언트 ID> \
+///   --dart-define=GOOGLE_IOS_CLIENT_ID=<구글 iOS 클라이언트 ID, iOS만>
+/// ```
+/// 카카오 키는 Android 매니페스트와 iOS URL scheme에도 들어가요 (`app/docs/social-login.md`).
+abstract final class SocialKeys {
+  static const kakaoNativeAppKey = String.fromEnvironment(
+    'KAKAO_NATIVE_APP_KEY',
+  );
+
+  /// 서버가 ID Token의 `aud`로 확인하는 값 (서버 env `GOOGLE_CLIENT_IDS`와 같아야 해요).
+  static const googleServerClientId = String.fromEnvironment(
+    'GOOGLE_SERVER_CLIENT_ID',
+  );
+  static const googleIosClientId = String.fromEnvironment(
+    'GOOGLE_IOS_CLIENT_ID',
+  );
+}
+
+/// `--dart-define=FAKE_AUTH=true`면 SDK 없이 가짜 ID Token을 써요 (가짜 auth repository와 같이).
+const _useFakeAuth = bool.fromEnvironment('FAKE_AUTH');
+
 final socialSignInProvider = Provider<SocialSignIn>(
-  (ref) => const FakeSocialSignIn(),
+  (ref) => _useFakeAuth ? const FakeSocialSignIn() : SdkSocialSignIn.platform(),
 );
 
-/// SDK를 붙이기 전까지 쓰는 가짜 구현. 항상 성공해요.
+/// SDK 없이 화면을 확인할 때 쓰는 가짜 구현. 항상 성공해요.
 class FakeSocialSignIn implements SocialSignIn {
   const FakeSocialSignIn();
 

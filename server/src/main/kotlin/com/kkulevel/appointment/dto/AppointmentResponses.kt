@@ -10,7 +10,7 @@ import java.time.OffsetDateTime
 // 레벨 값은 내 것(my_level)만 있고, 참여자 목록에는 제출 여부(submitted)만 있어요.
 
 private const val STATUS_DESCRIPTION =
-    "약속 상태. collecting: 레벨을 입력받는 중, resulted: 결과가 나옴, cancelled: 만든 사람이 취소함, done: 끝난 약속"
+    "약속 상태. collecting: 레벨을 입력받는 중, resulted: 결과가 나옴, cancelled: 만든 사람이 취소함, done: 끝난 약속 (지금은 이 값으로 바뀌지 않아요, #139)"
 
 /** `GET /appointments/{id}` 등 약속 하나를 돌려주는 응답 (05, 05-B, 10). */
 @Schema(description = "약속 하나 (05, 05-B, 10). 다른 참여자의 선택 레벨은 담지 않아요")

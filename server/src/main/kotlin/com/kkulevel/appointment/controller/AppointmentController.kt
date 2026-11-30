@@ -30,7 +30,10 @@ import org.springframework.web.bind.annotation.RestController
 class AppointmentController(
     private val appointmentService: AppointmentService,
 ) {
-    @Operation(summary = "약속 만들기", description = "만든 사람도 참여자가 되고, 응답의 invite_code를 공유해요.")
+    @Operation(
+        summary = "약속 만들기",
+        description = "만든 사람도 참여자가 되고, 응답의 invite_code를 공유해요. 기준 착장 평가(스케일)가 없으면 409 SCALE_REQUIRED예요.",
+    )
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     fun create(
@@ -51,7 +54,10 @@ class AppointmentController(
         @PathVariable id: Long,
     ): AppointmentResponse = appointmentService.get(userId, id)
 
-    @Operation(summary = "약속 수정", description = "만든 사람만. 수정 화면의 이름·일시·장소를 모두 보내요.")
+    @Operation(
+        summary = "약속 수정",
+        description = "만든 사람만. 수정 화면의 이름·일시·장소를 모두 보내요. 취소된 약속이면 409 APPOINTMENT_ALREADY_CANCELLED예요.",
+    )
     @PatchMapping("/{id}")
     fun update(
         @LoginUser userId: Long,
@@ -59,7 +65,7 @@ class AppointmentController(
         @Valid @RequestBody request: UpdateAppointmentRequest,
     ): AppointmentResponse = appointmentService.update(userId, id, request)
 
-    @Operation(summary = "약속 취소", description = "만든 사람만.")
+    @Operation(summary = "약속 취소", description = "만든 사람만. 이미 취소했으면 409 APPOINTMENT_ALREADY_CANCELLED예요.")
     @PostMapping("/{id}/cancel")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun cancel(
@@ -74,14 +80,25 @@ class AppointmentController(
         @PathVariable inviteCode: String,
     ): InvitePreviewResponse = appointmentService.getInvite(userId, inviteCode)
 
-    @Operation(summary = "초대 코드로 참여", description = "이미 참여 중이면 그대로 돌려줘요.")
+    @Operation(
+        summary = "초대 코드로 참여",
+        description =
+            "이미 참여 중이면 그대로 돌려줘요. 레벨을 입력받는 중인 약속이 아니면 409 APPOINTMENT_NOT_COLLECTING, " +
+                "기준 착장 평가(스케일)가 없으면 409 SCALE_REQUIRED예요. 상태 코드가 같아서 error.code로 나눠요. " +
+                "약속 상태를 먼저 봐서, 둘 다 해당하면 APPOINTMENT_NOT_COLLECTING이에요.",
+    )
     @PostMapping("/join")
     fun join(
         @LoginUser userId: Long,
         @Valid @RequestBody request: JoinAppointmentRequest,
     ): AppointmentResponse = appointmentService.join(userId, request.inviteCode)
 
-    @Operation(summary = "초대 거절", description = "미리보기에서 거절해요. 참여 중인 사람은 거절할 수 없어요.")
+    @Operation(
+        summary = "초대 거절",
+        description =
+            "미리보기에서 거절해요. 레벨을 입력받는 중인 약속이 아니면 409 APPOINTMENT_NOT_COLLECTING, " +
+                "이미 참여 중이면 409 APPOINTMENT_ALREADY_JOINED예요.",
+    )
     @PostMapping("/{id}/decline")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun decline(
@@ -91,7 +108,9 @@ class AppointmentController(
 
     @Operation(
         summary = "내 레벨 제출·수정",
-        description = "참여 중인 사람이 2명 이상이고 전원이 내면 바로 결과가 나와요. 결과가 나온 뒤에는 409예요.",
+        description =
+            "참여 중인 사람이 2명 이상이고 전원이 내면 바로 결과가 나와요. " +
+                "결과가 나왔거나 취소된 약속이면 409 APPOINTMENT_NOT_COLLECTING이에요.",
     )
     @PutMapping("/{id}/my-level")
     fun submitLevel(
@@ -102,7 +121,10 @@ class AppointmentController(
 
     @Operation(
         summary = "결과 내기",
-        description = "만든 사람만. 제출한 사람만으로 결과를 내요. 제출한 사람이 2명보다 적거나 collecting이 아니면 409예요.",
+        description =
+            "만든 사람만. 제출한 사람만으로 결과를 내요. 레벨을 입력받는 중이 아니면 409 APPOINTMENT_NOT_COLLECTING, " +
+                "제출한 사람이 2명보다 적으면 409 APPOINTMENT_TOO_FEW_SUBMISSIONS, " +
+                "제출한 사람 중 스케일이 없는 사람이 있으면 404 SCALE_NOT_FOUND이고 약속은 그대로예요.",
     )
     @PostMapping("/{id}/close")
     fun close(
@@ -110,7 +132,10 @@ class AppointmentController(
         @PathVariable id: Long,
     ): AppointmentResponse = appointmentService.close(userId, id)
 
-    @Operation(summary = "내 결과", description = "참여 중인 사람만. 내 결과 레벨과 계산에 들어간 인원이에요. 결과 전이면 409예요.")
+    @Operation(
+        summary = "내 결과",
+        description = "참여 중인 사람만. 내 결과 레벨과 계산에 들어간 인원이에요. 결과 전이면 409 APPOINTMENT_NOT_RESULTED예요.",
+    )
     @GetMapping("/{id}/result")
     fun getResult(
         @LoginUser userId: Long,

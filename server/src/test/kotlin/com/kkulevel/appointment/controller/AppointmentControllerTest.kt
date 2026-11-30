@@ -263,6 +263,11 @@ class AppointmentControllerTest(
             status { isConflict() }
             jsonPath("$.error.code") { value("APPOINTMENT_NOT_COLLECTING") }
         }
+        // 스케일이 없는 사람이어도 약속 상태를 먼저 봐요. SCALE_REQUIRED면 앱이 들어갈 수 없는 약속인데 온보딩으로 보내요
+        join(NO_SCALE, inviteCodeOf(id)).andExpect {
+            status { isConflict() }
+            jsonPath("$.error.code") { value("APPOINTMENT_NOT_COLLECTING") }
+        }
         post(FRIEND, "/appointments/$id/decline").andExpect { status { isConflict() } }
         get(CREATOR, "/appointments/$id").andExpect { jsonPath("$.my_level") { value(3) } }
     }

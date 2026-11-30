@@ -17,3 +17,5 @@
 ## 검증 기록
 - 인증 복구: flutter analyze 문제 없음, 전체 flutter test 201개 통과. 마이페이지 재평가 테스트가 API 기본값 변경으로 타임아웃되는 것을 확인한 뒤 FakeOnboardingRepository를 명시해 통과시켰어요.
 - PR #133 통합 전 기준: 전체 flutter test 195개 통과.
+
+- 독립 리뷰에서 FCM permission/getToken 예외가 가입 실패로 전달되는 경로를 확인했어요. 두 실패 테스트를 먼저 재현한 뒤 syncToken의 SDK 조회도 실패를 흡수하도록 바꿨어요. 최종 analyze 문제 없음, 전체 test 203개 통과.

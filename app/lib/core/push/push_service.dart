@@ -81,10 +81,15 @@ class PushService {
 
   /// 권한이 있고 로그인한 상태면 이 기기의 토큰을 서버에 등록해요. 실패해도 예외를 던지지 않아요.
   Future<void> syncToken() async {
-    if (!_messaging.isSupported) return;
-    if (await _messaging.permission() != PushPermission.granted) return;
-    final token = await _messaging.getToken();
-    if (token != null) await _register(token);
+    try {
+      if (!_messaging.isSupported) return;
+      if (await _messaging.permission() != PushPermission.granted) return;
+      final token = await _messaging.getToken();
+      if (token != null) await _register(token);
+    } on Object catch (e) {
+      // FCM 준비 실패로 이미 성공한 로그인·가입을 실패로 표시하지 않아요.
+      debugPrint('push: token sync failed (${e.runtimeType})');
+    }
   }
 
   /// 로그아웃할 때 토큰을 지우기 **전에** 불러요 (`DELETE /devices`에 인증이 필요해요).

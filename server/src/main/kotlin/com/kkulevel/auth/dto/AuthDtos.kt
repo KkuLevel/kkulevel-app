@@ -1,5 +1,6 @@
 package com.kkulevel.auth.dto
 
+import com.fasterxml.jackson.annotation.JsonIgnore
 import com.fasterxml.jackson.annotation.JsonProperty
 import com.kkulevel.auth.domain.LoginType
 import com.kkulevel.auth.domain.User
@@ -17,7 +18,7 @@ data class OAuthLoginRequest(
     val nonce: String? = null,
 )
 
-/** `POST /auth/signup` 요청 (01-B 이메일 가입). */
+/** `POST /auth/signup` 요청 (01-B 이메일 가입). 닉네임은 앞뒤 공백을 지운 뒤 2~10자인지 서비스에서 봐요. */
 data class SignupRequest(
     @field:NotBlank @field:Email @field:Size(max = 320)
     val email: String,
@@ -27,7 +28,17 @@ data class SignupRequest(
     val nickname: String,
     @field:AssertTrue(message = "terms must be agreed")
     val termsAgreed: Boolean,
-)
+) {
+    /** bcrypt는 72바이트까지만 받아요. 한글은 한 글자가 3바이트라 64자 안에서도 넘을 수 있어요 (넘으면 500이었어요) */
+    @get:JsonIgnore
+    @get:AssertTrue(message = "password must be at most $PASSWORD_MAX_BYTES bytes in UTF-8")
+    val isPasswordWithinBcryptLimit: Boolean
+        get() = password.toByteArray(Charsets.UTF_8).size <= PASSWORD_MAX_BYTES
+
+    companion object {
+        const val PASSWORD_MAX_BYTES = 72
+    }
+}
 
 /** `POST /auth/login` 요청 (01-A 이메일 로그인). */
 data class LoginRequest(

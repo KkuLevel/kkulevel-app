@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/router/app_route.dart';
@@ -10,13 +11,15 @@ import '../widgets/scale_summary_card.dart';
 /// 02-9 온보딩 완료 요약
 ///
 /// 요약값이 없으면(서버가 주지 않음) 카드 없이 완료 문구만 보여요.
-/// TODO(appointment): 초대 링크로 가입한 사람은 버튼을 [초대받은 약속 보기](→ 04-B)로 바꿔요.
+/// 초대 코드로 들어오다 온보딩으로 온 사람([pendingInviteCodeProvider])은 첫 버튼이
+/// [초대받은 약속 보기](→ 04-B, 코드 채워서)로 바뀌어요.
 class OnboardingDoneScreen extends ConsumerWidget {
   const OnboardingDoneScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final summary = ref.watch(onboardingSummaryProvider);
+    final inviteCode = ref.watch(pendingInviteCodeProvider);
     // 평가 화면으로 되돌아가지 않도록 시스템 뒤로 가기는 홈으로 보내요.
     return PopScope(
       canPop: false,
@@ -65,11 +68,23 @@ class OnboardingDoneScreen extends ConsumerWidget {
                 ),
                 child: Column(
                   children: [
-                    AppPrimaryButton(
-                      label: '첫 약속 만들기',
-                      onPressed: () =>
-                          context.goRoute(AppRoute.appointmentCreate),
-                    ),
+                    if (inviteCode != null)
+                      AppPrimaryButton(
+                        label: '초대받은 약속 보기',
+                        onPressed: () {
+                          ref.read(pendingInviteCodeProvider.notifier).clear();
+                          context.goNamed(
+                            AppRoute.appointmentJoin.name,
+                            queryParameters: {'code': inviteCode},
+                          );
+                        },
+                      )
+                    else
+                      AppPrimaryButton(
+                        label: '첫 약속 만들기',
+                        onPressed: () =>
+                            context.goRoute(AppRoute.appointmentCreate),
+                      ),
                     const SizedBox(height: AppSpacing.xs),
                     TextButton(
                       onPressed: () => context.goRoute(AppRoute.home),

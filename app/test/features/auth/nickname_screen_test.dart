@@ -24,6 +24,13 @@ class _RecordingAuthRepository implements AuthRepository {
   ) => throw UnimplementedError();
 
   @override
+  Future<AuthResult> signup({
+    required String email,
+    required String password,
+    required String nickname,
+  }) => throw UnimplementedError();
+
+  @override
   Future<AuthUser> updateNickname(String nickname) async {
     nicknames.add(nickname);
     return AuthUser(id: 2, nickname: nickname, onboarded: false);

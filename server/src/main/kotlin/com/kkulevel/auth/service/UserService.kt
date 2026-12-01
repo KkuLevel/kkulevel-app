@@ -42,6 +42,21 @@ class UserService(
         return toResponse(user)
     }
 
+    /**
+     * 다른 기능이 참여자 닉네임을 한 번에 받을 때 써요 (internal-api §7, appointment의 초대 미리보기·지난 약속).
+     * - 닉네임이 없는 사용자(소셜로 가입하고 01-C 전)는 결과에서 빠져요.
+     * - 탈퇴한 사용자는 닉네임을 남겨 두므로 결과에 들어가요. 지난 약속 기록에 보여요.
+     * - 없는 id와 중복 id는 무시해요. 빈 입력이면 빈 Map이에요.
+     */
+    @Transactional(readOnly = true)
+    fun findNicknames(userIds: Collection<Long>): Map<Long, String> {
+        if (userIds.isEmpty()) return emptyMap()
+        return userRepository
+            .findAllById(userIds.toSet())
+            .mapNotNull { user -> user.nickname?.let { user.id to it } }
+            .toMap()
+    }
+
     /** 탈퇴해요. 이 사용자의 모든 세션을 지워서 다른 기기에서도 바로 로그아웃돼요. */
     fun withdraw(userId: Long) {
         activeUser(userId).withdraw(OffsetDateTime.now())

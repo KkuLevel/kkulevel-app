@@ -9,7 +9,7 @@
 
 ```
 인터넷 ──443──▶ proxy (Caddy, IP 인증서) ──edge──▶ app (Spring Boot, distroless, nonroot)
-                                                     └──data(internal)──▶ postgres 18
+                                                     └──data(internal)──▶ postgres 18 ◀──127.0.0.1:5432── VM (SSH 터널)
 ```
 
 ## 처음 한 번 VM에서 할 일 (`deploy` 계정)
@@ -42,3 +42,32 @@ docker compose exec postgres pg_dump -U postgres kkulevel > ~/backup-$(date +%F)
 
 - TLS: Caddy가 공인 IP로 Let's Encrypt 인증서(shortlived, 약 6일)를 받고 갱신해요. 처음 발급이 안 되면 `docker compose logs proxy`를 봐요. 80·443이 VPC 방화벽에서 열려 있어야 해요 (이미 열려 있음).
 - 밖으로 열린 포트는 80(→ 443), 443뿐이에요. `/actuator/*`(health 빼고)와 Swagger는 Caddy에서 막고, prod 프로필에서도 꺼요.
+- postgres는 VM 안(`127.0.0.1:5432`)에만 열려 있어요. VPC 방화벽이 5432를 막아서 밖에서는 닿지 않고, DB 도구는 SSH 터널로 붙어요 (아래).
+
+## DB 도구로 보기 (DataGrip)
+
+평소에는 읽기 전용 계정 `kkulevel_readonly`로 봐요. 행 조회만 되고, 세션 테이블(`spring_session*`)은 읽을 수 없어요. 세션 ID가 곧 앱의 `access_token`이라서예요.
+
+### 읽기 전용 계정 만들기 (VM에서 한 번)
+
+```bash
+cd /opt/kkulevel/infra
+docker compose exec -T postgres psql -U postgres -d kkulevel < postgres/admin/create-readonly-user.sql
+docker compose exec postgres psql -U postgres -d kkulevel -c '\password kkulevel_readonly'   # 비밀번호를 물어봐요
+```
+
+- 다시 실행해도 괜찮아요. 비밀번호는 이 레포에 남기지 말고 각자 비밀번호 관리자에 둬요.
+- 앞으로 마이그레이션이 만드는 테이블도 자동으로 읽을 수 있어요.
+
+### DataGrip 연결
+
+| 탭 | 항목 | 값 |
+|---|---|---|
+| General | Host / Port | `127.0.0.1` / `5432` |
+| General | Database | `kkulevel` |
+| General | User | `kkulevel_readonly` |
+| SSH/SSL | Use SSH tunnel | 켬. Host는 VM 공인 IP, Port 22 |
+| SSH/SSL | Username / Key | GCP OS Login 사용자 이름과 내 SSH 개인 키 |
+
+- OS Login 키는 내 PC에서 `gcloud compute os-login ssh-keys add --key-file=~/.ssh/id_ed25519.pub`로 등록하고, 사용자 이름은 `gcloud compute os-login describe-profile`로 봐요. 프로젝트에서 `roles/compute.osAdminLogin`(또는 `osLogin`)을 받아야 해요.
+- 데이터를 꼭 고쳐야 하면 `kkulevel_app`으로 붙되, 그 전에 백업을 확인하고 행만 고쳐요. 테이블 구조는 마이그레이션으로만 바꿔요 (`server/docs/conventions.md` §6). 직접 바꾸면 다음 배포에서 앱의 스키마 검증이 실패해요.

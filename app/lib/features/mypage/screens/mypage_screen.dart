@@ -8,7 +8,7 @@ import '../../../core/api/api_providers.dart';
 import '../../../core/router/app_route.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/widgets.dart';
-import '../data/level_photo.dart';
+import '../../../shared/photo/level_photo.dart';
 import '../providers/my_photos_provider.dart';
 import '../widgets/level_photo_row.dart';
 import '../widgets/photo_thumb.dart';
@@ -56,8 +56,11 @@ class MypageScreen extends ConsumerWidget {
             const SizedBox(height: AppSpacing.xxxl),
             AppSecondaryButton(
               label: '기준 레벨 다시 매기기',
-              // TODO(onboarding): #28 리뷰대로 다시 매기기가 끝나면 08-A로 돌아오게 맞추기
-              onPressed: () => context.pushRoute(AppRoute.onboardingRate),
+              // #28의 재평가 진입 계약. 완료 후 02-9 대신 이 화면으로 돌아와요.
+              onPressed: () => context.pushNamed(
+                AppRoute.onboardingRate.name,
+                queryParameters: {'from': 'mypage'},
+              ),
             ),
             const SizedBox(height: AppSpacing.m),
             TextButton(

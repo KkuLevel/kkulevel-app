@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_theme.dart';
-import '../data/level_photo.dart';
+import '../../../shared/photo/level_photo.dart';
 import '../providers/my_photos_provider.dart';
 import 'photo_thumb.dart';
 

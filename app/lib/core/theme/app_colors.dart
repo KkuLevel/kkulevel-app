@@ -19,6 +19,9 @@ abstract final class AppColors {
   /// 태그 칩 배경 (02 `#셔츠` 칩).
   static const chipBackground = Color(0xFFF2F2F2);
 
+  /// 안내 카드 배경 (02-9 스케일 요약 카드).
+  static const surfaceSubtle = Color(0xFFF7F7F7);
+
   // ── 텍스트 ─────────────────────────────────────────
   /// 제목, 본문, 카드 제목.
   static const textPrimary = Color(0xFF1A1A1A);

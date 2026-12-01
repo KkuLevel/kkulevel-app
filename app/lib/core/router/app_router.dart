@@ -9,6 +9,7 @@ import '../../features/appointment/screens/level_input_screen.dart';
 import '../../features/appointment/screens/level_waiting_screen.dart';
 import '../../features/appointment/screens/result_screen.dart';
 import '../../features/auth/screens/login_screen.dart';
+import '../../features/auth/screens/nickname_screen.dart';
 import '../../features/auth/screens/signup_screen.dart';
 import '../../features/dev/screens/dev_menu_screen.dart';
 import '../../features/dev/screens/widget_demo_screen.dart';
@@ -38,6 +39,7 @@ final routerProvider = Provider<GoRouter>((ref) {
 /// ```
 /// /login                                     01-A
 ///   signup                                   01-B
+///   nickname                                 01-C
 /// /onboarding                                02-0
 ///   rate                                     02
 ///   done                                     02-9
@@ -75,13 +77,24 @@ GoRouter createRouter({String initialLocation = '/login'}) {
       _route(
         AppRoute.login,
         (_) => const LoginScreen(),
-        routes: [_route(AppRoute.signup, (_) => const SignupScreen())],
+        routes: [
+          _route(AppRoute.signup, (_) => const SignupScreen()),
+          _route(AppRoute.nickname, (_) => const NicknameScreen()),
+        ],
       ),
       _route(
         AppRoute.onboardingIntro,
         (_) => const OnboardingIntroScreen(),
         routes: [
-          _route(AppRoute.onboardingRate, (_) => const OnboardingRateScreen()),
+          _route(
+            AppRoute.onboardingRate,
+            (s) => OnboardingRateScreen(
+              // 08-A [기준 레벨 다시 매기기]는 ?from=mypage로 들어와요
+              fromMypage:
+                  s.uri.queryParameters['from'] ==
+                  OnboardingRateScreen.fromMypageQuery,
+            ),
+          ),
           _route(AppRoute.onboardingDone, (_) => const OnboardingDoneScreen()),
         ],
       ),
@@ -152,20 +165,23 @@ GoRouter createRouter({String initialLocation = '/login'}) {
                     AppRoute.photoManage,
                     (s) => PhotoManageScreen(photoId: _query(s, 'id')),
                     routes: [
-                      // ?level=3 (빈 칸의 레벨), ?replace=7 (바꿀 사진)
+                      // ?level=3 (빈 칸의 레벨), ?replace=7 (바꿀 사진),
+                      // ?pop_on_save=1 (06처럼 push로 열어 저장 뒤 그 화면으로 돌아감)
                       route(
                         AppRoute.photoSource,
                         (s) => PhotoSourceScreen(
                           level: _query(s, 'level'),
                           replaceId: _query(s, 'replace'),
+                          popOnSave: _flag(s, 'pop_on_save'),
                         ),
                       ),
-                      // ?path=...&level=3 (08-C에서 고른 파일)
+                      // ?path=...&level=3 (08-C에서 고른 파일), ?pop_on_save=1 (08-C와 같아요)
                       route(
                         AppRoute.photoRegister,
                         (s) => PhotoRegisterScreen(
                           filePath: s.uri.queryParameters['path'],
                           initialLevel: _query(s, 'level') ?? 3,
+                          popOnSave: _flag(s, 'pop_on_save'),
                         ),
                       ),
                     ],
@@ -200,6 +216,9 @@ GoRoute _route(
 
 int? _query(GoRouterState state, String key) =>
     int.tryParse(state.uri.queryParameters[key] ?? '');
+
+bool _flag(GoRouterState state, String key) =>
+    state.uri.queryParameters[key] == '1';
 
 int _id(GoRouterState state) =>
     int.tryParse(state.pathParameters['appointmentId'] ?? '') ?? 0;

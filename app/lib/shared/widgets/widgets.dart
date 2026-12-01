@@ -8,3 +8,4 @@ export 'app_tab_bar.dart';
 export 'app_text_field.dart';
 export 'level_slider.dart';
 export 'placeholder_screen.dart';
+export 'scale_required_dialog.dart';

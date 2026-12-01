@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_theme.dart';
-import '../data/feedback_answer.dart';
+import '../../../shared/feedback/feedback_answer.dart';
 
 /// 07-B 선택지 카드 (Figma `Option/더 꾸몄어` 등).
 ///

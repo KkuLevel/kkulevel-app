@@ -7,6 +7,8 @@
 > 이 문서에 나오는 공통 클래스(`ApiException`, `ErrorCode`, `@LoginUser`, `ItemsResponse`)는 #11의 뼈대에 있어요. 뼈대는 이종원이 만들었어요.
 > 고칠 점이 있으면 PR 리뷰나 Issue로 의견 주세요.
 
+> 기능 간 호출 계약과 구현 상태는 [`docs/internal-api.md`](../../docs/internal-api.md)에 정리해요. #20의 스케줄러·조회 조건 수정안은 2026-11-29 12:53:43 KST까지 추가 반대 의견이 없어 협업 규칙에 따라 확정으로 반영했어요.
+
 ## 0. 시작하기
 
 | 항목 | 값 |
@@ -53,13 +55,13 @@ Initializr 결과에 더한 것:
 
 ```sh
 cd server
-cp .env.example .env                           # 처음 한 번. JWT_SECRET을 채워요
+cp .env.example .env                           # 처음 한 번. 값을 채워요
 docker compose -f compose.local.yml up -d      # 로컬 PostgreSQL
 ./gradlew bootRun     # 로컬 실행 (local 프로필, server/.env를 읽어요)
 ./gradlew check       # 린트 + 테스트. PR을 올리기 전에 통과해야 해요
 ```
 
-API 문서는 앱을 띄운 뒤 `http://localhost:8080/swagger-ui.html`에서 봐요.
+앱↔서버 API 명세는 별도 수기 명세서 대신 **springdoc OpenAPI**로 관리해요 (#20 5번). 앱을 띄운 뒤 `http://localhost:8080/swagger-ui.html`에서 보고, OpenAPI JSON은 `/v3/api-docs`에서 확인해요. 기능 간 Service 호출 계약은 [`docs/internal-api.md`](../../docs/internal-api.md)에 적어요.
 
 ## 1. 패키지 구조
 
@@ -71,7 +73,7 @@ server/src/main/kotlin/com/kkulevel/
 ├── KkulevelApplication.kt
 ├── common/                 # 모든 기능이 쓰는 기반
 │   ├── config/             #   Security, OpenAPI, 환경 변수(KkulevelProperties)
-│   ├── auth/               #   JWT 검증, @LoginUser
+│   ├── auth/               #   로그인 세션(발급·폐기, Bearer 헤더), @LoginUser
 │   ├── dto/                #   ItemsResponse
 │   └── error/              #   ApiException, ErrorCode, 전역 예외 처리
 └── <기능>/
@@ -113,7 +115,7 @@ appointment/
 
 | 기능 패키지 | 맡는 것 | 쓰기 담당 테이블 (PLAN §6) | 담당 |
 |---|---|---|---|
-| `auth` | 가입, 로그인, 토큰 발급, 내 정보 | `users` | 김준엽 |
+| `auth` | 가입, 로그인, 세션 발급·폐기, 내 정보 | `users`, `spring_session` | 김준엽 |
 | `onboarding` | 기준 착장 조회, 평가 저장 | `reference_outfits`, `onboarding_ratings`, `level_labels` | 김준엽 |
 | `appointment` | 약속 CRUD, 초대 코드, 레벨 입력, 결과 | `appointments`, `appointment_participants` | 최서준 |
 | `scale` | 스케일 학습, 공통 레벨 계산, 피드백 보정 | `user_scales` | 이종원 |
@@ -145,6 +147,8 @@ appointment/
 
 엔티티를 그대로 응답으로 내보내지 않아요. 응답에 넣을 필드만 DTO에 적어요.
 
+요청·응답 DTO와 필드에 `@Schema`로 의미를 설명해요. 범위·단위, null이 되는 조건, 비공개로 제외하는 값처럼 앱 담당자가 알아야 할 내용을 적어요. Kotlin 프로퍼티에는 `@field:Schema`를 사용해요. 예: `@field:Schema(description = "내 결과 레벨(1~5). 결과가 없으면 null")`. 검증은 기존 Validation 애너테이션으로 처리하고 문서 설명과 실제 동작을 함께 맞춰요.
+
 ```kotlin
 data class AppointmentResponse(
     val id: Long,
@@ -169,6 +173,8 @@ data class SubmitLevelRequest(
 ### ② Controller · `appointment/controller/AppointmentController.kt`
 
 Controller는 요청을 받아 Service에 넘기고 DTO를 돌려주기만 해요. 로직과 Repository 호출은 넣지 않아요.
+
+각 엔드포인트 메서드에 `@Operation(summary = "...", description = "...")`을 붙여 목적과 동작 조건을 설명해요. 인증·권한, 상태에 따른 실패, 제출 후 상태 변화처럼 메서드 이름만으로 알 수 없는 조건도 적어요. API 동작이나 DTO를 바꾸면 같은 PR에서 `@Operation`·`@Schema`를 갱신하고 Swagger UI에 실제 필드·설명이 나오는지 확인해요.
 
 ```kotlin
 @RestController
@@ -214,6 +220,11 @@ class AppointmentService(
 
 - 클래스에 `@Transactional(readOnly = true)`를 걸고, 값을 바꾸는 메서드에만 `@Transactional`을 다시 붙여요.
 - 권한 확인(이 약속의 참여자인지 등)은 Service에서 해요.
+- 같은 트랜잭션에 참여한 Service가 런타임 예외를 던지면 호출자가 잡아도 rollback-only가 되어 커밋이 실패할 수 있어요. 결과 계산은 `ScaleService.hasScale`로 먼저 확인하고, 피드백의 `applyFeedback` 실패는 저장까지 함께 롤백해요 (internal-api §2·§4).
+- 알림은 호출한 쪽의 트랜잭션 안에서 `NotifyService.send(userIds, appointmentId, content)`를 불러요 (#16·#19). `content`는 `NotificationContent`의 상황별 타입을 쓰고, 문구·화면 매핑은 notify가 정해요.
+- notify는 같은 트랜잭션에서 `notifications`를 저장하고 `TransactionSynchronization.afterCommit`에서 FCM을 동기로 보내요. 롤백되면 기록과 푸시 모두 남지 않아요. 외부 트랜잭션이 없으면 `send`가 자체 트랜잭션을 열고 커밋 직후 발송해요.
+- FCM 발송 실패는 notify가 잡아 로그로 남기고 호출자에게 전파하지 않아요. 알림 기록의 DB 저장 실패는 전파될 수 있어요. `send`는 `Unit`을 반환하며 커밋 후 발송 결과를 반환하지 않아요.
+- 피드백 저장과 `ScaleService.applyFeedback`은 한 트랜잭션으로 묶어요 (#18). 중복은 feedback의 `UQ(appointment_id, user_id)`로 막고 `FEEDBACK_ALREADY_SUBMITTED`(409)를 반환해요. 보정이 실패하면 저장도 롤백해요.
 
 ### ④ 테스트
 
@@ -254,6 +265,10 @@ PLAN §5의 공통 규칙을 서버에서는 이렇게 지켜요. 앱의 `ApiCli
 
 API를 추가하거나 바꾸면 앱 담당자가 알 수 있게 PR 설명에 요청·응답 예시를 적어요. API 문서(OpenAPI)는 코드에서 자동으로 만들어요.
 
+API 문서의 DTO 필드도 실제 JSON과 같은 `snake_case`예요. 현재 springdoc 3.2.0의 swagger-core는 문서 생성에 Jackson 2를 쓰고, 실제 응답은 Spring Boot의 Jackson 3를 써요.
+`OpenApiConfig.snakeCaseModelResolver`는 Swagger mapper의 **복사본**에 `SNAKE_CASE`와 Jackson 2 Kotlin 모듈을 적용해요. Kotlin 모듈은 `isMe` 같은 Boolean 필드가 실제 JSON과 같은 `is_me`로 문서화되게 해요.
+필드 이름 정책을 바꾸면 `application.yml`의 `spring.jackson.property-naming-strategy`와 이 resolver를 함께 수정해요. DTO마다 문서 전용 `@JsonNaming`을 붙이거나 전역 Swagger mapper를 직접 바꾸지 않아요.
+
 ## 4. 에러 처리
 
 모든 에러 응답은 한 가지 형식이에요.
@@ -284,9 +299,11 @@ API를 추가하거나 바꾸면 앱 담당자가 알 수 있게 PR 설명에 �
 
 ## 5. 인증과 권한
 
-- `/auth/**`, `/actuator/health`, Swagger 경로(`/swagger-ui/**`, `/v3/api-docs/**`)를 뺀 모든 API는 토큰이 필요해요. 새 API는 기본적으로 인증이 걸려요.
-- 토큰은 `auth` 기능만 발급해요. HS256으로 서명하고, `sub`는 `user_id`(숫자), `exp`는 꼭 넣어요. 서명 키는 `common/auth/JwtConfig.kt`의 `jwtSecretKey` 빈을 그대로 써요.
-- 토큰이 없거나, 서명이 다르거나, 만료됐거나, `exp`가 없거나, `sub`가 숫자가 아니면 401(`UNAUTHORIZED`)이에요.
+- 이메일 로그인(`/auth/login`)·회원가입(`/auth/signup`), 소셜 로그인(`/auth/oauth/**`), `/actuator/health`, Swagger 경로(`/swagger-ui/**`, `/v3/api-docs/**`)를 뺀 모든 API는 토큰이 필요해요. 새 API는 기본적으로 인증이 걸려요. 로그아웃처럼 로그인한 사람이 부르는 `/auth` API도 인증이 필요해요.
+- 토큰은 **서버 세션 ID**예요 (Spring Session JDBC, `spring_session` 테이블). 앱은 로그인 응답의 `access_token`을 `Authorization: Bearer <access_token>`으로 보내요. 쿠키는 쓰지 않아요.
+- 세션은 `auth` 기능만 만들고 지워요. `common/auth/SessionTokenService`의 `issue(userId)`(로그인), `revoke(sessionId)`(로그아웃), `revokeAll(userId)`(탈퇴)를 써요. 로그인할 때마다 새 세션을 만들어요.
+- 세션은 14일 동안 쓰지 않거나(`spring.session.timeout`), 로그인한 지 30일이 지나면(`kkulevel.session.absolute-timeout`) 끝나요.
+- 토큰이 없거나, 없는·만료된·폐기된 세션이거나, 헤더 형식이 틀리면 401(`UNAUTHORIZED`)이에요.
 - 로그인한 사용자는 Controller 파라미터 `@LoginUser userId: Long`으로 받아요. **요청 본문이나 쿼리로 받은 `user_id`를 믿지 않아요.**
 - "내 것인지", "이 약속의 참여자인지"는 Service에서 확인하고, 아니면 403을 내요.
 - **다른 참여자의 `selected_level`은 어떤 응답에도 넣지 않아요** (PLAN §3). 화면에서 숨기는 걸로는 부족해서 응답 DTO에 필드를 두지 않는 방식으로 막아요. 참여자 목록 DTO에는 제출 여부(`submitted`)만 넣어요.
@@ -346,8 +363,7 @@ class LevelPhoto(
 
 | 환경 변수 | 용도 |
 |---|---|
-| `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | PostgreSQL 접속 |
-| `JWT_SECRET` | 토큰 서명 |
+| `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | PostgreSQL 접속 (로그인 세션도 여기에 저장해요) |
 | `FCM_CREDENTIALS_PATH` | Firebase 서비스 계정 키 파일 위치 |
 | `PHOTO_DIR` | 사진 저장 폴더 |
 
@@ -378,7 +394,7 @@ class LevelPhoto(
   ```
 
 - API 테스트의 DB는 H2가 아니라 **실제 PostgreSQL**(Testcontainers)을 써요. `CHECK` 제약, `timestamptz`, Flyway 마이그레이션이 VM과 똑같이 동작해야 해서예요. 컨테이너 설정은 뼈대의 공통 테스트 설정 하나에 두고, 테스트마다 따로 띄우지 않아요.
-- API 테스트 클래스에는 `@IntegrationTest`(`src/test/kotlin/com/kkulevel/support/`)만 붙여요. 앱, MockMvc, PostgreSQL 컨테이너를 모든 테스트가 같이 써요. 인증이 필요한 API는 `TestTokens.bearer(userId)`로 토큰을 만들어 `Authorization` 헤더에 넣어요.
+- API 테스트 클래스에는 `@IntegrationTest`(`src/test/kotlin/com/kkulevel/support/`)만 붙여요. 앱, MockMvc, PostgreSQL 컨테이너를 모든 테스트가 같이 써요. 인증이 필요한 API는 `TestTokens.bearer(userId)`로 토큰을 만들어 `Authorization` 헤더에 넣어요. 실제 로그인과 같은 방식으로 그 사용자의 세션을 만들어 줘요.
 
   ```kotlin
   @IntegrationTest

@@ -9,6 +9,7 @@ import '../../../shared/appointment/appointment.dart';
 import '../../../shared/appointment/appointment_providers.dart';
 import '../../../shared/appointment/appointment_repository.dart';
 import '../../../shared/widgets/widgets.dart';
+import '../data/invite_sharer.dart';
 import '../widgets/appointment_form.dart';
 import '../widgets/appointment_parts.dart';
 import '../widgets/appointment_texts.dart';
@@ -147,7 +148,7 @@ class _Content extends ConsumerWidget {
                 if (notice != null) InfoRow(label: '상태', value: notice),
                 if (a.isCollecting) ...[
                   const SizedBox(height: AppSpacing.xxl),
-                  _InviteCodeCard(code: a.inviteCode),
+                  _InviteCodeCard(appointment: a),
                 ],
                 const SizedBox(height: AppSpacing.xxl),
                 Row(
@@ -307,10 +308,13 @@ class _CloseResultButtonState extends ConsumerState<_CloseResultButton> {
       ),
     );
     if (ok != true || !mounted) return;
+    // 응답 전에 상세 화면을 떠나도 앱의 약속 상태는 갱신해요.
+    final container = ProviderScope.containerOf(context);
     setState(() => _closing = true);
     try {
       await ref.read(appointmentRepositoryProvider).close(a.id);
-      refreshAppointments(ref, id: a.id);
+      container.invalidate(myAppointmentsProvider);
+      container.invalidate(appointmentProvider(a.id));
       if (mounted) {
         context.pushRoute(
           AppRoute.result,
@@ -320,7 +324,8 @@ class _CloseResultButtonState extends ConsumerState<_CloseResultButton> {
     } on ApiException catch (e) {
       // 10을 연 뒤 다른 참여자가 마지막으로 내서 자동으로 결과가 나왔으면 409 APPOINTMENT_NOT_COLLECTING이 와요.
       // 다시 불러서 10이 [결과 보기]로 바뀌게 해요
-      refreshAppointments(ref, id: a.id);
+      container.invalidate(myAppointmentsProvider);
+      container.invalidate(appointmentProvider(a.id));
       if (mounted) showAppointmentMessage(context, appointmentErrorText(e));
     } finally {
       if (mounted) setState(() => _closing = false);
@@ -328,48 +333,84 @@ class _CloseResultButtonState extends ConsumerState<_CloseResultButton> {
   }
 }
 
-/// 초대 코드 + [복사]. 링크 공유는 확장 범위라 코드만 보내요.
-class _InviteCodeCard extends StatelessWidget {
-  const _InviteCodeCard({required this.code});
+/// 초대 코드 + [복사]·[공유]. [공유]는 OS 공유 시트(카톡 등)로 약속 정보와 코드를 보내요 (#101).
+/// 링크 공유는 확장 범위라 코드만 보내요 (N-2).
+class _InviteCodeCard extends ConsumerStatefulWidget {
+  const _InviteCodeCard({required this.appointment});
 
-  final String code;
+  final AppointmentDetail appointment;
+
+  @override
+  ConsumerState<_InviteCodeCard> createState() => _InviteCodeCardState();
+}
+
+class _InviteCodeCardState extends ConsumerState<_InviteCodeCard> {
+  /// 공유 시트가 떠 있는 동안 다시 누르지 못하게 해요. Android는 앞 공유가 끝나기 전에 또 열면 실패해요
+  bool _sharing = false;
 
   @override
   Widget build(BuildContext context) {
+    final code = widget.appointment.inviteCode;
     return AppCard(
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('초대 코드', style: AppTextStyles.label),
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  code,
-                  style: AppTextStyles.title.copyWith(letterSpacing: 2),
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                const Text(
-                  '코드를 보내면 홈 > + > 초대 코드로 입장에서 들어올 수 있어요',
-                  style: AppTextStyles.helper,
-                ),
-              ],
-            ),
+          const Text('초대 코드', style: AppTextStyles.label),
+          const SizedBox(height: AppSpacing.xs),
+          Text(code, style: AppTextStyles.title.copyWith(letterSpacing: 2)),
+          const SizedBox(height: AppSpacing.xs),
+          const Text(
+            '코드를 보내면 홈 > + > 초대 코드로 입장에서 들어올 수 있어요',
+            style: AppTextStyles.helper,
           ),
-          const SizedBox(width: AppSpacing.m),
-          OutlinedButton(
-            onPressed: () async {
-              await Clipboard.setData(ClipboardData(text: code));
-              if (context.mounted) {
-                showAppointmentMessage(context, '초대 코드를 복사했어요');
-              }
-            },
-            child: const Text('복사'),
+          const SizedBox(height: AppSpacing.l),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () async {
+                    await Clipboard.setData(ClipboardData(text: code));
+                    if (context.mounted) {
+                      showAppointmentMessage(context, '초대 코드를 복사했어요');
+                    }
+                  },
+                  child: const Text('복사'),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.m),
+              Expanded(
+                // iPad는 공유 창을 누른 버튼 옆에 띄워서 버튼 위치가 필요해요
+                child: Builder(
+                  builder: (buttonContext) => OutlinedButton(
+                    onPressed: _sharing ? null : () => _share(buttonContext),
+                    child: const Text('공유'),
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),
     );
+  }
+
+  Future<void> _share(BuildContext buttonContext) async {
+    final box = buttonContext.findRenderObject() as RenderBox?;
+    final origin = box == null
+        ? null
+        : box.localToGlobal(Offset.zero) & box.size;
+    setState(() => _sharing = true);
+    try {
+      await ref
+          .read(inviteSharerProvider)
+          .share(inviteShareText(widget.appointment), origin: origin);
+    } on Exception {
+      if (mounted) {
+        showAppointmentMessage(context, '공유하지 못했어요. 코드를 복사해서 보내 주세요');
+      }
+    } finally {
+      if (mounted) setState(() => _sharing = false);
+    }
   }
 }
 

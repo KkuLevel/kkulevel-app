@@ -194,48 +194,34 @@ void main() {
       expect(unauthorizedCalls, 1);
     });
 
-    test('토큰 없이 보낸 요청(로그인 실패)의 401은 이동하지 않음', () async {
+    test('토큰 없이 보낸 요청(소셜 로그인 실패)의 401은 이동하지 않음', () async {
       final api = build(
         (_) => _json(401, {
-          'error': {'code': 'INVALID_CREDENTIALS', 'message': 'wrong password'},
+          'error': {'code': 'UNAUTHORIZED', 'message': 'invalid social token'},
         }),
       );
 
       await expectLater(
-        api.client.post(
-          '/auth/login',
-          data: {'email': 'a@b.c', 'password': 'x'},
-        ),
+        api.client.post('/auth/oauth/google', data: const {}),
         throwsA(
-          isA<ApiException>().having(
-            (e) => e.code,
-            'code',
-            'INVALID_CREDENTIALS',
-          ),
+          isA<ApiException>().having((e) => e.code, 'code', 'UNAUTHORIZED'),
         ),
       );
       expect(unauthorizedCalls, 0);
     });
 
-    test('예전 토큰이 남아 있어도 로그인 실패의 401은 토큰을 지우지 않고 이동하지 않음 (#31)', () async {
+    test('예전 토큰이 남아 있어도 소셜 로그인 실패의 401은 토큰을 지우지 않고 이동하지 않음 (#31)', () async {
       await storage.writeToken('old-token');
       final api = build(
         (_) => _json(401, {
-          'error': {'code': 'INVALID_CREDENTIALS', 'message': 'wrong password'},
+          'error': {'code': 'UNAUTHORIZED', 'message': 'invalid social token'},
         }),
       );
 
       await expectLater(
-        api.client.post(
-          '/auth/login',
-          data: {'email': 'a@b.c', 'password': 'x'},
-        ),
+        api.client.post('/auth/oauth/google', data: const {}),
         throwsA(
-          isA<ApiException>().having(
-            (e) => e.code,
-            'code',
-            'INVALID_CREDENTIALS',
-          ),
+          isA<ApiException>().having((e) => e.code, 'code', 'UNAUTHORIZED'),
         ),
       );
       expect(
@@ -247,24 +233,93 @@ void main() {
     });
   });
 
-  group('토큰을 붙이지 않는 경로 (/auth/**)', () {
-    test('/auth 아래 요청에는 저장된 토큰을 붙이지 않음', () async {
+  for (final path in ['/auth/login', '/auth/signup']) {
+    test('예전 토큰이 남아 있어도 $path 실패 401은 토큰과 화면을 유지한다', () async {
+      await storage.writeToken('old-token');
+      final api = build(
+        (_) => _json(401, {
+          'error': {
+            'code': 'AUTH_INVALID_CREDENTIALS',
+            'message': 'invalid credentials',
+          },
+        }),
+      );
+      await expectLater(
+        api.client.post(
+          path,
+          data: {'email': 'user@example.com', 'password': 'wrong'},
+        ),
+        throwsA(
+          isA<ApiException>().having(
+            (e) => e.code,
+            'code',
+            'AUTH_INVALID_CREDENTIALS',
+          ),
+        ),
+      );
+      expect(
+        api.adapter.requests.single.headers.containsKey('Authorization'),
+        isFalse,
+      );
+      expect(await storage.readToken(), 'old-token');
+      expect(unauthorizedCalls, 0);
+    });
+  }
+
+  test('토큰을 붙인 로그아웃이 401이면 토큰을 지우고 로그인으로 보낸다', () async {
+    await storage.writeToken('expired-session');
+    final api = build(
+      (_) => _json(401, {
+        'error': {'code': 'UNAUTHORIZED', 'message': 'session expired'},
+      }),
+    );
+
+    await expectLater(
+      api.client.post('/auth/logout'),
+      throwsA(
+        isA<ApiException>().having((e) => e.statusCode, 'statusCode', 401),
+      ),
+    );
+
+    expect(
+      api.adapter.requests.single.headers['Authorization'],
+      'Bearer expired-session',
+    );
+    expect(await storage.readToken(), isNull);
+    expect(unauthorizedCalls, 1);
+  });
+
+  group('토큰을 붙이지 않는 로그인·회원가입 경로', () {
+    test('이메일 로그인·회원가입과 OAuth 요청에는 저장된 토큰을 붙이지 않음', () async {
       await storage.writeToken('stored');
       final api = build((_) => _json(200, const <String, Object>{}));
 
       await api.client.post('/auth/login', data: const {});
+      await api.client.post('/auth/login?from=app', data: const {});
       await api.client.post('/auth/signup', data: const {});
-      await api.client.post('/auth/kakao?from=app', data: const {});
+      await api.client.post('/auth/signup?from=app', data: const {});
+      await api.client.post('/auth/oauth', data: const {});
+      await api.client.post('/auth/oauth/', data: const {});
+      await api.client.post('/auth/oauth/google', data: const {});
+      await api.client.post('/auth/oauth/kakao?from=app', data: const {});
 
       for (final r in api.adapter.requests) {
         expect(r.headers.containsKey('Authorization'), isFalse, reason: r.path);
       }
     });
 
-    test('이름만 비슷한 경로(/authors)와 다른 API에는 그대로 붙임', () async {
+    test('로그아웃·이름만 비슷한 경로에는 토큰을 붙임', () async {
       await storage.writeToken('stored');
       final api = build((_) => _json(200, const <String, Object>{}));
 
+      await api.client.post('/auth/logout');
+      await api.client.post('/auth/login-extra');
+      await api.client.post('/auth/login/other');
+      await api.client.post('/auth/signup-extra');
+      await api.client.post('/auth/signup/other');
+      await api.client.get('/auth');
+      await api.client.get('/auth/oauth2');
+      await api.client.get('/auth/oauth-extra');
       await api.client.get('/authors');
       await api.client.get('/users/me');
 

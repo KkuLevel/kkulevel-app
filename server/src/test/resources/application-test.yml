@@ -1,8 +1,22 @@
 # 테스트 전용 값이에요. DB 접속 정보는 Testcontainers가 넣어 줘요 (TestcontainersConfiguration).
+spring:
+  flyway:
+    # db/test-callbacks의 afterMigrate.sql이 테스트에서 쓰는 사용자 1~100을 만들어요 (#124)
+    locations: classpath:db/migration,classpath:db/test-callbacks
 kkulevel:
-  jwt:
-    secret: test-only-jwt-secret-0123456789abcdef
+  feedback:
+    scheduler:
+      enabled: false
   fcm:
     credentials-path: build/test-fcm.json
   photo:
     dir: build/test-photos
+  # 테스트용 ID Token의 aud (support/TestIdTokens). 발급자와 키 주소는 application.yml 값을 써요
+  oauth:
+    kakao:
+      client-ids: test-kakao-app-key
+    google:
+      client-ids: test-google-client-id
+  # 테스트들이 같은 IP(127.0.0.1)로 로그인을 여러 번 해서 사실상 끄고, 제한은 LoginRateLimitTest에서 작은 값으로 따로 확인해요
+  rate-limit:
+    login-per-minute: 100000

@@ -29,12 +29,19 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-data-jpa")
     implementation("org.springframework.boot:spring-boot-starter-flyway")
     implementation("org.springframework.boot:spring-boot-starter-security")
-    implementation("org.springframework.boot:spring-boot-starter-security-oauth2-resource-server")
+    // 로그인 세션을 PostgreSQL에 저장해요. 세션 ID를 Authorization: Bearer 헤더로 주고받아요 (common/auth)
+    implementation("org.springframework.boot:spring-boot-starter-session-jdbc")
+    // 카카오·구글 ID Token 검증 (NimbusJwtDecoder). 우리 서비스 토큰(세션)에는 쓰지 않아요
+    implementation("org.springframework.security:spring-security-oauth2-jose")
     implementation("org.springframework.boot:spring-boot-starter-validation")
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
     implementation("org.flywaydb:flyway-database-postgresql")
     implementation("org.jetbrains.kotlin:kotlin-reflect")
     implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.0")
+    // 로그인·회원가입 요청 횟수 제한(common/auth/LoginRateLimitFilter). 토큰 버킷을 직접 짜지 않으려고 써요. 의존성 없는 core만
+    implementation("com.bucket4j:bucket4j_jdk17-core:8.22.0")
+    // swagger-core는 Jackson 2로 스키마를 만들어요. Kotlin의 isMe 같은 Boolean 이름도 실제 JSON과 맞춰요
+    implementation("com.fasterxml.jackson.module:jackson-module-kotlin")
     // FCM 발송(notify)에만 써요. Firestore, Cloud Storage 클라이언트는 쓰지 않아서 뺐어요
     implementation("com.google.firebase:firebase-admin:9.11.0") {
         exclude(group = "com.google.cloud", module = "google-cloud-firestore")
@@ -55,8 +62,8 @@ dependencies {
     testImplementation("org.springframework.boot:spring-boot-starter-actuator-test")
     testImplementation("org.springframework.boot:spring-boot-starter-data-jpa-test")
     testImplementation("org.springframework.boot:spring-boot-starter-flyway-test")
-    testImplementation("org.springframework.boot:spring-boot-starter-security-oauth2-resource-server-test")
     testImplementation("org.springframework.boot:spring-boot-starter-security-test")
+    testImplementation("org.springframework.boot:spring-boot-starter-session-jdbc-test")
     testImplementation("org.springframework.boot:spring-boot-starter-validation-test")
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
     testImplementation("org.springframework.boot:spring-boot-testcontainers")

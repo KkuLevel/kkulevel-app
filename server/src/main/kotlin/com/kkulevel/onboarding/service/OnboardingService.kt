@@ -58,7 +58,8 @@ class OnboardingService(
         val ratings = ratingRepository.findAllByUserId(userId)
         if (ratings.isEmpty()) return emptyList()
         val displayOrder = outfitRepository.findAll().associate { it.id to it.displayOrder }
-        return LEVELS.map { level ->
+        // 05·06 레벨 슬라이더와 같은 1~5
+        return (1..5).map { level ->
             val picked =
                 ratings.minWith(
                     compareBy<OnboardingRating>({ abs(it.score - level) }, { it.score }, { displayOrder[it.outfitId] ?: Int.MAX_VALUE }),
@@ -95,10 +96,5 @@ class OnboardingService(
         scaleService.fit(userId, pairs)
 
         return SubmitRatingsResponse(meanOffset = pairs.map { (it.score - it.refLevel).toDouble() }.average())
-    }
-
-    private companion object {
-        /** 05·06 레벨 슬라이더와 같은 1~5 */
-        val LEVELS = 1..5
     }
 }

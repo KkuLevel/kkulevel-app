@@ -51,6 +51,7 @@ docker compose exec postgres pg_dump -U postgres kkulevel > ~/backup-$(date +%F)
 ### 읽기 전용 계정 만들기 (VM에서 한 번)
 
 ```bash
+sudo -iu deploy   # /opt/kkulevel은 deploy 계정 폴더라(750) 개인 계정으로는 들어갈 수 없어요
 cd /opt/kkulevel/infra
 docker compose exec -T postgres psql -U postgres -d kkulevel < postgres/admin/create-readonly-user.sql
 docker compose exec postgres psql -U postgres -d kkulevel -c '\password kkulevel_readonly'   # 비밀번호를 물어봐요
@@ -67,7 +68,8 @@ docker compose exec postgres psql -U postgres -d kkulevel -c '\password kkulevel
 | General | Database | `kkulevel` |
 | General | User | `kkulevel_readonly` |
 | SSH/SSL | Use SSH tunnel | 켬. Host는 VM 공인 IP, Port 22 |
-| SSH/SSL | Username / Key | GCP OS Login 사용자 이름과 내 SSH 개인 키 |
+| SSH/SSL | Username / Key | 내 PC 사용자 이름, `~/.ssh/google_compute_engine` |
 
-- OS Login 키는 내 PC에서 `gcloud compute os-login ssh-keys add --key-file=~/.ssh/id_ed25519.pub`로 등록하고, 사용자 이름은 `gcloud compute os-login describe-profile`로 봐요. 프로젝트에서 `roles/compute.osAdminLogin`(또는 `osLogin`)을 받아야 해요.
+- 이 VM은 OS Login을 쓰지 않아요. 내 PC에서 `gcloud compute ssh kku-level --zone us-central1-f --project kkulevel`로 한 번 접속하면 gcloud가 `~/.ssh/google_compute_engine` 키를 만들어 프로젝트 메타데이터에 등록하고, VM에 내 PC 사용자 이름과 같은 계정을 만들어요. DataGrip에는 그 이름과 키를 넣어요.
+- 키를 메타데이터에 등록하려면 프로젝트에서 `roles/compute.instanceAdmin.v1`과, VM 서비스 계정(`kkulevel-vm`)에 대한 `roles/iam.serviceAccountUser`가 필요해요.
 - 데이터를 꼭 고쳐야 하면 `kkulevel_app`으로 붙되, 그 전에 백업을 확인하고 행만 고쳐요. 테이블 구조는 마이그레이션으로만 바꿔요 (`server/docs/conventions.md` §6). 직접 바꾸면 다음 배포에서 앱의 스키마 검증이 실패해요.

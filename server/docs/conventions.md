@@ -61,6 +61,8 @@ docker compose -f compose.local.yml up -d      # 로컬 PostgreSQL
 ./gradlew check       # 린트 + 테스트. PR을 올리기 전에 통과해야 해요
 ```
 
+DB는 각자 설치하지 않고 이 Compose 파일로만 띄워요. 테이블 보기, 처음부터 다시 만들기, 테스트·VM DB와의 관계는 [`database.md`](database.md)에 있어요.
+
 앱↔서버 API 명세는 별도 수기 명세서 대신 **springdoc OpenAPI**로 관리해요 (#20 5번). 앱을 띄운 뒤 `http://localhost:8080/swagger-ui.html`에서 보고, OpenAPI JSON은 `/v3/api-docs`에서 확인해요. 기능 간 Service 호출 계약은 [`docs/internal-api.md`](../../docs/internal-api.md)에 적어요.
 
 ## 1. 패키지 구조
@@ -371,10 +373,10 @@ class LevelPhoto(
 
 ### 실행과 배포
 
-- **VM:** Docker Compose로 컨테이너 두 개(Spring Boot 앱, PostgreSQL)를 띄워요. DB 데이터와 사진 폴더는 볼륨에 둬서 컨테이너를 다시 만들어도 남게 해요.
+- **VM:** `infra/docker-compose.yml`로 컨테이너 세 개(Caddy, Spring Boot 앱, PostgreSQL)를 띄워요. DB 데이터와 사진 폴더는 볼륨에 둬서 컨테이너를 다시 만들어도 남게 해요. 처음 설정은 [`infra/README.md`](../../infra/README.md)를 봐요.
 - **빌드:** jar는 GitHub Actions에서 `./gradlew bootJar`로 만들어 VM으로 보내요. VM에서는 Gradle 빌드를 돌리지 않아요.
 - **이미지:** `server/Dockerfile`은 JRE 21 이미지에 jar만 올리고, root가 아닌 사용자로 실행해요.
-- **로컬:** `server/compose.local.yml`로 PostgreSQL만 띄우고 앱은 `./gradlew bootRun`으로 실행해요.
+- **로컬:** `server/compose.local.yml`로 PostgreSQL만 띄우고 앱은 `./gradlew bootRun`으로 실행해요. VM과 같은 PostgreSQL 이미지예요 ([`database.md`](database.md)).
 - PostgreSQL 포트는 VM 밖으로 열지 않아요.
 - Compose 파일, `Dockerfile`, 배포 워크플로(`deploy.yml`)는 김준엽이 관리해요. 이 파일들을 바꾸는 PR은 김준엽을 리뷰어로 지정해요.
 

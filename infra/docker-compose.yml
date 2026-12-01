@@ -72,7 +72,11 @@ services:
       - pgdata:/var/lib/postgresql
       # 빈 볼륨으로 처음 뜰 때 한 번만 실행돼요
       - ./postgres/init:/docker-entrypoint-initdb.d:ro
-    networks: [data]
+    # DataGrip 같은 DB 도구가 SSH 터널로 붙을 수 있게 VM 안(127.0.0.1)에만 열어요 (README "DB 도구로 보기").
+    # VPC 방화벽이 5432를 막고 있어서 VM 밖에서는 닿지 않아요
+    ports:
+      - "127.0.0.1:5432:5432"
+    networks: [data, db-admin]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d kkulevel"]
       interval: 5s
@@ -87,6 +91,8 @@ networks:
   # app ↔ postgres. 바깥과 통하지 않아요
   data:
     internal: true
+  # VM(127.0.0.1) ↔ postgres. internal 네트워크에만 붙은 컨테이너는 포트를 열 수 없어서 postgres에만 따로 붙여요
+  db-admin: {}
 
 volumes:
   pgdata:

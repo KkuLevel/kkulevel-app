@@ -5,6 +5,7 @@ import 'package:kkulevel/app.dart';
 import 'package:kkulevel/core/router/app_router.dart';
 import 'package:kkulevel/shared/photo/level_photo.dart';
 import 'package:kkulevel/features/mypage/data/photo_picker.dart';
+import 'package:kkulevel/features/onboarding/data/onboarding_repository.dart';
 import 'package:kkulevel/shared/photo/photo_repository.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -51,6 +52,8 @@ void main() {
           routerProvider.overrideWithValue(router),
           photoRepositoryProvider.overrideWithValue(repo),
           photoPickerProvider.overrideWithValue(picker),
+          // 다시 매기기로 가는 02 화면이 기준 착장을 불러와요. 서버 대신 가짜 저장소를 써요
+          onboardingRepositoryProvider.overrideWithValue(FakeOnboardingRepository()),
         ],
         child: const KkuLevelApp(),
       ),

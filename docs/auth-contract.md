@@ -51,6 +51,7 @@ prefix 없음 · JSON `snake_case` · 시각은 ISO 8601 (`+09:00`) · 인증은
 | DELETE | `/users/me` | ✓ | 탈퇴 → 204 |
 | GET | `/onboarding/outfits` | ✓ | 기준 착장 목록 + 레벨 구간 문구 (**기준 레벨은 응답에 넣지 않음**) |
 | GET | `/onboarding/outfits/{id}/image` | ✓ | 기준 착장 이미지 |
+| GET | `/onboarding/level-outfits` | ✓ | 05·06에서 내 사진 대신 보여 줄 레벨별 기준 착장 (내가 그 점수를 준 착장) |
 | PUT | `/onboarding/ratings` | ✓ | 평가 전체 덮어쓰기 → 스케일 학습 → `mean_offset` |
 | GET | `/actuator/health` | ✗ | 헬스 체크 |
 
@@ -154,6 +155,26 @@ v0.1에 있던 `refresh`, `friends`, `/.well-known/jwks.json`, 내 평가 조회
 - 기존 평가 삭제·저장과 `scale` 학습을 **한 트랜잭션**으로 처리해요. 학습이 안 되면(점수가 전부 같음, 기준과 거의 상관없음 등) 422 `SCALE_NOT_FITTABLE`을 주고 롤백해서, 기존 평가와 스케일을 그대로 둬요 (§8 Q8).
 - 성공하면 `200 { "mean_offset": -1.5 }` (평균(내 점수 − 기준 레벨), 02-9 요약). 같은 요청을 다시 보내도 결과가 같아요 (멱등).
 - 08-A [기준 레벨 다시 매기기]도 이 API로 덮어써요.
+
+`GET /onboarding/level-outfits` 응답 `200` (정책서 P-4, #161):
+
+```json
+{
+  "items": [
+    { "level": 1, "image_url": "/onboarding/outfits/8/image" },
+    { "level": 2, "image_url": "/onboarding/outfits/8/image" },
+    { "level": 3, "image_url": "/onboarding/outfits/11/image" },
+    { "level": 4, "image_url": "/onboarding/outfits/3/image" },
+    { "level": 5, "image_url": "/onboarding/outfits/14/image" }
+  ]
+}
+```
+
+- 05·06에서 그 레벨의 내 사진이 없을 때 대신 보여 줄 착장이에요. 레벨 1~5마다 하나씩 줘요.
+- 내가 그 점수를 준 착장 중 `display_order`가 가장 앞인 것이에요. 그 점수를 준 착장이 없으면 점수 차이가 가장 작은 착장이고, 차이가 같으면 낮은 점수 쪽이에요. 그래서 같은 착장이 여러 레벨에 나올 수 있어요.
+- 내가 준 점수만 쓰고 기준 레벨은 보지 않아서, 응답으로 기준 레벨을 알 수 없어요.
+- 평가하지 않았으면 빈 `items`예요. 다시 매기면(08-A) 새 점수로 골라요.
+- 이미지는 `GET /onboarding/outfits/{id}/image`를 그대로 써요.
 
 ## 3. 우리 서비스 토큰 (세션)
 
@@ -270,3 +291,4 @@ PLAN §5 형식을 따라요.
 | v0.2 | 2026-11-17 | B안 모놀리스 반영: 소셜 로그인 + 세션 기본안, `/v1` 제거, refresh·JWKS·친구 API 제거, 에러 코드 교체, Open Questions 다시 작성 | 전원 (Breaking) |
 | v0.2.1 | 2026-11-17 | 01-C 화면 반영(Q7 정리), 닉네임 2~10자, Q10(02-9 요약값) 추가 | 이종원 · 손의권 |
 | v0.3 | 2026-11-28 | 구현 기준으로 정리: 세션 확정, 이메일 가입·로그인 추가, `terms_agreed`, `level_labels`, `mean_offset`, 에러 코드를 서버 `ErrorCode`와 맞춤(`INVALID_REQUEST`, `UNAUTHORIZED`), 로그인 요청 횟수 제한, Q1·Q2·Q4~Q6·Q8~Q10 정리 | 전원 |
+| v0.3.1 | 2026-12-01 | `GET /onboarding/level-outfits` 추가 (정책서 P-4, #161) | 최서준 |

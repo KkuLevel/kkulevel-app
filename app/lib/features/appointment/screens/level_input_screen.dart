@@ -11,6 +11,7 @@ import '../../../shared/widgets/widgets.dart';
 import '../../../shared/photo/level_photo_provider.dart';
 import '../widgets/appointment_parts.dart';
 import '../widgets/appointment_texts.dart';
+import '../providers/level_outfit_provider.dart';
 import '../widgets/level_photo_card.dart';
 
 /// 05 레벨 입력
@@ -71,6 +72,11 @@ class _LevelInputScreenState extends ConsumerState<LevelInputScreen> {
 
   Widget _content(AppointmentDetail appointment) {
     final level = _picked ?? appointment.myLevel;
+    final photo = level == null
+        ? null
+        : ref.watch(levelPhotoUrlProvider(level));
+    // 레벨을 고르기 전부터 받아 둬요. 고른 레벨에 내 사진이 없으면 바로 보여 줘요
+    final outfits = ref.watch(levelOutfitUrlsProvider).value;
     final notice = closedNotice(appointment.status);
     return Column(
       children: [
@@ -89,9 +95,11 @@ class _LevelInputScreenState extends ConsumerState<LevelInputScreen> {
               const SizedBox(height: AppSpacing.l),
               LevelPhotoCard(
                 level: level,
-                photoUrl: level == null
+                photoUrl: photo?.value,
+                // 내 사진을 확인한 뒤에만 대신 보여 줘요 (사진이 있는데 착장이 먼저 번쩍이지 않게)
+                outfitUrl: photo == null || photo.isLoading
                     ? null
-                    : ref.watch(levelPhotoUrlProvider(level)).value,
+                    : outfits?[level],
                 emptyTitle: level == null ? '레벨을 골라 주세요' : '내 기준 Lv $level 착장',
                 emptySubtitle: level == null
                     ? '슬라이더를 움직이면 사진이 바뀌어요'

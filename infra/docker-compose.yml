@@ -59,7 +59,7 @@ services:
     mem_limit: 1g
 
   postgres:
-    image: postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
+    image: postgres:19-alpine@sha256:cac45fb483caee3668946088a1c0532db89d5285c28dbfeac889b4068296e06f
     restart: unless-stopped
     environment:
       # 관리자 계정(postgres)은 초기화와 백업에만 써요. 앱은 init 스크립트가 만드는 kkulevel_app 계정으로 붙어요
@@ -84,7 +84,7 @@ services:
   # 매일 DB 백업 (postgres/backup.sh). VM의 /opt/kkulevel/backups에 7일치를 남겨요 (README "DB 백업").
   # 볼륨이 아니라 VM 폴더에 두어서, 실수로 `docker compose down -v`를 해도 백업은 남아요.
   db-backup:
-    image: postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
+    image: postgres:19-alpine@sha256:cac45fb483caee3668946088a1c0532db89d5285c28dbfeac889b4068296e06f
     restart: unless-stopped
     # postgres 이미지의 postgres 사용자(uid 70)로 돌아요. 백업 폴더 주인도 70이에요
     user: "70:70"

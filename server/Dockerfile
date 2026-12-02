@@ -2,7 +2,7 @@
 # 빌드 컨텍스트: server/ (build/libs/app.jar가 있어야 해요)
 
 # 사진 폴더를 nonroot(65532) 소유로 만들어 두는 단계예요. distroless에는 셸이 없어서 여기서 만들어요.
-FROM eclipse-temurin:21-jre-alpine@sha256:5d7689f47d670aca766b9503a70bccc2d73b4eb9221ae8f714ae958313c4ce70 AS prepare
+FROM eclipse-temurin:25-jre-alpine@sha256:69c2a26e9894016e274c880fa542956d005b3755f84db765145185e87405bd89 AS prepare
 RUN mkdir -p /out/data/photos
 
 # 셸·패키지 관리자 없는 JRE 21 이미지, root가 아닌 사용자(nonroot, uid 65532)로 실행해요

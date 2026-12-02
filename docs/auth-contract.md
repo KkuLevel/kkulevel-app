@@ -137,7 +137,7 @@ v0.1에 있던 `refresh`, `friends`, `/.well-known/jwks.json`, 내 평가 조회
 ```json
 {
   "items": [ { "id": 1, "image_url": "/onboarding/outfits/1/image", "tags": ["셔츠", "슬랙스"], "display_order": 1 } ],
-  "level_labels": [ { "level": 1, "label": "편한 차림" } ]
+  "level_labels": [ { "level": 1, "label": "집 앞 편의점" } ]
 }
 ```
 
@@ -152,8 +152,10 @@ v0.1에 있던 `refresh`, `friends`, `/.well-known/jwks.json`, 내 평가 조회
 { "ratings": [ { "outfit_id": 1, "score": 3 }, { "outfit_id": 2, "score": 5 } ] }
 ```
 
-- 모든 기준 착장을 한 번씩, 점수는 1~5 정수예요. 빠지거나 중복이거나 없는 `outfit_id`면 400 `INVALID_REQUEST`예요.
-- 기존 평가 삭제·저장과 `scale` 학습을 **한 트랜잭션**으로 처리해요. 학습이 안 되면(점수가 전부 같음, 기준과 거의 상관없음 등) 422 `SCALE_NOT_FITTABLE`을 주고 롤백해서, 기존 평가와 스케일을 그대로 둬요 (§8 Q8).
+- 모든 기준 착장을 한 번씩, 점수는 1~5 정수예요. 빠지거나 중복이거나 없는 `outfit_id`면 400 `INVALID_REQUEST`예요. 없는 `outfit_id`면 `message`에 그 id를 적어요.
+- 기존 평가 삭제·저장과 `scale` 학습을 **한 트랜잭션**으로 처리해요. 학습이 안 되면 422 `SCALE_NOT_FITTABLE`을 주고 롤백해서, 기존 평가와 스케일을 그대로 둬요 (§8 Q8).
+  - 학습이 안 되는 경우는 점수가 전부 같거나, 기준 레벨과 거꾸로 매겨서 기울기 `a`가 0.3보다 작을 때예요 (#20, #55). 기준과 상관없이 흩어진 점수는 학습돼요.
+- 같은 사용자가 동시에 두 번 보내도(버튼을 두 번 누른 경우) 하나씩 처리해서 모두 `200`이에요. 나중에 처리한 점수가 남아요.
 - 성공하면 `200 { "mean_offset": -1.5 }` (평균(내 점수 − 기준 레벨), 02-9 요약). 같은 요청을 다시 보내도 결과가 같아요 (멱등).
 - 08-A [기준 레벨 다시 매기기]도 이 API로 덮어써요.
 

@@ -93,6 +93,19 @@ void main() {
       ]);
     });
 
+    for (final failure in ['permission', 'token']) {
+      test('$failure 조회가 실패해도 로그인 호출에 예외를 전달하지 않는다', () async {
+        if (failure == 'permission') {
+          messaging.permissionError = StateError('permission unavailable');
+        } else {
+          messaging.tokenError = StateError('token unavailable');
+        }
+        await service().syncToken();
+        expect(await authTokens.readToken(), 'access-token');
+        expect(calls(), isEmpty);
+      });
+    }
+
     test('로그인 전이거나 권한이 없으면 보내지 않는다', () async {
       await authTokens.deleteToken();
       await service().syncToken();

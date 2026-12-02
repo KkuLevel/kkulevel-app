@@ -15,6 +15,8 @@ class FakePushMessaging implements PushMessaging {
   /// OS 팝업에서 사용자가 고를 답
   PushPermission afterRequest;
   String? token;
+  Object? tokenError;
+  Object? permissionError;
   int requestCount = 0;
 
   final tokenRefresh = StreamController<String>.broadcast();
@@ -26,7 +28,10 @@ class FakePushMessaging implements PushMessaging {
   bool get isSupported => true;
 
   @override
-  Future<PushPermission> permission() async => current;
+  Future<PushPermission> permission() async {
+    if (permissionError case final error?) throw error;
+    return current;
+  }
 
   @override
   Future<PushPermission> requestPermission() async {
@@ -36,7 +41,10 @@ class FakePushMessaging implements PushMessaging {
   }
 
   @override
-  Future<String?> getToken() async => token;
+  Future<String?> getToken() async {
+    if (tokenError case final error?) throw error;
+    return token;
+  }
 
   @override
   Stream<String> get onTokenRefresh => tokenRefresh.stream;

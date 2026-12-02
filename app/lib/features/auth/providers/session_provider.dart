@@ -42,6 +42,20 @@ class SessionNotifier extends Notifier<Session?> {
     return _start(result, provider: null);
   }
 
+  /// 01-B 이메일 가입. 닉네임과 약관 동의를 같이 보내고, 성공하면 바로 로그인돼요.
+  Future<AuthUser> signup({
+    required String email,
+    required String password,
+    required String nickname,
+  }) async {
+    final result = await _repo.signup(
+      email: email,
+      password: password,
+      nickname: nickname,
+    );
+    return _start(result, provider: null);
+  }
+
   /// SDK 로그인 → 서버 검증. 사용자가 창을 닫으면 [SocialSignInCancelled]를 던져요.
   Future<AuthUser> loginWithSocial(SocialProvider provider) async {
     final credential = await ref.read(socialSignInProvider).signIn(provider);

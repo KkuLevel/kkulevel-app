@@ -1,9 +1,9 @@
 plugins {
-    kotlin("jvm") version "2.3.21"
-    kotlin("plugin.spring") version "2.3.21"
-    id("org.springframework.boot") version "4.1.2"
+    kotlin("jvm") version "2.4.21"
+    kotlin("plugin.spring") version "2.4.21"
+    id("org.springframework.boot") version "4.2.0"
     id("io.spring.dependency-management") version "1.1.7"
-    kotlin("plugin.jpa") version "2.3.21"
+    kotlin("plugin.jpa") version "2.4.21"
     id("org.jlleitschuh.gradle.ktlint") version "14.2.0"
 }
 
@@ -37,13 +37,13 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
     implementation("org.flywaydb:flyway-database-postgresql")
     implementation("org.jetbrains.kotlin:kotlin-reflect")
-    implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.0")
+    implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.1")
     // 로그인·회원가입 요청 횟수 제한(common/auth/LoginRateLimitFilter). 토큰 버킷을 직접 짜지 않으려고 써요. 의존성 없는 core만
-    implementation("com.bucket4j:bucket4j_jdk17-core:8.22.0")
+    implementation("com.bucket4j:bucket4j_jdk17-core:8.23.0")
     // swagger-core는 Jackson 2로 스키마를 만들어요. Kotlin의 isMe 같은 Boolean 이름도 실제 JSON과 맞춰요
     implementation("com.fasterxml.jackson.module:jackson-module-kotlin")
     // FCM 발송(notify)에만 써요. Firestore, Cloud Storage 클라이언트는 쓰지 않아서 뺐어요
-    implementation("com.google.firebase:firebase-admin:9.11.0") {
+    implementation("com.google.firebase:firebase-admin:9.12.0") {
         exclude(group = "com.google.cloud", module = "google-cloud-firestore")
         exclude(group = "com.google.cloud", module = "google-cloud-storage")
     }
@@ -52,7 +52,7 @@ dependencies {
     constraints {
         // firebase-admin을 따라 들어오는 guava 33.6.0에 High 취약점(GHSA-xxph-c9ww-hj94)이 있어서 고친 버전으로 올려요.
         // firebase-admin이 이 버전 이상을 쓰게 되면 지워요 (security.yml의 osv-scanner가 알려 줘요)
-        implementation("com.google.guava:guava:33.7.2-jre") {
+        implementation("com.google.guava:guava:33.8.0-jre") {
             because("GHSA-xxph-c9ww-hj94")
         }
     }

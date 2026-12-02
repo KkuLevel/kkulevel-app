@@ -2,7 +2,7 @@
 
 앱이 제공자 SDK로 **ID Token**을 받아 서버 `POST /auth/oauth/{provider}`에 `{id_token, nonce}`로 보내요. 서버가 서명·`iss`·`aud`·`exp`·`nonce`를 검증하고 세션 토큰을 줘요 (`docs/auth-contract.md`).
 
-- 코드: `lib/features/auth/data/sdk_social_sign_in.dart` (SDK 호출), `social_sign_in.dart` (`SocialKeys`, provider)
+- 코드: `lib/shared/auth/sdk_social_sign_in.dart` (SDK 호출), `social_sign_in.dart` (`SocialKeys`, provider)
 - 앱에 들어가는 키는 **공개 값**뿐이에요 (카카오 네이티브 앱 키, 구글 client ID). client secret, REST API 키는 넣지 않아요.
 - 키가 없는 빌드에서는 그 버튼을 누르면 "○○ 로그인은 준비 중이에요" 안내가 나와요. 이메일 로그인은 그대로 돼요.
 - `--dart-define=FAKE_AUTH=true`면 SDK와 서버 없이 가짜 로그인이에요.

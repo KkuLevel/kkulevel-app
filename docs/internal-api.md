@@ -131,7 +131,7 @@ fun hasScale(userId: Long): Boolean
 
 appointment는 결과 계산 전에 제출한 참여자의 스케일을 확인해요. 하나라도 없으면 계산을 건너뛰고 제출은 저장하며 약속을 `collecting`으로 유지해요 (#80). `ScaleService`는 `@Transactional`이므로 같은 트랜잭션에서 `computeCommonLevel`이 예외를 던지면 호출자가 잡아도 rollback-only가 되어 제출 저장까지 실패할 수 있어요. 이를 피하려고 `hasScale`로 먼저 확인해요.
 
-생성·입장에서 `hasScale`이 false면 `SCALE_REQUIRED`(409)로 막아요 (#86). 이미 참여 중인 사용자의 재입장, 초대 미리보기, 거절, 레벨 제출은 이 차단 대상에 넣지 않아요. 정책 결정 Issue #17은 아직 열려 있어요.
+생성·입장에서 `hasScale`이 false면 `SCALE_REQUIRED`(409)로 막아요 (#86). 이미 참여 중인 사용자의 재입장, 초대 미리보기, 거절, 레벨 제출은 이 차단 대상에 넣지 않아요. 이 차단과 최소 인원·계산 실패 처리는 #17로 확정됐어요 (정책서 C-9~C-11).
 
 ---
 
@@ -304,3 +304,4 @@ fun findNicknames(userIds: Collection<Long>): Map<Long, String>
 | 2026-11-28 | #70 검토 초안: #16·#18·#19 확정 내용, #20 확인 중인 수정안, #62·#63·#65 계약과 닉네임 조회 제안 정리 | 손의권 |
 | 2026-11-29 | #20 확인 기간 종료 반영, #71·#90 dev 반영 표시, hasScale·트랜잭션 주의점 추가, #82·#86·#100의 dev 미반영 상태 구분 | 손의권 |
 | 2026-11-29 | #82·#86·#100 dev 반영(#126): close 호출, SCALE_REQUIRED, `max(starts_at, resulted_at)` 범위로 갱신 | 최서준 |
+| 2026-12-01 | #17 확정 반영: SCALE_REQUIRED 차단이 정책서 C-9~C-11로 확정됐다고 표시 | 최서준 |

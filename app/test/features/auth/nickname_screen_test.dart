@@ -9,6 +9,9 @@ import 'package:material_ui/material_ui.dart';
 import '../test_app.dart';
 
 class _RecordingAuthRepository implements AuthRepository {
+  @override
+  Future<void> logout() async {}
+
   final nicknames = <String>[];
 
   @override
@@ -22,6 +25,13 @@ class _RecordingAuthRepository implements AuthRepository {
     SocialProvider provider,
     SocialCredential credential,
   ) => throw UnimplementedError();
+
+  @override
+  Future<AuthResult> signup({
+    required String email,
+    required String password,
+    required String nickname,
+  }) => throw UnimplementedError();
 
   @override
   Future<AuthUser> updateNickname(String nickname) async {

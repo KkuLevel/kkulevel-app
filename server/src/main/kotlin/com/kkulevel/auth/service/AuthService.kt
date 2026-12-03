@@ -1,6 +1,7 @@
 package com.kkulevel.auth.service
 
 import com.kkulevel.auth.domain.LoginType
+import com.kkulevel.auth.domain.Nickname
 import com.kkulevel.auth.domain.OAuthProvider
 import com.kkulevel.auth.domain.User
 import com.kkulevel.auth.domain.UserRepository
@@ -35,7 +36,7 @@ class AuthService(
     private val passwordEncoder: PasswordEncoder = PasswordEncoderFactories.createDelegatingPasswordEncoder()
 
     // 없는 이메일로 로그인해도 비밀번호 비교 시간을 들여서, 응답 시간으로 가입 여부를 알 수 없게 해요
-    private val dummyHash: String = passwordEncoder.encode("dummy-password-for-timing")!!
+    private val dummyHash: String = checkNotNull(passwordEncoder.encode("dummy-password-for-timing"))
 
     /** `POST /auth/oauth/{provider}`. 처음 보는 `(provider, sub)`면 계정을 만들어요. */
     fun loginWithOAuth(
@@ -48,25 +49,23 @@ class AuthService(
                 ?: throw ApiException(ErrorCode.AUTH_PROVIDER_UNSUPPORTED, "provider $providerValue is not supported")
         val token = idTokenVerifier.verify(provider, idToken, nonce)
 
-        val existing = userRepository.findByLoginTypeAndProviderSub(provider.loginType, token.subject)
-        if (existing != null) return issue(existing, isNew = false)
+        val loginType = provider.loginType
+        userRepository.findByLoginTypeAndProviderSub(loginType, token.subject)?.let { return issue(it, isNew = false) }
 
-        val created =
-            try {
-                userRepository.saveAndFlush(User.social(provider.loginType, token.subject, OffsetDateTime.now()))
-            } catch (e: DataIntegrityViolationException) {
-                // 같은 계정으로 동시에 처음 로그인한 경우. 먼저 만들어진 계정을 써요
-                return issue(
-                    userRepository.findByLoginTypeAndProviderSub(provider.loginType, token.subject) ?: throw e,
-                    isNew = false,
-                )
+        // 처음 보는 계정이에요. 같은 계정으로 동시에 첫 로그인해도 한 계정만 생기고 모두 그 계정으로 로그인돼요 (#140)
+        val created = userRepository.insertSocialIfAbsent(loginType.value, token.subject, OffsetDateTime.now()) == 1
+        val user =
+            checkNotNull(userRepository.findByLoginTypeAndProviderSub(loginType, token.subject)) {
+                "social user must exist after insert"
             }
-        return issue(created, isNew = true)
+        return issue(user, isNew = created)
     }
 
     /** `POST /auth/signup` (이메일 가입). 닉네임과 약관 동의를 같이 받아요. */
     fun signup(request: SignupRequest): AuthResponse {
         val email = normalize(request.email)
+        // PATCH /users/me와 같은 규칙이에요. 앞뒤 공백을 지운 뒤 길이를 봐요
+        val nickname = Nickname.normalize(request.nickname) ?: throw ApiException(ErrorCode.INVALID_REQUEST, Nickname.RULE)
         if (userRepository.existsByLoginTypeAndEmail(LoginType.EMAIL, email)) { // postedit:allow 이메일 가입 중복 확인
             throw ApiException(ErrorCode.AUTH_EMAIL_TAKEN)
         }
@@ -75,8 +74,8 @@ class AuthService(
                 userRepository.saveAndFlush(
                     User.email(
                         email = email,
-                        passwordHash = passwordEncoder.encode(request.password)!!,
-                        nickname = request.nickname.trim(),
+                        passwordHash = checkNotNull(passwordEncoder.encode(request.password)),
+                        nickname = nickname,
                         now = OffsetDateTime.now(),
                     ),
                 )

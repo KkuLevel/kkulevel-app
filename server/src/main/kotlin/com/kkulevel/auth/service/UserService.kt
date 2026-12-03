@@ -1,5 +1,6 @@
 package com.kkulevel.auth.service
 
+import com.kkulevel.auth.domain.Nickname
 import com.kkulevel.auth.domain.User
 import com.kkulevel.auth.domain.UserRepository
 import com.kkulevel.auth.dto.MeResponse
@@ -30,12 +31,8 @@ class UserService(
         request: UpdateMeRequest,
     ): MeResponse {
         val user = activeUser(userId)
-        request.nickname?.let { nickname ->
-            val trimmed = nickname.trim()
-            if (trimmed.length !in NICKNAME_LENGTH) {
-                throw ApiException(ErrorCode.INVALID_REQUEST, "nickname must be 2~10 characters")
-            }
-            user.changeNickname(trimmed)
+        request.nickname?.let { raw ->
+            user.changeNickname(Nickname.normalize(raw) ?: throw ApiException(ErrorCode.INVALID_REQUEST, Nickname.RULE))
         }
         request.profileImagePath?.let(user::changeProfileImagePath)
         if (request.termsAgreed == true) user.agreeTerms(OffsetDateTime.now())
@@ -69,8 +66,4 @@ class UserService(
             ?: throw ApiException(ErrorCode.UNAUTHORIZED, "user is not active")
 
     private fun toResponse(user: User) = MeResponse.of(user, onboarded = scaleService.hasScale(user.id))
-
-    companion object {
-        private val NICKNAME_LENGTH = 2..10
-    }
 }

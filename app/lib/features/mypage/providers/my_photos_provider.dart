@@ -15,11 +15,14 @@ class MyPhotosNotifier extends AsyncNotifier<List<LevelPhoto>> {
   PhotoRepository get _repo => ref.read(photoRepositoryProvider);
 
   @override
-  Future<List<LevelPhoto>> build() => _repo.fetchAll();
+  Future<List<LevelPhoto>> build() =>
+      ref.watch(photoRepositoryProvider).fetchAll();
 
   /// 당겨서 새로고침. 불러오는 동안에도 지금 목록을 그대로 보여 줘요.
   Future<void> refresh() async {
-    state = await AsyncValue.guard(_repo.fetchAll);
+    final repo = _repo;
+    final next = await AsyncValue.guard(repo.fetchAll);
+    if (_isCurrent(repo)) state = next;
   }
 
   Future<LevelPhoto> upload({
@@ -27,29 +30,34 @@ class MyPhotosNotifier extends AsyncNotifier<List<LevelPhoto>> {
     int? slot,
     required String filePath,
   }) async {
-    final photo = await _repo.upload(
+    final repo = _repo;
+    final photo = await repo.upload(
       level: level,
       slot: slot,
       filePath: filePath,
     );
-    _put(photo);
+    if (_isCurrent(repo)) _put(photo);
     return photo;
   }
 
   Future<LevelPhoto> replaceFile(int id, String filePath) async {
-    final photo = await _repo.replaceFile(id, filePath: filePath);
-    _put(photo);
+    final repo = _repo;
+    final photo = await repo.replaceFile(id, filePath: filePath);
+    if (_isCurrent(repo)) _put(photo);
     return photo;
   }
 
   Future<LevelPhoto> move(int id, {int? level, int? slot}) async {
-    final photo = await _repo.move(id, level: level, slot: slot);
-    _put(photo);
+    final repo = _repo;
+    final photo = await repo.move(id, level: level, slot: slot);
+    if (_isCurrent(repo)) _put(photo);
     return photo;
   }
 
   Future<void> delete(int id) async {
-    await _repo.delete(id);
+    final repo = _repo;
+    await repo.delete(id);
+    if (!_isCurrent(repo)) return;
     state = AsyncData([
       for (final p in _current)
         if (p.id != id) p,
@@ -57,6 +65,10 @@ class MyPhotosNotifier extends AsyncNotifier<List<LevelPhoto>> {
   }
 
   List<LevelPhoto> get _current => state.value ?? const [];
+
+  // 저장소가 바뀐 뒤 도착한 이전 계정의 응답은 화면 상태에 반영하지 않아요.
+  bool _isCurrent(PhotoRepository repo) =>
+      ref.mounted && identical(repo, _repo);
 
   void _put(LevelPhoto photo) {
     final next =

@@ -3,6 +3,7 @@ import 'package:kkulevel/core/api/api_providers.dart';
 import 'package:kkulevel/core/router/app_router.dart';
 import 'package:kkulevel/features/auth/data/auth_repository.dart';
 import 'package:kkulevel/features/auth/data/auth_user.dart';
+import 'package:kkulevel/features/auth/data/sdk_social_sign_in.dart';
 import 'package:kkulevel/features/auth/data/social_sign_in.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -10,6 +11,9 @@ import '../test_app.dart';
 
 /// 정해진 사용자를 돌려주고 호출을 기록하는 repository.
 class _ScriptedAuthRepository implements AuthRepository {
+  @override
+  Future<void> logout() async {}
+
   _ScriptedAuthRepository({this.user, this.error});
 
   final AuthUser? user;
@@ -33,6 +37,13 @@ class _ScriptedAuthRepository implements AuthRepository {
     SocialProvider provider,
     SocialCredential credential,
   ) => _result('social:${provider.id}:${credential.idToken}');
+
+  @override
+  Future<AuthResult> signup({
+    required String email,
+    required String password,
+    required String nickname,
+  }) => _result('signup:$email');
 
   @override
   Future<AuthUser> updateNickname(String nickname) async =>
@@ -201,6 +212,24 @@ void main() {
     expect(find.byType(SnackBar), findsNothing);
     expect(app.router.state.name, AppRoute.login.name);
     expect(isEnabled(tester, '카카오로 계속하기'), isTrue);
+  });
+
+  testWidgets('키가 없는 소셜 로그인은 준비 중이라고 안내하고 서버에 보내지 않음', (tester) async {
+    final repo = _ScriptedAuthRepository(user: _onboarded);
+    final app = await pumpTestApp(
+      tester,
+      start: AppRoute.login,
+      overrides: [
+        authRepositoryProvider.overrideWithValue(repo),
+        socialSignInProvider.overrideWithValue(SdkSocialSignIn(logins: {})),
+      ],
+    );
+
+    await tapText(tester, 'Google로 계속하기');
+
+    expect(repo.calls, isEmpty);
+    expect(find.text('Google 로그인은 준비 중이에요. 이메일로 로그인해 주세요'), findsOneWidget);
+    expect(app.router.state.name, AppRoute.login.name);
   });
 
   testWidgets('회원가입 링크 → 01-B', (tester) async {

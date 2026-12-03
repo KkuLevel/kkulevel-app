@@ -133,4 +133,6 @@ Issue #5에서 정한 규칙이다. private repo + 무료 플랜이라 브랜치
 ### 문서 위치
 
 - 영역 전용 문서는 그 영역 안에 둔다. 앱은 [`app/docs/`](app/docs/), 서버는 `server/docs/`.
+  - 서버를 내 PC에서 띄우는 법은 [`server/docs/conventions.md`](server/docs/conventions.md) "실행과 검사", DB(PostgreSQL)는 [`server/docs/database.md`](server/docs/database.md)를 본다. DB는 각자 설치하지 않고 `server/compose.local.yml`로 띄운다.
+  - VM 배포(Compose, Caddy, 비밀값)는 [`infra/README.md`](infra/README.md)를 본다.
 - 루트 [`docs/`](docs/)에는 영역 사이의 공통 문서만 둔다.

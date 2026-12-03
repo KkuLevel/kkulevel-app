@@ -58,20 +58,6 @@ class User(
     }
 
     companion object {
-        fun social(
-            loginType: LoginType,
-            providerSub: String,
-            now: OffsetDateTime,
-        ) = User(
-            loginType = loginType,
-            providerSub = providerSub,
-            email = null,
-            passwordHash = null,
-            nickname = null,
-            termsAgreedAt = null,
-            createdAt = now,
-        )
-
         fun email(
             email: String,
             passwordHash: String,

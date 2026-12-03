@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -11,7 +12,7 @@ import 'package:kkulevel/core/api/token_storage.dart';
 class _FakeAdapter implements HttpClientAdapter {
   _FakeAdapter(this.handler);
 
-  final ResponseBody Function(RequestOptions options) handler;
+  final FutureOr<ResponseBody> Function(RequestOptions options) handler;
   final requests = <RequestOptions>[];
 
   @override
@@ -41,7 +42,7 @@ void main() {
   late int unauthorizedCalls;
 
   ({ApiClient client, _FakeAdapter adapter}) build(
-    ResponseBody Function(RequestOptions) handler,
+    FutureOr<ResponseBody> Function(RequestOptions) handler,
   ) {
     final dio = createDio(
       baseUrl: 'http://test.local',
@@ -192,6 +193,30 @@ void main() {
       );
       expect(await storage.readToken(), isNull);
       expect(unauthorizedCalls, 1);
+    });
+
+    test('이전 계정 요청의 늦은 401은 새 계정의 토큰과 화면을 유지한다', () async {
+      await storage.writeToken('account-A');
+      final started = Completer<void>();
+      final response = Completer<ResponseBody>();
+      final api = build((_) {
+        started.complete();
+        return response.future;
+      });
+      final pending = expectLater(
+        api.client.get('/photos'),
+        throwsA(isA<ApiException>()),
+      );
+      await started.future;
+      await storage.writeToken('account-B');
+      response.complete(
+        _json(401, {
+          'error': {'code': 'UNAUTHORIZED', 'message': 'expired'},
+        }),
+      );
+      await pending;
+      expect(await storage.readToken(), 'account-B');
+      expect(unauthorizedCalls, 0);
     });
 
     test('토큰 없이 보낸 요청(소셜 로그인 실패)의 401은 이동하지 않음', () async {

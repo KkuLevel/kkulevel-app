@@ -11,6 +11,9 @@ __pycache__/
 .env
 .env.*
 !.env.example
+# FCM 서비스 계정 키. Firebase 콘솔에서 받은 이름 그대로 레포 안에 둬도 커밋되지 않아요 (VM에서는 /opt/kkulevel/secrets/)
+*firebase-adminsdk*.json
+*service-account*.json
 
 # Android build outputs
 .gradle/

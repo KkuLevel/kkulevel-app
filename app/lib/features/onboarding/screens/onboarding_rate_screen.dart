@@ -83,7 +83,8 @@ class _OnboardingRateScreenState extends ConsumerState<OnboardingRateScreen> {
       }
     } on ApiException catch (e) {
       _showMessage(switch (e.code) {
-        'SCALE_NOT_FITTABLE' => '점수가 모두 같으면 기준을 만들 수 없어요. 조금 더 다양하게 골라 주세요',
+        // 점수가 전부 같거나, 기준 착장과 거의 반대로 매겨서 기울기가 너무 작을 때 (서버 ScaleFitter)
+        'SCALE_NOT_FITTABLE' => '이 점수로는 내 기준을 만들 수 없어요. 착장마다 조금 더 다양하게 골라 주세요',
         ApiErrorCode.network || ApiErrorCode.timeout => '인터넷 연결을 확인해 주세요',
         _ => '저장하지 못했어요. 잠시 후 다시 시도해 주세요',
       });

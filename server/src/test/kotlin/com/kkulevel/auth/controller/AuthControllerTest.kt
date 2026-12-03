@@ -189,6 +189,32 @@ class AuthControllerTest(
     }
 
     @Test
+    fun `UTF-8로 72바이트가 넘는 비밀번호는 400이고 72바이트까지는 가입된다`() {
+        // 한글은 한 글자가 3바이트예요. 25자는 64자 제한 안이지만 75바이트라 bcrypt가 받지 못해요
+        signup("long-pw-${UUID.randomUUID()}@example.com", password = "가".repeat(25)).andExpect {
+            status { isBadRequest() }
+            jsonPath("$.error.code") { value("INVALID_REQUEST") }
+        }
+
+        val email = "pw72-${UUID.randomUUID()}@example.com"
+        signup(email, password = "가".repeat(24)).andExpect { status { isCreated() } }
+        login(email, "가".repeat(24)).andExpect { status { isOk() } }
+    }
+
+    @Test
+    fun `가입 닉네임도 앞뒤 공백을 지운 뒤 2~10자여야 한다`() {
+        signup("short-nick-${UUID.randomUUID()}@example.com", nickname = " a ").andExpect {
+            status { isBadRequest() }
+            jsonPath("$.error.code") { value("INVALID_REQUEST") }
+        }
+
+        signup("trim-nick-${UUID.randomUUID()}@example.com", nickname = "  꾸밈  ").andExpect {
+            status { isCreated() }
+            jsonPath("$.user.nickname") { value("꾸밈") }
+        }
+    }
+
+    @Test
     fun `비밀번호가 틀리거나 없는 이메일이면 같은 401을 준다`() {
         val email = "login-${UUID.randomUUID()}@example.com"
         signup(email)
@@ -218,12 +244,16 @@ class AuthControllerTest(
         mockMvc.post("/auth/logout").andExpect { status { isUnauthorized() } }
     }
 
-    private fun signup(email: String): ResultActionsDsl =
+    private fun signup(
+        email: String,
+        password: String = "password-1234",
+        nickname: String = "꾸밈초보",
+    ): ResultActionsDsl =
         mockMvc.post("/auth/signup") {
             contentType = MediaType.APPLICATION_JSON
             content =
                 objectMapper.writeValueAsString(
-                    mapOf("email" to email, "password" to "password-1234", "nickname" to "꾸밈초보", "terms_agreed" to true),
+                    mapOf("email" to email, "password" to password, "nickname" to nickname, "terms_agreed" to true),
                 )
         }
 

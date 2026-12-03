@@ -96,6 +96,7 @@ docker compose exec postgres psql -U postgres -d kkulevel -c '\password kkulevel
 
 - 다시 실행해도 괜찮아요. 비밀번호는 이 레포에 남기지 말고 각자 비밀번호 관리자에 둬요.
 - 앞으로 마이그레이션이 만드는 테이블도 자동으로 읽을 수 있어요.
+- 세션 테이블을 다시 만드는 마이그레이션 뒤나, 백업을 복원한 뒤에는 이 스크립트를 다시 실행해요. 세션 테이블을 읽지 못하게 하는 설정은 그때 있던 테이블에만 걸려서, 새로 만든 세션 테이블은 다시 읽혀요.
 
 ### DataGrip 연결
 
@@ -109,4 +110,19 @@ docker compose exec postgres psql -U postgres -d kkulevel -c '\password kkulevel
 
 - 이 VM은 OS Login을 쓰지 않아요. 내 PC에서 `gcloud compute ssh kku-level --zone us-central1-f --project kkulevel`로 한 번 접속하면 gcloud가 `~/.ssh/google_compute_engine` 키를 만들어 프로젝트 메타데이터에 등록하고, VM에 내 PC 사용자 이름과 같은 계정을 만들어요. DataGrip에는 그 이름과 키를 넣어요.
 - 키를 메타데이터에 등록하려면 프로젝트에서 `roles/compute.instanceAdmin.v1`과, VM 서비스 계정(`kkulevel-vm`)에 대한 `roles/iam.serviceAccountUser`가 필요해요.
-- 데이터를 꼭 고쳐야 하면 `kkulevel_app`으로 붙되, 그 전에 위 "DB 백업"의 `docker compose ps db-backup`으로 오늘 백업이 있는지 확인하고 행만 고쳐요. 테이블 구조는 마이그레이션으로만 바꿔요 (`server/docs/conventions.md` §6). 직접 바꾸면 다음 배포에서 앱의 스키마 검증이 실패해요.
+
+### 데이터를 고쳐야 할 때
+
+DataGrip이 아니라 VM에서 컨테이너 안 psql로 `kkulevel_app`에 붙어요. `kkulevel_app` 비밀번호를 DataGrip에 넣으면 운영 DB 비밀번호가 각자 PC로 퍼지고, 테이블 주인 계정이라 실수로 DROP·ALTER도 돼요. 컨테이너 안에서는 소켓으로 붙어서 비밀번호가 필요 없어요.
+
+```bash
+sudo -iu deploy
+cd /opt/kkulevel/infra
+# 고치기 직전 덤프 (매일 백업은 최대 하루 전 것이라 되돌리기 어려워요)
+(umask 077; docker compose exec -T postgres pg_dump -U postgres -Fc kkulevel > ~/before-fix-$(date +%F-%H%M).dump)
+docker compose exec postgres psql -U kkulevel_app -d kkulevel
+# psql에서: BEGIN; UPDATE ...; 바뀐 행 수를 확인하고 COMMIT; (틀렸으면 ROLLBACK;)
+```
+
+- 되돌릴 때는 "DB 백업"의 복원 명령에서 파일만 `~/before-fix-….dump`로 바꿔요.
+- 행만 고쳐요. 테이블 구조는 마이그레이션으로만 바꿔요 (`server/docs/conventions.md` §6). 직접 바꾸면 다음 배포에서 앱의 스키마 검증이 실패해요.

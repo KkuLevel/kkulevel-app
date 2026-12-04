@@ -318,8 +318,6 @@ void showAppointmentMessage(BuildContext context, String text) {
 /// 나머지는 스낵바예요.
 ///
 /// 부르는 쪽은 기다리지 않아도 돼요. 기다리면 안내창이 떠 있는 동안 버튼의 로딩 표시가 계속 돌아요.
-// TODO(api): #122가 dev에 들어오면 04-B는 안내창을 띄우기 전에
-//   `pendingInviteCodeProvider.remember(code)`로 초대 코드를 남겨, 02-9에서 04-B로 돌아오게 해요.
 Future<void> showAppointmentError(
   BuildContext context,
   ApiException error,

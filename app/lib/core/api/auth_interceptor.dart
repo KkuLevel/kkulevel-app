@@ -40,8 +40,13 @@ class AuthInterceptor extends Interceptor {
   ) async {
     final sentWithToken = err.requestOptions.extra[_sentWithTokenKey] == true;
     if (err.response?.statusCode == 401 && sentWithToken) {
-      await _tokenStorage.deleteToken();
-      _onUnauthorized();
+      final currentToken = await _tokenStorage.readToken();
+      final sentHeader = err.requestOptions.headers['Authorization'];
+      // 이전 계정 요청의 늦은 401이 새 로그인 토큰을 지우지 않게 해요.
+      if (currentToken != null && sentHeader == 'Bearer $currentToken') {
+        await _tokenStorage.deleteToken();
+        _onUnauthorized();
+      }
     }
     handler.next(err);
   }

@@ -1,7 +1,7 @@
 name: Deploy
 
 # dev에 server/·infra/ 변경이 들어오면 VM에 배포해요 (infra/README.md).
-# 서버 CI가 통과해야 배포해요. jar는 여기서 만들고, VM은 jar를 이미지에 넣어 Compose로 띄우기만 해요.
+# 서버 CI(테스트·이미지 스캔)와 보안 검사(security.yml)가 통과해야 배포해요. jar는 여기서 만들고, VM은 jar를 이미지에 넣어 Compose로 띄우기만 해요.
 on:
   push:
     branches: [dev]
@@ -10,6 +10,7 @@ on:
       - "infra/**"
       - ".github/workflows/deploy.yml"
       - ".github/workflows/server-ci.yml"
+      - ".github/workflows/security.yml"
   workflow_dispatch:
 
 permissions:
@@ -24,8 +25,11 @@ jobs:
   ci:
     uses: ./.github/workflows/server-ci.yml
 
+  security:
+    uses: ./.github/workflows/security.yml
+
   deploy:
-    needs: [ci]
+    needs: [ci, security]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:

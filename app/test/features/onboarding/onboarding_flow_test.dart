@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kkulevel/core/api/api_providers.dart';
 import 'package:kkulevel/core/router/app_router.dart';
 import 'package:kkulevel/shared/photo/photo_repository.dart';
+import 'package:kkulevel/shared/appointment/appointment_repository.dart';
 import 'package:kkulevel/features/onboarding/data/onboarding_models.dart';
 import 'package:kkulevel/features/onboarding/data/onboarding_repository.dart';
 import 'package:kkulevel/features/onboarding/providers/onboarding_providers.dart';
@@ -250,6 +251,48 @@ void main() {
 
       expect(me.right, lessThanOrEqualTo(card.right));
       expect(me.overlaps(end), isFalse);
+    });
+
+    testWidgets('04-B에서 평가가 필요하면 초대 코드를 보관하고 온보딩 뒤 같은 약속으로 돌아온다', (
+      tester,
+    ) async {
+      final app = await pumpTestApp(
+        tester,
+        start: AppRoute.appointmentJoin,
+        overrides: [
+          appointmentRepositoryProvider.overrideWithValue(
+            FakeAppointmentRepository.sample(hasScale: false),
+          ),
+        ],
+      );
+      await tester.enterText(find.byType(TextField), 'MV4KZ8');
+      await tester.pump();
+      await tapText(tester, '확인');
+      await tapText(tester, '참여하고 레벨 입력');
+      await tapText(tester, '평가하러 가기');
+      expect(app.router.state.name, AppRoute.onboardingIntro.name);
+      expect(app.container.read(pendingInviteCodeProvider), 'MV4KZ8');
+
+      app.router.goNamed(AppRoute.onboardingDone.name);
+      await tester.pumpAndSettle();
+      await tapText(tester, '초대받은 약속 보기');
+      expect(app.router.state.uri.queryParameters['code'], 'MV4KZ8');
+      expect(find.text('지훈이랑 영화'), findsOneWidget);
+      expect(app.container.read(pendingInviteCodeProvider), isNull);
+    });
+
+    testWidgets('초대 코드로 들어온 사람은 [초대받은 약속 보기] → 04-B에 코드가 채워짐', (tester) async {
+      final app = await pumpTestApp(tester, start: AppRoute.onboardingDone);
+      app.container.read(pendingInviteCodeProvider.notifier).remember('MV4KZ8');
+      await tester.pumpAndSettle();
+
+      expect(find.text('첫 약속 만들기'), findsNothing);
+      await tapText(tester, '초대받은 약속 보기');
+
+      expect(app.router.state.name, AppRoute.appointmentJoin.name);
+      expect(app.router.state.uri.queryParameters['code'], 'MV4KZ8');
+      // 한 번 쓰면 지워서 다음 02-9는 원래 버튼이에요
+      expect(app.container.read(pendingInviteCodeProvider), isNull);
     });
 
     testWidgets('[첫 약속 만들기] → 04, [홈으로] → 03', (tester) async {

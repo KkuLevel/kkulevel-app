@@ -9,6 +9,7 @@ import 'package:kkulevel/core/api/token_storage.dart';
 import 'package:kkulevel/features/auth/data/auth_repository.dart';
 import 'package:kkulevel/features/auth/data/auth_user.dart';
 import 'package:kkulevel/features/auth/data/social_sign_in.dart';
+import 'package:kkulevel/features/onboarding/data/onboarding_models.dart';
 import 'package:kkulevel/features/onboarding/data/onboarding_repository.dart';
 
 /// 요청을 기록하고 정해진 응답을 돌려주는 어댑터.
@@ -97,25 +98,59 @@ void main() {
       expect(c.adapter.requests.single.data, {'id_token': 'x'});
     });
 
-    test('PATCH /users/me {nickname} → 내 정보 (is_new 없음)', () async {
-      final c = _client(
-        (_) => _json(200, {
-          'id': 42,
+    test(
+      'POST /auth/signup {email, password, nickname, terms_agreed}',
+      () async {
+        final c = _client(
+          (_) => _json(201, {
+            'access_token': 's-1',
+            'token_type': 'Bearer',
+            'user': {
+              'id': 9,
+              'nickname': '꾸밈초보',
+              'onboarded': false,
+              'is_new': true,
+            },
+          }),
+        );
+
+        final result = await ApiAuthRepository(c.api)
+            .signup(email: 'a@b.com', password: 'abcd1234', nickname: '꾸밈초보');
+
+        final req = c.adapter.requests.single;
+        expect(req.path, '/auth/signup');
+        expect(req.data, {
+          'email': 'a@b.com',
+          'password': 'abcd1234',
           'nickname': '꾸밈초보',
-          'login_type': 'kakao',
-          'onboarded': false,
-        }),
-      );
+          'terms_agreed': true,
+        });
+        expect(result.user.isNew, isTrue);
+      },
+    );
 
-      final user = await ApiAuthRepository(c.api).updateNickname('꾸밈초보');
+    test(
+      'PATCH /users/me {nickname, terms_agreed} → 내 정보 (is_new 없음)',
+      () async {
+        final c = _client(
+          (_) => _json(200, {
+            'id': 42,
+            'nickname': '꾸밈초보',
+            'login_type': 'kakao',
+            'onboarded': false,
+          }),
+        );
 
-      final req = c.adapter.requests.single;
-      expect(req.method, 'PATCH');
-      expect(req.path, '/users/me');
-      expect(req.data, {'nickname': '꾸밈초보'});
-      expect(user.nickname, '꾸밈초보');
-      expect(user.isNew, isFalse);
-    });
+        final user = await ApiAuthRepository(c.api).updateNickname('꾸밈초보');
+
+        final req = c.adapter.requests.single;
+        expect(req.method, 'PATCH');
+        expect(req.path, '/users/me');
+        expect(req.data, {'nickname': '꾸밈초보', 'terms_agreed': true});
+        expect(user.nickname, '꾸밈초보');
+        expect(user.isNew, isFalse);
+      },
+    );
   });
 
   group('ApiOnboardingRepository (auth-contract §2.3)', () {
@@ -145,6 +180,40 @@ void main() {
       expect(set.outfits.map((o) => o.id), [1, 2]);
       expect(set.outfits.first.tags, ['셔츠']);
       expect(set.levelLabels.keys, [1, 2, 3, 4, 5]);
+    });
+
+    test('서버가 준 level_labels로 구간 문구를 채운다', () async {
+      final c = _client(
+        (_) => _json(200, {
+          'items': [
+            {
+              'id': 1,
+              'image_url': '/onboarding/outfits/1/image',
+              'tags': [],
+              'display_order': 1,
+            },
+          ],
+          'level_labels': [
+            {'level': 1, 'label': '집 앞 편의점'},
+            {'level': 2, 'label': '동네 카페'},
+          ],
+        }),
+      );
+
+      final set = await ApiOnboardingRepository(c.api).fetchSet();
+
+      expect(set.levelLabels[2], '동네 카페');
+      // 서버가 안 준 레벨은 기본 문구로 채워요
+      expect(set.levelLabels[5], kDefaultLevelLabels[5]);
+    });
+
+    test('PUT /onboarding/ratings 응답의 mean_offset을 요약으로 돌려준다', () async {
+      final c = _client((_) => _json(200, {'mean_offset': -1.5}));
+
+      final summary = await ApiOnboardingRepository(c.api)
+          .submitRatings({1: 2});
+
+      expect(summary?.meanOffset, -1.5);
     });
 
     test('PUT /onboarding/ratings {ratings:[...]}, 204면 요약 없음', () async {

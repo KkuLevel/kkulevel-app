@@ -1,0 +1,7 @@
+# 커밋 전에 비밀값이 섞였는지 검사해요 (CI의 gitleaks와 같은 설정 .gitleaks.toml).
+# 처음 한 번: pip install pre-commit (또는 brew install pre-commit) → 레포 루트에서 pre-commit install
+repos:
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.0
+    hooks:
+      - id: gitleaks

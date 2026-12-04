@@ -71,6 +71,7 @@ app/lib/
 - 지금은 `screens/`만 있어요. `widgets/`, `data/`, `providers/`는 필요할 때 만들어요.
 - **다른 기능 폴더의 파일을 import하지 않아요.** 두 기능 이상이 쓰게 되면 `shared/`로 옮겨요.
   - 데이터는 `shared/<도메인>/`에 모델·repository·provider를 같이 둬요 (예: `shared/appointment/`).
+  - 로그인 사용자·세션·인증 저장소는 `shared/auth/`를 써요. 기존 `features/auth/data/`와 `providers/session_provider.dart`는 import 호환을 위한 export예요.
   - 레벨 사진 조회·관리는 `shared/photo/`의 `PhotoRepository`를 함께 써요. `fetchAll(level: N)`으로 특정 레벨만 조회할 수 있어요.
   - 피드백 데이터·대기 목록 provider는 `shared/feedback/`을 써요. 사진 선택·편집 화면 상태와 피드백 화면 위젯은 각 기능에 남겨요.
   - `shared/widgets/`에는 지금처럼 공통 위젯만 둬요.

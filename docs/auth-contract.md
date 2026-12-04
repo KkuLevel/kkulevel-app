@@ -1,6 +1,6 @@
 # 꾸레벨 auth 계약 (Auth Contract)
 
-- **버전:** v0.3 (구현 기준: #79 세션, #109 auth, #110 onboarding)
+- **버전:** v0.3.2 (구현 기준: #79 세션, #109 auth, #110 onboarding, #140 동시 첫 로그인, #161 레벨별 기준 착장)
 - **담당:** 김준엽 (`auth` 패키지)
 - **읽는 사람:** 최서준(`appointment`), 이종원(`scale`, DB 스키마), 손의권(`notify`·`photo`, Flutter `core/`)
 - **기준:** B안 모놀리스 (이슈 #6). 공통 규칙은 [PLAN §5](../plan/PLAN.md), Flutter 규칙은 [`app/docs/conventions.md`](../app/docs/conventions.md)를 따라요.
@@ -77,6 +77,7 @@ v0.1에 있던 `refresh`, `friends`, `/.well-known/jwks.json`, 내 평가 조회
 ```
 
 - `is_new`: 이번 요청에서 계정이 처음 만들어졌으면 `true`예요. 앱은 01-C 닉네임 설정·약관 동의로 보내요 (§8 Q7).
+  - 같은 계정으로 첫 로그인이 동시에 와도(버튼을 두 번 누른 경우) 계정은 하나만 생기고 모두 `200`이에요. `is_new: true`는 그중 한 응답에만 가요 (#140).
 - 소셜로 처음 가입하면 `nickname`이 `null`이에요.
 - `nonce`를 보냈으면 ID Token의 `nonce`와 같아야 해요. 안 보냈는데 ID Token에 `nonce`가 있어도 거절해요 (§8 Q3).
 - 서버는 **검증된 ID Token의 클레임만** 써요. 바디에 `email`, `nickname` 같은 값을 보내도 무시해요.
@@ -87,7 +88,7 @@ v0.1에 있던 `refresh`, `friends`, `/.well-known/jwks.json`, 내 평가 조회
 가입 요청 → `201`, 응답은 §2.1과 같아요 (`is_new: true`, `onboarded: false`):
 
 ```json
-{ "email": "a@example.com", "password": "8~64자", "nickname": "2~10자", "terms_agreed": true }
+{ "email": "a@example.com", "password": "8~64자, UTF-8 72바이트 이하", "nickname": "2~10자", "terms_agreed": true }
 ```
 
 로그인 요청 → `200`, 응답은 §2.1과 같아요:
@@ -96,7 +97,8 @@ v0.1에 있던 `refresh`, `friends`, `/.well-known/jwks.json`, 내 평가 조회
 { "email": "a@example.com", "password": "..." }
 ```
 
-- 비밀번호는 bcrypt로 해시해요 (`DelegatingPasswordEncoder`).
+- 비밀번호는 bcrypt로 해시해요 (`DelegatingPasswordEncoder`). bcrypt는 72바이트까지만 받아서, 64자 안이어도 UTF-8로 72바이트가 넘으면(한글 25자 이상) 400 `INVALID_REQUEST`예요.
+- 닉네임은 `PATCH /users/me`와 같이 앞뒤 공백을 지운 뒤 2~10자여야 해요. 지운 값으로 저장해요.
 - 로그인 실패는 이메일이 없어도, 비밀번호가 틀려도 똑같이 401 `AUTH_INVALID_CREDENTIALS`예요 (계정이 있는지 알려 주지 않아요).
 - 같은 이메일로 다시 가입하면 409 `AUTH_EMAIL_TAKEN`. 이메일 중복은 이메일 가입끼리만 봐요. 소셜 계정과 합치지 않아요.
 - `terms_agreed`가 `true`가 아니면 400 `INVALID_REQUEST`.
@@ -120,7 +122,7 @@ v0.1에 있던 `refresh`, `friends`, `/.well-known/jwks.json`, 내 평가 조회
 ```
 
 - 응답은 `GET /users/me`와 같은 형식이에요. 보낸 필드만 바꾸고, 이 세 필드 말고는 보내도 무시해요.
-- 닉네임 길이는 2~10자예요 (Figma 01-C 도움말 "2~10자").
+- 닉네임은 앞뒤 공백을 지운 뒤 2~10자예요 (Figma 01-C 도움말 "2~10자"). 지운 값으로 저장하고, 아니면 400 `INVALID_REQUEST`예요.
 - `terms_agreed: true`면 동의 시각(`users.terms_agreed_at`)을 남겨요. 01-C가 닉네임과 같이 보내요.
 
 `DELETE /users/me` → `204`
@@ -136,7 +138,7 @@ v0.1에 있던 `refresh`, `friends`, `/.well-known/jwks.json`, 내 평가 조회
 ```json
 {
   "items": [ { "id": 1, "image_url": "/onboarding/outfits/1/image", "tags": ["셔츠", "슬랙스"], "display_order": 1 } ],
-  "level_labels": [ { "level": 1, "label": "편한 차림" } ]
+  "level_labels": [ { "level": 1, "label": "집 앞 편의점" } ]
 }
 ```
 
@@ -151,8 +153,10 @@ v0.1에 있던 `refresh`, `friends`, `/.well-known/jwks.json`, 내 평가 조회
 { "ratings": [ { "outfit_id": 1, "score": 3 }, { "outfit_id": 2, "score": 5 } ] }
 ```
 
-- 모든 기준 착장을 한 번씩, 점수는 1~5 정수예요. 빠지거나 중복이거나 없는 `outfit_id`면 400 `INVALID_REQUEST`예요.
-- 기존 평가 삭제·저장과 `scale` 학습을 **한 트랜잭션**으로 처리해요. 학습이 안 되면(점수가 전부 같음, 기준과 거의 상관없음 등) 422 `SCALE_NOT_FITTABLE`을 주고 롤백해서, 기존 평가와 스케일을 그대로 둬요 (§8 Q8).
+- 모든 기준 착장을 한 번씩, 점수는 1~5 정수예요. 빠지거나 중복이거나 없는 `outfit_id`면 400 `INVALID_REQUEST`예요. 없는 `outfit_id`면 `message`에 그 id를 적어요.
+- 기존 평가 삭제·저장과 `scale` 학습을 **한 트랜잭션**으로 처리해요. 학습이 안 되면 422 `SCALE_NOT_FITTABLE`을 주고 롤백해서, 기존 평가와 스케일을 그대로 둬요 (§8 Q8).
+  - 학습이 안 되는 경우는 점수가 전부 같거나, 기준 레벨과 거꾸로 매겨서 기울기 `a`가 0.3보다 작을 때예요 (#20, #55). 기준과 상관없이 흩어진 점수는 학습돼요.
+- 같은 사용자가 동시에 두 번 보내도(버튼을 두 번 누른 경우) 하나씩 처리해서 모두 `200`이에요. 나중에 처리한 점수가 남아요.
 - 성공하면 `200 { "mean_offset": -1.5 }` (평균(내 점수 − 기준 레벨), 02-9 요약). 같은 요청을 다시 보내도 결과가 같아요 (멱등).
 - 08-A [기준 레벨 다시 매기기]도 이 API로 덮어써요.
 
@@ -291,4 +295,5 @@ PLAN §5 형식을 따라요.
 | v0.2 | 2026-11-17 | B안 모놀리스 반영: 소셜 로그인 + 세션 기본안, `/v1` 제거, refresh·JWKS·친구 API 제거, 에러 코드 교체, Open Questions 다시 작성 | 전원 (Breaking) |
 | v0.2.1 | 2026-11-17 | 01-C 화면 반영(Q7 정리), 닉네임 2~10자, Q10(02-9 요약값) 추가 | 이종원 · 손의권 |
 | v0.3 | 2026-11-28 | 구현 기준으로 정리: 세션 확정, 이메일 가입·로그인 추가, `terms_agreed`, `level_labels`, `mean_offset`, 에러 코드를 서버 `ErrorCode`와 맞춤(`INVALID_REQUEST`, `UNAUTHORIZED`), 로그인 요청 횟수 제한, Q1·Q2·Q4~Q6·Q8~Q10 정리 | 전원 |
-| v0.3.1 | 2026-12-01 | `GET /onboarding/level-outfits` 추가 (정책서 P-4, #161) | 최서준 |
+| v0.3.1 | 2026-12-01 | 동시 첫 소셜 로그인도 모두 `200`(#140), 가입 비밀번호 UTF-8 72바이트 제한, 가입 닉네임도 앞뒤 공백을 지운 뒤 2~10자 (#109 리뷰) | 앱 01-A·01-B |
+| v0.3.2 | 2026-12-04 | `GET /onboarding/level-outfits` 추가 (정책서 P-4, #161) | 앱 05·06 |

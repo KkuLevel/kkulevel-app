@@ -216,9 +216,20 @@ class OnboardingControllerTest(
         val firstId = levels.keys.first()
 
         // 하나 빠짐
-        submit(bearer, levels - firstId).andExpect { status { isBadRequest() } }
-        // 없는 착장
-        submit(bearer, levels + (999_999L to 3)).andExpect { status { isBadRequest() } }
+        submit(bearer, levels - firstId).andExpect {
+            status { isBadRequest() }
+            jsonPath("$.error.message") { value("all ${levels.size} reference outfits must be rated") }
+        }
+        // 없는 착장. 15장을 다 매겼어도 없는 id가 섞이면 그 id를 알려 줘요
+        submit(bearer, levels + (999_999L to 3)).andExpect {
+            status { isBadRequest() }
+            jsonPath("$.error.message") { value("outfit [999999] not found") }
+        }
+        // 없는 착장으로 하나를 바꿔 개수가 맞아도 400
+        submit(bearer, levels - firstId + (999_999L to 3)).andExpect {
+            status { isBadRequest() }
+            jsonPath("$.error.message") { value("outfit [999999] not found") }
+        }
         // 점수 범위 밖
         submit(bearer, levels + (firstId to 6)).andExpect { status { isBadRequest() } }
         // 중복

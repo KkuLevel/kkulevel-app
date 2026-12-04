@@ -49,6 +49,13 @@ dependencies {
     }
     // 서비스 계정 키를 읽을 때(FirebaseOptions) 필요해요. 위에서 뺀 라이브러리를 따라 들어오던 의존성이라 직접 넣어요
     implementation("com.google.http-client:google-http-client-jackson2:2.2.0")
+    constraints {
+        // firebase-admin을 따라 들어오는 guava 33.6.0에 High 취약점(GHSA-xxph-c9ww-hj94)이 있어서 고친 버전으로 올려요.
+        // firebase-admin이 이 버전 이상을 쓰게 되면 지워요 (security.yml의 osv-scanner가 알려 줘요)
+        implementation("com.google.guava:guava:33.7.2-jre") {
+            because("GHSA-xxph-c9ww-hj94")
+        }
+    }
     implementation("tools.jackson.module:jackson-module-kotlin")
     runtimeOnly("org.postgresql:postgresql")
     annotationProcessor("org.springframework.boot:spring-boot-configuration-processor")

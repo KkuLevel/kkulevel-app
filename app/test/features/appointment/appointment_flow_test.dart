@@ -217,7 +217,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(app.router.state.name, AppRoute.levelInput.name);
-      expect(find.text('· 친구 약속'), findsOneWidget);
+      expect(find.text('· 친구랑 저녁 약속'), findsOneWidget);
       expect(find.widgetWithText(FilledButton, '이 레벨로 수정'), findsOneWidget);
     });
 

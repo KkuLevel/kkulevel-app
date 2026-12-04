@@ -151,7 +151,7 @@ class _LevelInputScreenState extends ConsumerState<LevelInputScreen> {
   }
 }
 
-/// "3 / 5 · 친구 약속"
+/// "3 / 5 · 친구랑 저녁 약속"
 class _ScoreLine extends StatelessWidget {
   const _ScoreLine({required this.level});
 

@@ -11,6 +11,7 @@ import '../providers/appointment_result_provider.dart';
 import '../../../shared/photo/level_photo_provider.dart';
 import '../widgets/appointment_parts.dart';
 import '../widgets/appointment_texts.dart';
+import '../providers/level_outfit_provider.dart';
 import '../widgets/level_photo_card.dart';
 
 /// 06 결과
@@ -200,11 +201,14 @@ class _MyLevelPhoto extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final photo = ref.watch(levelPhotoUrlProvider(level));
     final url = photo.value;
+    final outfits = ref.watch(levelOutfitUrlsProvider).value;
     return Column(
       children: [
         LevelPhotoCard(
           level: level,
           photoUrl: url,
+          // 내 사진을 확인한 뒤에만 대신 보여 줘요 (사진이 있는데 착장이 먼저 번쩍이지 않게)
+          outfitUrl: photo.isLoading ? null : outfits?[level],
           height: 270,
           emptyTitle: '내 Lv $level 사진이 아직 없어요',
           emptySubtitle: '마이페이지에서 등록하면 여기에 보여요',

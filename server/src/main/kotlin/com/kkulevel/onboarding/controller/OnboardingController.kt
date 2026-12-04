@@ -1,10 +1,13 @@
 package com.kkulevel.onboarding.controller
 
 import com.kkulevel.common.auth.LoginUser
+import com.kkulevel.common.dto.ItemsResponse
+import com.kkulevel.onboarding.dto.LevelOutfitResponse
 import com.kkulevel.onboarding.dto.OutfitsResponse
 import com.kkulevel.onboarding.dto.SubmitRatingsRequest
 import com.kkulevel.onboarding.dto.SubmitRatingsResponse
 import com.kkulevel.onboarding.service.OnboardingService
+import io.swagger.v3.oas.annotations.Operation
 import jakarta.validation.Valid
 import org.springframework.core.io.Resource
 import org.springframework.http.CacheControl
@@ -43,6 +46,18 @@ class OnboardingController(
             .cacheControl(CacheControl.maxAge(Duration.ofDays(30)).cachePrivate())
             .body(image)
     }
+
+    @Operation(
+        summary = "레벨별 기준 착장 (05·06)",
+        description =
+            "그 레벨의 내 사진이 없을 때 대신 보여 줄 착장을 레벨 1~5마다 하나씩 줘요. 내가 그 점수를 준 착장 중 보여 주는 순서가 " +
+                "가장 앞인 것이고, 없으면 점수가 가장 가까운 착장(같으면 낮은 점수 쪽)이에요. 기준 레벨은 담지 않아요. " +
+                "평가하지 않았으면 빈 items예요.",
+    )
+    @GetMapping("/level-outfits")
+    fun levelOutfits(
+        @LoginUser userId: Long,
+    ): ItemsResponse<LevelOutfitResponse> = ItemsResponse(onboardingService.levelOutfits(userId))
 
     @PutMapping("/ratings")
     fun submitRatings(

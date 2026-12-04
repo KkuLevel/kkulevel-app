@@ -57,6 +57,26 @@ class OnboardingControllerTest(
             .queryForList("SELECT outfit_id, score FROM onboarding_ratings WHERE user_id = ?", userId)
             .associate { (it["outfit_id"] as Number).toLong() to (it["score"] as Int) }
 
+    /** 레벨 → 이미지 경로 (`GET /onboarding/level-outfits`) */
+    private fun levelOutfits(bearer: String): Map<Int, String> {
+        val body =
+            mockMvc
+                .get("/onboarding/level-outfits") { header("Authorization", bearer) }
+                .andExpect { status { isOk() } }
+                .andReturn()
+                .response.contentAsString
+        return objectMapper
+            .readTree(body)["items"]
+            .toList()
+            .associate { it["level"].asInt() to it["image_url"].asString() }
+    }
+
+    /** 그 점수를 준 착장 중 보여 주는 순서가 가장 앞인 것의 이미지 경로 */
+    private fun firstImageWithScore(
+        scores: Map<Long, Int>,
+        score: Int,
+    ): String = "/onboarding/outfits/${outfitLevels().keys.first { scores[it] == score }}/image"
+
     @Test
     fun `기준 착장 15장을 보여 주는 순서대로 주고 기준 레벨은 넣지 않는다`() {
         val (_, bearer) = newUser()
@@ -95,6 +115,56 @@ class OnboardingControllerTest(
     fun `토큰이 없으면 착장 목록과 이미지를 볼 수 없다`() {
         mockMvc.get("/onboarding/outfits").andExpect { status { isUnauthorized() } }
         mockMvc.get("/onboarding/outfits/${outfitLevels().keys.first()}/image").andExpect { status { isUnauthorized() } }
+        mockMvc.get("/onboarding/level-outfits").andExpect { status { isUnauthorized() } }
+    }
+
+    @Test
+    fun `레벨마다 내가 그 점수를 준 착장 중 먼저 보여 주는 것을 주고 기준 레벨은 넣지 않는다`() {
+        val (_, bearer) = newUser()
+        // 기준 레벨과 같은 점수를 주면 점수마다 착장이 3장씩 있어요
+        val scores = outfitLevels()
+        submit(bearer, scores).andExpect { status { isOk() } }
+
+        val body =
+            mockMvc
+                .get("/onboarding/level-outfits") { header("Authorization", bearer) }
+                .andExpect {
+                    status { isOk() }
+                    jsonPath("$.items.length()") { value(5) }
+                }.andReturn()
+                .response.contentAsString
+
+        val items = objectMapper.readTree(body)["items"].toList()
+        assertThat(items.map { it.propertyNames().toSet() }).allMatch { it == setOf("level", "image_url") }
+        assertThat(levelOutfits(bearer)).isEqualTo((1..5).associateWith { firstImageWithScore(scores, it) })
+    }
+
+    @Test
+    fun `그 점수를 준 착장이 없으면 점수가 가장 가까운 착장이고 같으면 낮은 점수 쪽이며 다시 매기면 바뀐다`() {
+        val (_, bearer) = newUser()
+        val levels = outfitLevels()
+        submit(bearer, levels).andExpect { status { isOk() } }
+
+        // 다시 매겨서 1·3·5점을 준 착장이 없게 해요: 기준 1·2 → 2점, 기준 3·4·5 → 4점
+        val scores = levels.mapValues { (_, level) -> if (level <= 2) 2 else 4 }
+        submit(bearer, scores).andExpect { status { isOk() } }
+
+        val twoPoints = firstImageWithScore(scores, 2)
+        val fourPoints = firstImageWithScore(scores, 4)
+        assertThat(levelOutfits(bearer)).isEqualTo(
+            // Lv 3은 2점과 4점이 똑같이 가까워서 낮은 2점 쪽이에요
+            mapOf(1 to twoPoints, 2 to twoPoints, 3 to twoPoints, 4 to fourPoints, 5 to fourPoints),
+        )
+    }
+
+    @Test
+    fun `평가하지 않았으면 레벨별 착장은 빈 목록이다`() {
+        val (_, bearer) = newUser()
+
+        mockMvc.get("/onboarding/level-outfits") { header("Authorization", bearer) }.andExpect {
+            status { isOk() }
+            jsonPath("$.items.length()") { value(0) }
+        }
     }
 
     @Test

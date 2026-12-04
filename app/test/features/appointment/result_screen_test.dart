@@ -270,7 +270,7 @@ void main() {
       expect(find.textContaining('을지로 저녁 ·'), findsOneWidget);
       expect(find.text('오늘은 너 기준'), findsOneWidget);
       expect(find.text('4'), findsOneWidget);
-      expect(find.text('꾸밈 레벨 (1~5) · 기념일 데이트'), findsOneWidget);
+      expect(find.text('꾸밈 레벨 (1~5) · 데이트·소개팅'), findsOneWidget);
       expect(find.text('Lv 4'), findsOneWidget);
       expect(find.text('참여자 2명 기준으로 계산했어요'), findsOneWidget);
       // 참여자 목록이나 다른 사람 상태는 보여 주지 않아요 (A-9)

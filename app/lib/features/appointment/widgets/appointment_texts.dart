@@ -2,13 +2,13 @@ import '../../../core/api/api_exception.dart';
 import '../../../shared/appointment/appointment.dart';
 import '../../../shared/appointment/appointment_repository.dart';
 
-/// 레벨 구간 설명 (S-4, S-5). 서버 시드(`level_labels`)와 같은 임시 문구예요.
-// TODO(api): 2~4 문구가 확정되고 온보딩 API로 받게 되면 교체.
+/// 레벨 구간 설명 (정책서 S-4, S-5). 02가 서버에서 받는 `level_labels`(V9 시드)와 같은 문구예요.
+/// 05·06은 이 문구를 서버에서 받지 않아서, 서버 문구가 바뀌면 여기도 같이 바꿔요.
 const levelLabels = {
   1: '집 앞 편의점',
-  2: '동네 마실',
-  3: '친구 약속',
-  4: '기념일 데이트',
+  2: '동네 카페',
+  3: '친구랑 저녁 약속',
+  4: '데이트·소개팅',
   5: '꾸꾸꾸꾸꾸',
 };
 

@@ -37,10 +37,10 @@
 | 6 | feedback → appointment | `AppointmentService.findFeedbackTargets(startedAfter, startedBefore)` | 빈 목록 |
 | 7 | feedback → notify | `NotifyService.send(userIds, appointmentId, content)` | 저장·발송 없이 `Unit` |
 | 8 | feedback → notify | `NotifyService.findSentAppointmentIds(appointmentIds, type)` | 빈 Set |
-| 9 | appointment → auth (제안) | `UserService.findNicknames(userIds)` | 빈 Map (반환형도 검토 필요) |
+| 9 | appointment → auth | `UserService.findNicknames(userIds)` | 빈 Map |
 | 10 | appointment → scale | `ScaleService.hasScale(userId)` | `true` |
 
-5~7행의 역할 분담은 #20에 따라 확정됐어요. 스케줄러는 feedback에 두므로 이전 제안의 `scheduler(notify) → notify` 행은 쓰지 않아요. 8행은 #71, 스케줄러는 #90으로 dev에 병합됐어요. 9행은 구현 전 계약 제안이에요 (§7). 10행은 dev에 구현돼 있으며 결과 계산 전에 사용해요 (§2).
+5~7행의 역할 분담은 #20에 따라 확정됐어요. 스케줄러는 feedback에 두므로 이전 제안의 `scheduler(notify) → notify` 행은 쓰지 않아요. 8행은 #71, 스케줄러는 #90으로 dev에 병합됐어요. 9행은 auth에 구현됐고, appointment 쪽 연결은 남아 있어요 (§7). 10행은 dev에 구현돼 있으며 결과 계산 전에 사용해요 (§2).
 
 `scale`과 `notify`는 다른 기능을 호출하지 않아요.
 
@@ -244,7 +244,7 @@ fun findPastAppointments(userId: Long): List<PastAppointment>
 ```
 
 - `my_level`은 내 **결과 레벨**(`result_level`)이에요. 선택 레벨이 아니며 결과가 없으면 `null`이에요.
-- `other_nicknames`는 나를 뺀 참여자의 닉네임을 넣을 자리예요. 현재 dev에는 users 테이블과 `UserService.findNicknames`가 없어 빈 목록을 돌려줘요 (§7).
+- `other_nicknames`는 나를 뺀 참여자의 닉네임을 넣을 자리예요. `UserService.findNicknames`(§7)로 채우는 연결은 appointment에서 할 예정이고, 그 전까지는 빈 목록을 돌려줘요.
 - 다른 참여자의 선택·결과 레벨을 담을 필드는 두지 않아요.
 - 배너 조회는 시작 시각이 지나면 가능해요. 다음 날 10시 기준은 요청 푸시에만 적용해요.
 
@@ -280,18 +280,27 @@ feedback에 둔 스케줄러는 10분마다 아래 순서로 처리해요 (#65·
 
 ---
 
-## 7. 참여자 닉네임 조회 · appointment → auth (구현 전 제안)
+## 7. 참여자 닉네임 조회 · appointment → auth
 
-#20에서 닉네임 조회가 필요하다는 데 동의했지만, **현재 dev에는 users 테이블과 `UserService`가 없어요.** 아래 반환형과 누락 사용자 처리도 auth 담당자 리뷰로 정할 제안이며, 이미 호출할 수 있는 확정 API가 아니에요.
+#20에서 필요하다고 정했고, #109 리뷰에서 정한 동작대로 auth에 구현했어요 (`auth/service/UserService.kt`).
 
 ```kotlin
-// 제안: userId로 찾을 수 있도록 Map으로 반환
 fun findNicknames(userIds: Collection<Long>): Map<Long, String>
 ```
 
-- appointment의 초대 미리보기·참여자 목록과 `other_nicknames`를 채울 때 사용해요. 다른 기능의 users Repository·엔티티를 직접 읽지 않아요.
-- 제안 동작: 중복 id는 한 번만 조회하고, 빈 입력은 빈 Map으로 반환해요. 없는 사용자 id는 결과에서 빠지게 해요. 누락 id의 화면 표시는 호출하는 쪽과 함께 정해요.
-- auth 담당자가 메서드 위치·반환형·누락 처리에 동의하고 구현하기 전까지는 `findPastAppointments.otherNicknames`를 현재처럼 빈 목록으로 유지해요.
+- appointment의 초대 미리보기·참여자 목록과 `other_nicknames`를 채울 때 써요. 다른 기능의 users Repository·엔티티를 직접 읽지 않아요.
+- 결과는 `userId → 닉네임`이에요. 호출하는 쪽이 id로 찾아 써요.
+
+| 경우 | 결과 |
+|---|---|
+| 닉네임이 있는 사용자 | 들어가요 |
+| 닉네임이 없는 사용자 (소셜로 가입하고 01-C 전) | 빠져요. 약속에 들어오려면 온보딩까지 마쳐야 해서 실제로는 드물어요 |
+| 탈퇴한 사용자 | 들어가요. 탈퇴해도 지난 약속 기록에 보이도록 닉네임을 남겨 둬요 (auth-contract §2.2) |
+| 없는 id, 중복 id | 없는 id는 빠지고, 중복은 한 번만 봐요 |
+| 빈 입력 | 빈 Map |
+
+- 읽기 전용 트랜잭션이에요. 호출하는 쪽 트랜잭션 안에서 불러도 돼요.
+- 빠진 id를 화면에 어떻게 보일지(예: "알 수 없음")는 호출하는 쪽이 정해요.
 
 ---
 
@@ -305,3 +314,4 @@ fun findNicknames(userIds: Collection<Long>): Map<Long, String>
 | 2026-11-29 | #20 확인 기간 종료 반영, #71·#90 dev 반영 표시, hasScale·트랜잭션 주의점 추가, #82·#86·#100의 dev 미반영 상태 구분 | 손의권 |
 | 2026-11-29 | #82·#86·#100 dev 반영(#126): close 호출, SCALE_REQUIRED, `max(starts_at, resulted_at)` 범위로 갱신 | 최서준 |
 | 2026-12-01 | #17 확정 반영: SCALE_REQUIRED 차단이 정책서 C-9~C-11로 확정됐다고 표시 | 최서준 |
+| 2026-12-01 | §7 `UserService.findNicknames` 구현: 닉네임 없는 사용자는 빠지고 탈퇴한 사용자는 들어감 | 김준엽 |

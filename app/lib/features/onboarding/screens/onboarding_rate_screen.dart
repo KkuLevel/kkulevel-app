@@ -255,7 +255,10 @@ class _ScoreDisplay extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.baseline,
           textBaseline: TextBaseline.alphabetic,
           children: [
-            Text(score?.toString() ?? '-', style: AppTextStyles.display),
+            Text(
+              score?.toString() ?? '-',
+              style: AppTextStyles.display.copyWith(color: AppColors.primary),
+            ),
             const SizedBox(width: AppSpacing.xs),
             Text(
               '/ 5',

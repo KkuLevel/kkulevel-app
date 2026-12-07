@@ -265,12 +265,17 @@ class _Brand extends StatelessWidget {
           height: 64,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: AppColors.divider,
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: AppColors.brandGradient,
+            ),
             borderRadius: BorderRadius.circular(AppRadius.image),
           ),
-          child: Text(
-            'LOGO',
-            style: AppTextStyles.tab.copyWith(color: AppColors.textHelper),
+          child: const Icon(
+            Icons.checkroom,
+            size: 32,
+            color: AppColors.textPrimary,
           ),
         ),
         const SizedBox(height: 10),

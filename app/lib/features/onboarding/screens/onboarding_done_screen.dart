@@ -105,7 +105,7 @@ class OnboardingDoneScreen extends ConsumerWidget {
   }
 }
 
-/// 검은 원 안의 체크.
+/// 진한 분홍 원 안의 체크.
 class _DoneIcon extends StatelessWidget {
   const _DoneIcon();
 

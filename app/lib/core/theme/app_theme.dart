@@ -12,17 +12,34 @@ export 'app_text_styles.dart';
 /// 색·간격·글자 상수까지 같이 쓸 수 있어요.
 abstract final class AppTheme {
   static ThemeData get light {
-    const colorScheme = ColorScheme.light(
-      primary: AppColors.primary,
-      onPrimary: AppColors.onPrimary,
-      secondary: AppColors.primary,
-      onSecondary: AppColors.onPrimary,
-      surface: AppColors.surface,
-      onSurface: AppColors.textPrimary,
-      outline: AppColors.border,
-      outlineVariant: AppColors.borderLight,
-      error: AppColors.error,
-    );
+    // 지정하지 않은 자리(다이얼로그, 바텀 시트, 날짜 선택 등)에 Material 기본 보라색이
+    // 나오지 않도록 분홍에서 만든 색을 바탕에 깔고, 팔레트 값으로 덮어써요.
+    final colorScheme = ColorScheme.fromSeed(seedColor: AppColors.primary)
+        .copyWith(
+          primary: AppColors.primary,
+          onPrimary: AppColors.onPrimary,
+          primaryContainer: AppColors.chipBackground,
+          onPrimaryContainer: AppColors.textPrimary,
+          secondary: AppColors.primary,
+          onSecondary: AppColors.onPrimary,
+          secondaryContainer: AppColors.chipBackground,
+          onSecondaryContainer: AppColors.textPrimary,
+          surface: AppColors.background,
+          onSurface: AppColors.textPrimary,
+          onSurfaceVariant: AppColors.textTertiary,
+          surfaceContainerLowest: AppColors.background,
+          surfaceContainerLow: AppColors.background,
+          surfaceContainer: AppColors.background,
+          surfaceContainerHigh: AppColors.background,
+          surfaceContainerHighest: AppColors.surface,
+          surfaceTint: Colors.transparent,
+          inverseSurface: AppColors.darkSurface,
+          onInverseSurface: AppColors.onPrimary,
+          inversePrimary: AppColors.darkLink,
+          outline: AppColors.border,
+          outlineVariant: AppColors.borderLight,
+          error: AppColors.error,
+        );
 
     return ThemeData(
       useMaterial3: true,
@@ -47,6 +64,10 @@ abstract final class AppTheme {
         labelLarge: AppTextStyles.button,
         labelMedium: AppTextStyles.label,
         labelSmall: AppTextStyles.helper,
+      ),
+      snackBarTheme: const SnackBarThemeData(
+        backgroundColor: AppColors.darkSurface,
+        actionTextColor: AppColors.darkLink,
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,

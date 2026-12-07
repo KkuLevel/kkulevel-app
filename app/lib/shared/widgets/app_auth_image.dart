@@ -66,7 +66,7 @@ class AppAuthImage extends ConsumerWidget {
   }
 }
 
-/// 불러오는 중이면 회색 칸, 실패하면(401·403·404, 네트워크) 회색 칸 + 아이콘
+/// 불러오는 중이면 빈 칸, 실패하면(401·403·404, 네트워크) 빈 칸 + 아이콘
 class _ImageBox extends StatelessWidget {
   const _ImageBox({this.failed = false});
 

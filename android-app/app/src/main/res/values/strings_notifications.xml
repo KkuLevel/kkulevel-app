@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notifications_title">알림</string>
+    <string name="notifications_back">뒤로</string>
+    <string name="notifications_mark_all_read">모두 읽음</string>
+    <string name="notifications_unread">안 읽음</string>
+    <string name="notifications_mark_all_failed">모두 읽음 처리하지 못했어요</string>
+    <string name="notifications_empty">아직 알림이 없어요</string>
+    <string name="notifications_error">알림을 불러오지 못했어요</string>
+    <string name="notifications_retry">다시 시도</string>
+    <string name="notifications_time_just_now">방금 전</string>
+    <string name="notifications_time_minutes">%1$d분 전</string>
+    <string name="notifications_time_hours">%1$d시간 전</string>
+    <string name="notifications_time_yesterday">어제</string>
+    <string name="notifications_time_days">%1$d일 전</string>
+    <string name="notifications_time_date">%1$d월 %2$d일</string>
+</resources>

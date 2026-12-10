@@ -1,0 +1,65 @@
+name: Trivy
+description: 고정한 Trivy 이미지로 컨테이너 이미지나 설정 파일을 검사해요. High·Critical이 나오면 실패해요.
+# Trivy 버전은 이 파일에서만 정해요. security.yml, server-ci.yml, image-scan.yml이 이 action을 불러요.
+
+inputs:
+  scan-type:
+    description: "image(로컬에 빌드한 컨테이너 이미지) 또는 config(Dockerfile 등 설정 파일)"
+    required: true
+  target:
+    description: "image면 이미지 이름, config면 워크스페이스 기준 경로"
+    required: true
+
+outputs:
+  report:
+    description: "검사 결과 JSON 파일 경로. 검사가 실패해도 남아요"
+    value: ${{ steps.scan.outputs.report }}
+
+runs:
+  using: composite
+  steps:
+    - id: scan
+      shell: bash
+      env:
+        TRIVY_IMAGE: aquasec/trivy:0.67.2@sha256:e2b22eac59c02003d8749f5b8d9bd073b62e30fefaef5b7c8371204e0a4b0c08
+        SCAN_TYPE: ${{ inputs.scan-type }}
+        TARGET: ${{ inputs.target }}
+      run: |
+        set +e -o pipefail
+        report="$RUNNER_TEMP/trivy-$SCAN_TYPE.json"
+        echo "report=$report" >> "$GITHUB_OUTPUT"
+        common=(--quiet --severity "HIGH,CRITICAL" --exit-code 1 --format json)
+
+        case "$SCAN_TYPE" in
+          image)
+            # 고친 버전이 나온 취약점만 봐요
+            scanners=vuln,secret
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY_IMAGE" \
+              image "${common[@]}" --timeout 15m --ignore-unfixed -- "$TARGET" > "$report"
+            ;;
+          config)
+            # 컨테이너를 러너 계정으로 돌려서 체크아웃 폴더 소유자 문제를 피해요
+            scanners=misconfig
+            docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$GITHUB_WORKSPACE:/repo:ro" -w /repo "$TRIVY_IMAGE" \
+              config "${common[@]}" --cache-dir /tmp/trivy -- "$TARGET" > "$report"
+            ;;
+          *)
+            echo "::error::scan-type은 image나 config여야 해요 (받은 값: $SCAN_TYPE)"
+            exit 2
+            ;;
+        esac
+        status=$?
+
+        # JSON 결과를 표로 바꿔 로그와 job summary에 남겨요
+        {
+          echo "### Trivy $SCAN_TYPE"
+          echo '```'
+        } >> "$GITHUB_STEP_SUMMARY"
+        if [ -s "$report" ]; then
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$RUNNER_TEMP:/out:ro" "$TRIVY_IMAGE" \
+            convert --quiet --format table --scanners "$scanners" "/out/trivy-$SCAN_TYPE.json" 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+        else
+          echo "검사 결과가 없어요. 위 로그에서 Trivy 오류를 확인해 주세요" | tee -a "$GITHUB_STEP_SUMMARY"
+        fi
+        echo '```' >> "$GITHUB_STEP_SUMMARY"
+        exit $status

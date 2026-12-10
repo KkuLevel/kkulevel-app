@@ -1,7 +1,9 @@
 name: Deploy
 
 # dev에 server/·infra/ 변경이 들어오면 VM에 배포해요 (infra/README.md).
-# 서버 CI(테스트·이미지 스캔)와 보안 검사(security.yml)가 통과해야 배포해요. jar는 여기서 만들고, VM은 jar를 이미지에 넣어 Compose로 띄우기만 해요.
+# 서버 CI(테스트)와 보안 검사(security.yml)가 통과하면 image.yml이 이미지를 한 번 빌드해 Artifact Registry에 올리고 스캔해요.
+# VM은 빌드하지 않고, 스캔한 그 digest를 받아서 Compose로 띄워요.
+# 손으로 실행할 때 digest를 넣으면 빌드 없이 그 이미지를 배포해요 (이전 이미지로 되돌리기).
 on:
   push:
     branches: [dev]
@@ -9,9 +11,16 @@ on:
       - "server/**"
       - "infra/**"
       - ".github/workflows/deploy.yml"
+      - ".github/workflows/image.yml"
       - ".github/workflows/server-ci.yml"
       - ".github/workflows/security.yml"
+      - ".github/actions/trivy/**"
   workflow_dispatch:
+    inputs:
+      digest:
+        description: "되돌릴 이미지의 digest (sha256:...). 비우면 dev를 새로 빌드해 배포해요"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -21,17 +30,41 @@ concurrency:
   group: deploy
   cancel-in-progress: false
 
+env:
+  AR_HOST: us-central1-docker.pkg.dev
+  # infra/gcp/env.sh의 IMAGE와 같은 값이에요
+  AR_IMAGE: us-central1-docker.pkg.dev/kkulevel/kkulevel/app
+
 jobs:
+  # digest를 넣어 되돌릴 때는 검사와 빌드를 건너뛰어요. 그 이미지는 만들 때 이미 검사했어요
   ci:
+    if: ${{ !inputs.digest }}
     uses: ./.github/workflows/server-ci.yml
 
   security:
+    if: ${{ !inputs.digest }}
     uses: ./.github/workflows/security.yml
 
-  deploy:
+  # 검사를 통과한 커밋만 이미지로 만들어 올려요
+  image:
     needs: [ci, security]
+    if: ${{ !inputs.digest }}
+    permissions:
+      contents: read
+      # image.yml이 Workload Identity Federation 토큰을 받아요
+      id-token: write
+    uses: ./.github/workflows/image.yml
+
+  deploy:
+    needs: [image]
+    # image가 성공했거나(새 배포), digest를 받았을 때(되돌리기)만 돌아요
+    if: ${{ !cancelled() && (inputs.digest || needs.image.result == 'success') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
+      # VM이 이미지를 받을 때 쓸 액세스 토큰을 Workload Identity Federation으로 받아요
+      id-token: write
     env:
       VM_HOST: ${{ secrets.VM_HOST }}
       VM_USER: ${{ secrets.VM_USER }}
@@ -39,16 +72,29 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
-        with:
-          distribution: temurin
-          java-version: "21"
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
 
-      - name: Build jar
-        working-directory: server
-        run: ./gradlew bootJar
+      # 배포할 이미지 참조(이미지@sha256:...)를 정해요. 뒤 단계는 모두 IMAGE_REF를 써요
+      - name: Resolve image
+        env:
+          INPUT_DIGEST: ${{ inputs.digest }}
+          BUILT_REF: ${{ needs.image.outputs.ref }}
+        run: |
+          set -euo pipefail
+          if [ -n "$INPUT_DIGEST" ]; then
+            # 전체 참조를 붙여 넣어도 받아요
+            ref="$AR_IMAGE@${INPUT_DIGEST#"$AR_IMAGE@"}"
+          else
+            ref="$BUILT_REF"
+          fi
+          digest=${ref#*@}
+          if [[ "$ref" != "$AR_IMAGE@"* ]] || ! [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error::배포할 이미지 참조가 $AR_IMAGE@sha256:... 꼴이 아니에요: $ref"
+            exit 1
+          fi
+          echo "배포할 이미지: $ref"
+          echo "IMAGE_REF=$ref" >> "$GITHUB_ENV"
 
+      # VM에 접속하는 방법은 이 단계에서만 정해요. 뒤 단계는 모두 `ssh vm`으로 접속해요.
       # 호스트 키는 secret(VM_KNOWN_HOSTS)으로 고정해요. 처음 보는 키는 받지 않아요 (accept-new 안 씀)
       - name: Set up SSH
         env:
@@ -70,15 +116,136 @@ jobs:
             ConnectTimeout 15
           CONFIG
 
-      # VM에 rsync가 없을 수 있어서 tar로 보내요. infra/.env와 secrets/는 VM에만 있고 레포에 없어서 덮어쓰지 않아요
-      - name: Upload jar, Dockerfile, infra
+      # VM에서 돌릴 명령을 스크립트 하나로 만들어요. 다음 단계가 /opt/kkulevel/deploy-vm.sh로 보내요.
+      # 인자: <명령> <이미지@sha256:...>
+      - name: Write VM script
         run: |
-          tar -czf - server/Dockerfile server/.dockerignore server/build/libs/app.jar infra \
+          cat > "$RUNNER_TEMP/deploy-vm.sh" <<'VM_SCRIPT'
+          #!/usr/bin/env bash
+          # deploy.yml이 배포할 때마다 보내는 스크립트예요. 고칠 때는 .github/workflows/deploy.yml에서 고쳐요.
+          set -euo pipefail
+
+          INFRA_DIR=${INFRA_DIR:-/opt/kkulevel/infra}
+          HISTORY=app-image.history
+
+          die() {
+            echo "deploy-vm: $*" >&2
+            exit 1
+          }
+
+          cmd=${1:-}
+          ref=${2:-}
+          [[ "$ref" =~ ^[a-z0-9.-]+(/[a-z0-9._-]+)+@sha256:[0-9a-f]{64}$ ]] || die "이미지 참조가 이미지@sha256:... 꼴이 아니에요: $ref"
+          image=${ref%@*}
+          host=${image%%/*}
+
+          case "$cmd" in
+            # 표준 입력으로 받은 액세스 토큰으로 로그인해 이미지를 받아요.
+            # 토큰은 인자나 환경 변수로 받지 않아서 셸 기록과 프로세스 목록에 남지 않아요.
+            # 로그인 정보는 임시 폴더에만 쓰고, 끝나면(실패해도) 로그아웃하고 폴더를 지워요. ~/.docker/config.json은 건드리지 않아요
+            pull)
+              cfg=$(mktemp -d)
+              chmod 700 "$cfg"
+              cleanup() {
+                docker --config "$cfg" logout "https://$host" > /dev/null 2>&1 || true
+                rm -rf "$cfg"
+              }
+              trap cleanup EXIT
+              trap 'exit 129' HUP
+              trap 'exit 130' INT
+              trap 'exit 143' TERM
+              export DOCKER_CONFIG="$cfg"
+              docker login -u oauth2accesstoken --password-stdin "https://$host"
+              docker pull "$ref" < /dev/null
+              ;;
+
+            # .env의 APP_IMAGE 줄만 이 이미지로 바꾸고 컨테이너를 띄워요. 다른 줄은 그대로 둬요.
+            # 같은 폴더에 임시 파일을 만들어 mv로 바꿔서, 중간에 끊겨도 .env가 반쯤 쓰인 채로 남지 않아요
+            up)
+              cd "$INFRA_DIR"
+              [ -f .env ] || die "$INFRA_DIR/.env가 없어요. infra/README.md의 '처음 한 번 VM에서 할 일'을 먼저 해 주세요"
+              tmp=$(mktemp .env.XXXXXX)
+              trap 'rm -f "$tmp"' EXIT
+              APP_IMAGE_LINE="APP_IMAGE=$ref" awk '
+                /^APP_IMAGE=/ { if (!done) { print ENVIRON["APP_IMAGE_LINE"]; done = 1 } next }
+                { print }
+                END { if (!done) print ENVIRON["APP_IMAGE_LINE"] }
+              ' .env > "$tmp"
+              chmod --reference=.env "$tmp"
+              mv -f "$tmp" .env
+              docker compose up -d --remove-orphans
+              ;;
+
+            # app 컨테이너가 실제로 쓰는 이미지의 digest를 출력해요. deploy.yml이 push한 digest와 비교해요
+            running)
+              cd "$INFRA_DIR"
+              cid=$(docker compose ps -q app | head -n 1)
+              [ -n "$cid" ] || die "app 컨테이너가 없어요"
+              image_id=$(docker inspect --format '{{.Image}}' "$cid")
+              echo "container=$cid"
+              echo "state=$(docker inspect --format '{{.State.Status}}' "$cid")"
+              echo "configured=$(docker inspect --format '{{.Config.Image}}' "$cid")"
+              echo "image_id=$image_id"
+              docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$image_id" | sed -n 's/^\(..*\)$/digest=\1/p'
+              ;;
+
+            # 배포에 성공한 이미지를 기록하고, 이 저장소의 이미지는 지금 것과 바로 앞에 성공한 것만 남겨요
+            record)
+              cd "$INFRA_DIR"
+              printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$ref" >> "$HISTORY"
+              prev=$(awk '{ print $2 }' "$HISTORY" | grep -vxF "$ref" | tail -n 1 || true)
+              echo "지금 이미지: $ref"
+              echo "이전 이미지: ${prev:-없음}"
+              docker image ls --digests --format '{{.Repository}}@{{.Digest}}' "$image" | sort -u | while read -r old; do
+                if [ "$old" != "$ref" ] && [ "$old" != "$prev" ]; then
+                  docker image rm "$old" > /dev/null 2>&1 && echo "지운 이미지: $old" || true
+                fi
+              done
+              docker image prune -f
+              ;;
+
+            *)
+              die "모르는 명령이에요: $cmd (pull, up, running, record 중 하나)"
+              ;;
+          esac
+          VM_SCRIPT
+
+      # VM에 rsync가 없을 수 있어서 tar로 보내요. Dockerfile과 jar는 보내지 않아요.
+      # infra/.env, infra/app-image.history, secrets/는 VM에만 있고 레포에 없어서 덮어쓰지 않아요 (혹시 생겨도 빼고 보내요)
+      - name: Upload infra and VM script
+        run: |
+          chmod 755 "$RUNNER_TEMP/deploy-vm.sh"
+          tar -czf - --exclude=infra/.env --exclude=infra/app-image.history infra -C "$RUNNER_TEMP" deploy-vm.sh \
             | ssh vm 'tar -xzf - -C /opt/kkulevel'
+
+      # 서비스 계정 키 없이 Workload Identity Federation으로 인증해요 (infra/gcp/20-wif.sh).
+      # VM의 서비스 계정은 Artifact Registry를 읽을 수 없어서, 여기서 받은 액세스 토큰(30분)으로 VM이 이미지를 받아요.
+      # 액세스 토큰은 action이 setSecret으로 가려서 로그에 ***로 나와요. 자격 증명 파일은 만들지 않아요
+      - name: Authenticate to Google Cloud
+        id: auth
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_lifetime: 1800s
+          create_credentials_file: false
+          export_environment_variables: false
+
+      # 토큰은 SSH의 표준 입력으로만 넘겨요. 명령줄 인자에 넣지 않아요.
+      # IMAGE_REF는 러너에서 값으로 풀어서 넘겨요 (SC2029). Resolve image 단계가 꼴을 확인한 값이에요
+      - name: Pull image on VM
+        env:
+          GCP_TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: |
+          echo "::add-mask::$GCP_TOKEN"
+          # shellcheck disable=SC2029
+          printf '%s' "$GCP_TOKEN" | ssh vm bash /opt/kkulevel/deploy-vm.sh pull "$IMAGE_REF"
 
       - name: Start containers
         run: |
-          ssh vm 'cd /opt/kkulevel/infra && docker compose up -d --build --remove-orphans'
+          # shellcheck disable=SC2029
+          ssh vm bash /opt/kkulevel/deploy-vm.sh up "$IMAGE_REF"
 
       # app 이미지(distroless)에는 curl이 없어서 proxy 컨테이너에서 app의 health를 확인해요
       - name: Wait for app health
@@ -108,9 +275,51 @@ jobs:
           ssh vm 'cd /opt/kkulevel/infra && docker compose logs --tail 80 proxy'
           exit 1
 
-      - name: Remove old images
-        if: success()
-        run: ssh vm 'docker image prune -f'
+      # push한(스캔한) digest와 VM에서 도는 app 컨테이너의 이미지 digest를 나란히 출력하고, 다르면 실패해요
+      - name: Compare pushed and running digests
+        run: |
+          set -euo pipefail
+          # shellcheck disable=SC2029
+          out=$(ssh vm bash /opt/kkulevel/deploy-vm.sh running "$IMAGE_REF")
+          printf '%s\n' "$out"
+          state=$(sed -n 's/^state=//p' <<< "$out")
+          running=$(sed -n 's/^digest=//p' <<< "$out" | grep -F "$AR_IMAGE@" || true)
+          echo "배포할 이미지(push한 digest):   $IMAGE_REF"
+          echo "VM의 app 컨테이너 이미지 digest: ${running:-없음}"
+          if [ "$state" != running ] || ! grep -qxF "$IMAGE_REF" <<< "$running"; then
+            echo "::error::VM에서 도는 app 컨테이너의 이미지가 배포할 digest와 달라요 (컨테이너 상태: ${state:-알 수 없음})"
+            exit 1
+          fi
+          echo "digest가 같아요"
+          {
+            echo "### 배포한 이미지"
+            echo "- 배포할 이미지(push한 digest): \`$IMAGE_REF\`"
+            echo "- VM의 app 컨테이너 이미지 digest: \`$running\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # 성공한 배포만 VM의 infra/app-image.history에 남겨요 (되돌릴 때 여기서 이전 digest를 찾아요)
+      - name: Record image and remove old images
+        run: |
+          # shellcheck disable=SC2029
+          ssh vm bash /opt/kkulevel/deploy-vm.sh record "$IMAGE_REF"
+
+      # 지금 배포된 digest에 deployed 태그를 옮겨요. image-scan.yml이 매일 이 태그의 이미지를 스캔해요.
+      # 이미지를 받지 않고 레지스트리에서 매니페스트를 그대로 복사해요 (--prefer-index=false). 옮긴 뒤 digest가 같은지 확인해요
+      - name: Move deployed tag
+        env:
+          GCP_TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: |
+          set -euo pipefail
+          echo "::add-mask::$GCP_TOKEN"
+          printf '%s' "$GCP_TOKEN" | docker login -u oauth2accesstoken --password-stdin "https://$AR_HOST"
+          trap 'docker logout "https://$AR_HOST" > /dev/null' EXIT
+          docker buildx imagetools create --prefer-index=false --tag "$AR_IMAGE:deployed" "$IMAGE_REF"
+          tagged=$(docker buildx imagetools inspect "$AR_IMAGE:deployed" --format '{{json .Manifest}}' | jq -r '.digest')
+          echo "deployed 태그의 digest: $tagged"
+          if [ "$tagged" != "${IMAGE_REF#*@}" ]; then
+            echo "::error::deployed 태그가 배포한 digest를 가리키지 않아요"
+            exit 1
+          fi
 
       - name: Remove SSH key
         if: always()

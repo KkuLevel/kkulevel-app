@@ -44,7 +44,7 @@ gh workflow run deploy.yml --ref dev -f digest=sha256:<64자>
 ```
 
 - `app-image.history`에 없는 digest를 넣으면 VM의 파일을 바꾸기 전에 실패해요. `dev`가 아닌 브랜치에서 실행하면 배포 job이 돌지 않아요.
-- Artifact Registry는 30일이 지난 이미지를 지우고 최근 10개만 날짜와 상관없이 남겨요 (`gcp/10-artifact-registry.sh`). 기록에 있어도 이미 지워진 이미지는 받지 못해요.
+- Artifact Registry는 30일이 지난 이미지를 지우고, 최근 10개와 `deployed` 태그가 가리키는 이미지만 날짜와 상관없이 남겨요 (`gcp/10-artifact-registry.sh`). 기록에 있어도 이미 지워진 이미지는 받지 못해요.
 
 Actions를 쓸 수 없으면 VM에 남아 있는 바로 앞 이미지로 직접 되돌려요. 배포는 지금 이미지에 `kkulevel-app:current`, 바로 앞에 성공한 이미지에 `kkulevel-app:previous` 태그를 붙여 두고, 이 둘만 VM에 남겨요.
 

@@ -1,6 +1,6 @@
 name: Trivy
 description: 고정한 Trivy 이미지로 컨테이너 이미지나 설정 파일을 검사해요. High·Critical이 나오면 실패해요.
-# Trivy 버전은 이 파일에서만 정해요. security.yml, server-ci.yml, image-scan.yml이 이 action을 불러요.
+# Trivy 버전은 이 파일에서만 정해요. security.yml, image.yml, image-scan.yml이 이 action을 불러요.
 
 inputs:
   scan-type:

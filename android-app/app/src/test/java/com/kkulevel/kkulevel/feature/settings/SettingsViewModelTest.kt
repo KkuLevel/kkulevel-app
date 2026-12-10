@@ -35,7 +35,7 @@ class SettingsViewModelTest {
     @Test
     fun `불러오면 서버 값과 계정 구역 표시가 채워진다`() =
         runTest {
-            val vm = SettingsViewModel(FakeSettingsRepository(loginType = LoginType.EMAIL))
+            val vm = SettingsViewModel(FakeSettingsRepository())
             advanceUntilIdle()
 
             val state = vm.uiState.value

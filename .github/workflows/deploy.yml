@@ -1,21 +1,11 @@
 name: Deploy
 
-# dev에 server/·infra/ 변경이 들어오면 VM에 배포해요 (infra/README.md).
+# Actions에서 dev로 손으로 실행할 때만 VM에 배포해요. dev에 병합돼도 자동으로 배포하지 않아요 (infra/README.md).
 # 서버 CI(테스트)와 보안 검사(security.yml)가 통과하면 image.yml이 이미지를 한 번 빌드해 Artifact Registry에 올리고 스캔해요.
 # VM은 빌드하지 않고, 스캔한 그 digest를 받아서 Compose로 띄워요.
 # 손으로 실행할 때 digest를 넣으면 빌드 없이 그 이미지를 배포해요 (이전 이미지로 되돌리기).
 # 되돌릴 수 있는 것은 VM의 infra/app-image.history에 있는 digest, 곧 전에 배포에 성공한 이미지뿐이에요.
 on:
-  push:
-    branches: [dev]
-    paths:
-      - "server/**"
-      - "infra/**"
-      - ".github/workflows/deploy.yml"
-      - ".github/workflows/image.yml"
-      - ".github/workflows/server-ci.yml"
-      - ".github/workflows/security.yml"
-      - ".github/actions/trivy/**"
   workflow_dispatch:
     inputs:
       digest:

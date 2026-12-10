@@ -12,21 +12,19 @@
 - **GCP 인증:** Actions는 서비스 계정 키 없이 Workload Identity Federation으로 `github-deploy` 서비스 계정을 써요 (`gcp/20-wif.sh`). 제공자 이름과 서비스 계정은 저장소 변수 `GCP_WORKLOAD_IDENTITY_PROVIDER`, `GCP_SERVICE_ACCOUNT`에 있어요.
 - **VM이 이미지를 받는 방법:** VM의 서비스 계정은 Artifact Registry를 읽을 수 없어요. 배포 job이 받은 30분짜리 액세스 토큰을 SSH 표준 입력으로 넘기고, VM은 임시 폴더(`DOCKER_CONFIG`)에 로그인해 이미지를 받은 뒤 로그아웃하고 그 폴더를 지워요. 그래서 VM에서 사람이 `docker compose pull`을 하면 `app`은 인증 오류가 나요. 이미지를 바꾸려면 아래 "이전 이미지로 되돌리기"처럼 배포를 실행해요.
 - **`APP_IMAGE`:** `infra/.env`의 `APP_IMAGE=이미지@sha256:...` 줄은 배포가 써요. 손으로 고치지 않아요(급하게 되돌릴 때만 예외). 이 줄이 있어야 `docker compose ps`·`logs`·`exec`가 돼요. 다른 줄은 배포가 건드리지 않아요.
-- VM에 남는 `app` 이미지는 지금 것과 바로 앞에 성공한 것 둘이에요. 더 오래된 것은 배포가 끝날 때 지워요.
+- VM에 남는 `app` 이미지는 지금 것(`kkulevel-app:current`)과 바로 앞에 성공한 것(`kkulevel-app:previous`) 둘이에요. 더 오래된 것은 배포가 끝날 때 지워요.
 
 ## 이전 이미지로 되돌리기
 
+되돌릴 수 있는 것은 전에 배포에 성공한 이미지뿐이에요. Artifact Registry에는 스캔이나 health 확인에서 떨어진 이미지도 커밋 SHA 태그를 단 채 남아 있어서, 거기서 고르지 않아요.
+
 **1) 되돌릴 digest 찾기**
 
-- VM의 `/opt/kkulevel/infra/app-image.history`: 성공한 배포마다 `시각(UTC) 이미지@sha256:...` 한 줄이에요. 마지막 줄이 가장 최근에 성공한 배포예요.
-- Actions의 Deploy 실행 기록: job summary의 "배포한 이미지"에 그 실행이 배포한 digest가 있어요.
-- Artifact Registry: 이미지마다 빌드한 커밋 SHA가 태그로 붙어 있어요. 30일이 지난 이미지는 지워지고, 최근 10개는 남아요 (`gcp/10-artifact-registry.sh`).
+VM의 `/opt/kkulevel/infra/app-image.history`에서 골라요. 스캔을 통과하고 배포에 성공한 이미지마다 `시각(UTC) 이미지@sha256:...` 한 줄이 있고, 마지막 줄이 가장 최근에 성공한 배포예요.
 
 ```bash
-# VM에서
+sudo -iu deploy
 tail -n 5 /opt/kkulevel/infra/app-image.history
-# 내 PC에서
-gcloud artifacts docker images list us-central1-docker.pkg.dev/kkulevel/kkulevel/app --include-tags --sort-by=~CREATE_TIME --project kkulevel
 ```
 
 **2) 그 digest로 배포하기**
@@ -37,16 +35,21 @@ Actions > Deploy > Run workflow에서 브랜치는 `dev`, `digest`에 `sha256:..
 gh workflow run deploy.yml --ref dev -f digest=sha256:<64자>
 ```
 
-Actions를 쓸 수 없고 그 이미지가 VM에 남아 있으면(바로 앞에 성공한 것) VM에서 직접 되돌려요.
+- `app-image.history`에 없는 digest를 넣으면 VM의 파일을 바꾸기 전에 실패해요. `dev`가 아닌 브랜치에서 실행하면 배포 job이 돌지 않아요.
+- Artifact Registry는 30일이 지난 이미지를 지우고 최근 10개만 날짜와 상관없이 남겨요 (`gcp/10-artifact-registry.sh`). 기록에 있어도 이미 지워진 이미지는 받지 못해요.
+
+Actions를 쓸 수 없으면 VM에 남아 있는 바로 앞 이미지로 직접 되돌려요. 배포는 지금 이미지에 `kkulevel-app:current`, 바로 앞에 성공한 이미지에 `kkulevel-app:previous` 태그를 붙여 두고, 이 둘만 VM에 남겨요.
 
 ```bash
 sudo -iu deploy
 cd /opt/kkulevel/infra
-docker image ls --digests us-central1-docker.pkg.dev/kkulevel/kkulevel/app   # 되돌릴 digest가 있는지
-vi .env                                                                      # APP_IMAGE=us-central1-docker.pkg.dev/kkulevel/kkulevel/app@sha256:<64자>
+# 바로 앞 이미지의 참조(us-central1-docker.pkg.dev/...@sha256:...)
+docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' kkulevel-app:previous | grep '^us-central1-docker.pkg.dev/'
+vi .env                            # APP_IMAGE= 줄을 위에서 나온 참조로 바꿔요
 docker compose up -d app
 ```
 
+- 이렇게 직접 되돌리면 `app-image.history`와 Artifact Registry의 `deployed` 태그는 바뀌지 않아요. 매일 이미지 스캔은 되돌리기 전 이미지를 계속 스캔하니, Actions를 쓸 수 있게 되면 같은 digest로 2)를 실행해 맞춰요.
 - `infra/`의 Compose 설정과 DB는 되돌리지 않아요. 이미지만 바꿔요. 그 사이에 마이그레이션이 DB 스키마를 바꿨다면 이전 이미지가 스키마 검증에서 실패해 시작하지 못할 수 있으니 `docker compose logs app`을 확인해요.
 - `dev`에 다음 변경이 병합되면 다시 최신 커밋으로 배포돼요. 되돌린 상태를 유지하려면 문제가 된 커밋을 `dev`에서 revert해요.
 

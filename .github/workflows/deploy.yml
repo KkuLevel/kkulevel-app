@@ -337,19 +337,21 @@ jobs:
           vm-ssh bash /opt/kkulevel/deploy-vm.sh up "$IMAGE_REF"
 
       # app 이미지(distroless)에는 curl이 없어서 proxy 컨테이너에서 app의 health를 확인해요
-      # 접속마다 gcloud가 IAP 터널을 새로 열어서 몇 초씩 걸려요. 횟수가 아니라 200초를 기준으로 기다려요
+      # 접속마다 gcloud가 IAP 터널을 새로 열어서 몇 초씩 걸려요. 횟수가 아니라 200초를 기준으로 기다려요.
+      # 접속 한 번이 IAP에서 멈춰도 job 제한(20분)까지 끌려가지 않게 vm-ssh마다 시간 제한을 둬요.
+      # timeout은 gcloud와 그 아래 ssh, IAP 터널 프로세스를 함께 끝내요
       - name: Wait for app health
         run: |
           deadline=$((SECONDS + 200))
           while [ "$SECONDS" -lt "$deadline" ]; do
-            if vm-ssh 'cd /opt/kkulevel/infra && docker compose exec -T proxy wget -qO- http://app:8080/actuator/health' | grep -q '"UP"'; then
+            if timeout -k 5 30 vm-ssh 'cd /opt/kkulevel/infra && docker compose exec -T proxy wget -qO- http://app:8080/actuator/health' | grep -q '"UP"'; then
               echo "app is UP"
               exit 0
             fi
             sleep 5
           done
           echo "::error::app이 200초 안에 UP이 되지 않았어요"
-          vm-ssh 'cd /opt/kkulevel/infra && docker compose ps && docker compose logs --tail 80 app'
+          timeout -k 5 60 vm-ssh 'cd /opt/kkulevel/infra && docker compose ps && docker compose logs --tail 80 app'
           exit 1
 
       # 밖에서 HTTPS(인증서 검증 포함)로 닿는지 확인해요. 처음 배포 때는 인증서 발급에 시간이 걸릴 수 있어요
@@ -363,7 +365,7 @@ jobs:
             sleep 5
           done
           echo "::error::https://VM_HOST/actuator/health에 닿지 않아요"
-          vm-ssh 'cd /opt/kkulevel/infra && docker compose logs --tail 80 proxy'
+          timeout -k 5 60 vm-ssh 'cd /opt/kkulevel/infra && docker compose logs --tail 80 proxy'
           exit 1
 
       # push한(스캔한) digest와 VM에서 도는 app 컨테이너의 이미지 digest를 나란히 출력하고, 다르면 실패해요

@@ -1,6 +1,14 @@
 # 배포 (GCP VM, Docker Compose)
 
-`dev`에 `server/`·`infra/` 변경이 병합되면 GitHub Actions(`.github/workflows/deploy.yml`)가 배포해요. 이미지는 Actions에서 한 번만 빌드하고, VM은 스캔한 그 이미지를 digest로 받아서 실행해요.
+배포는 GitHub Actions의 Deploy(`.github/workflows/deploy.yml`)를 손으로 실행할 때만 해요. `dev`에 병합돼도 자동으로 배포하지 않아요. 이미지는 Actions에서 한 번만 빌드하고, VM은 스캔한 그 이미지를 digest로 받아서 실행해요.
+
+```bash
+# Actions 화면에서 Deploy → Run workflow → 브랜치 dev를 골라도 같아요. digest는 비워 둬요
+gh workflow run deploy.yml --ref dev
+```
+
+- `dev`가 아닌 브랜치로 실행하면 배포 job이 돌지 않아요.
+- 실행한 시점의 `dev` 최신 커밋을 배포해요. 서버나 `infra/` 변경을 병합한 뒤 VM에 반영하려면 병합한 사람이 실행해요.
 
 1. 서버 CI(`server-ci.yml`)와 보안 검사(`security.yml`)가 통과해야 다음으로 가요.
 2. `image.yml`이 `./gradlew bootJar`와 `server/Dockerfile`로 이미지를 빌드해 Artifact Registry(`us-central1-docker.pkg.dev/kkulevel/kkulevel/app`)에 올리고, 올린 digest를 Trivy로 스캔해요. High·Critical이 나오면 배포하지 않아요.
@@ -51,7 +59,7 @@ docker compose up -d app
 
 - 이렇게 직접 되돌리면 `app-image.history`와 Artifact Registry의 `deployed` 태그는 바뀌지 않아요. 매일 이미지 스캔은 되돌리기 전 이미지를 계속 스캔하니, Actions를 쓸 수 있게 되면 같은 digest로 2)를 실행해 맞춰요.
 - `infra/`의 Compose 설정과 DB는 되돌리지 않아요. 이미지만 바꿔요. 그 사이에 마이그레이션이 DB 스키마를 바꿨다면 이전 이미지가 스키마 검증에서 실패해 시작하지 못할 수 있으니 `docker compose logs app`을 확인해요.
-- `dev`에 다음 변경이 병합되면 다시 최신 커밋으로 배포돼요. 되돌린 상태를 유지하려면 문제가 된 커밋을 `dev`에서 revert해요.
+- 다음에 Deploy를 digest 없이 실행하면 다시 `dev`의 최신 커밋이 배포돼요. 그 전에 문제가 된 커밋을 `dev`에서 revert해요.
 
 ```
 인터넷 ──443──▶ proxy (Caddy, IP 인증서) ──edge──▶ app (Spring Boot, distroless, nonroot)

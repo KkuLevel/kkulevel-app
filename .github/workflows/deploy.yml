@@ -186,8 +186,20 @@ jobs:
 
           # 첫 접속이에요. 키를 만들어 OS Login 프로필에 올리고, deploy로 명령이 도는지 확인해요.
           # oslogin_user는 sa_로 시작하고 run_as는 deploy여야 해요. $는 VM에서 풀어요
-          # shellcheck disable=SC2016
-          "$RUNNER_TEMP/bin/vm-ssh" 'echo "vm-ssh: oslogin_user=${SUDO_USER:-unknown} run_as=$(id -un) cwd=$PWD"'
+          # 키를 올리고 1초 뒤의 첫 접속이 Permission denied (publickey)로 끊기고 다시 돌리면 된 적이 있어서
+          # 첫 접속만 10초 간격으로 세 번까지 해요. 확인만 하는 명령이라 다시 해도 VM에 바뀌는 것이 없어요
+          for attempt in 1 2 3; do
+            # shellcheck disable=SC2016
+            if "$RUNNER_TEMP/bin/vm-ssh" 'echo "vm-ssh: oslogin_user=${SUDO_USER:-unknown} run_as=$(id -un) cwd=$PWD"'; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "::error::VM 첫 접속이 세 번 모두 실패했어요"
+              exit 1
+            fi
+            echo "::warning::VM 첫 접속이 실패해서 10초 뒤 다시 해요 ($attempt/3)"
+            sleep 10
+          done
 
       # VM에서 돌릴 명령을 스크립트 하나로 만들어요. Upload VM script 단계가 /opt/kkulevel/deploy-vm.sh로 보내요.
       # 인자: <명령> <이미지@sha256:...>

@@ -118,8 +118,20 @@ jobs:
 
           # 첫 접속이에요. 키를 만들어 OS Login 프로필에 올리고, sudo가 비밀번호 없이 되는지 확인해요.
           # oslogin_user는 sa_로 시작해야 해요. $는 VM에서 풀어요
-          # shellcheck disable=SC2016
-          "$RUNNER_TEMP/bin/vm-ssh" 'echo "vm-ssh: oslogin_user=$(id -un) sudo=$(sudo -n id -un)"'
+          # 키를 올리고 1초 뒤의 첫 접속이 Permission denied (publickey)로 끊기고 다시 돌리면 된 적이 있어서
+          # 첫 접속만 10초 간격으로 세 번까지 해요. 확인만 하는 명령이라 다시 해도 VM에 바뀌는 것이 없어요
+          for attempt in 1 2 3; do
+            # shellcheck disable=SC2016
+            if "$RUNNER_TEMP/bin/vm-ssh" 'echo "vm-ssh: oslogin_user=$(id -un) sudo=$(sudo -n id -un)"'; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "::error::VM 첫 접속이 세 번 모두 실패했어요"
+              exit 1
+            fi
+            echo "::warning::VM 첫 접속이 실패해서 10초 뒤 다시 해요 ($attempt/3)"
+            sleep 10
+          done
 
       # 올릴 날짜의 파일이 VM에 있는지, 비어 있지 않은지, pg_dump custom 형식인지 확인하고 크기를 읽어요.
       # 날짜는 한국 시간 오늘이에요 (backup.sh가 컨테이너의 TZ=Asia/Seoul 날짜로 파일 이름을 정해요).

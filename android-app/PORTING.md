@@ -4,27 +4,19 @@
 
 ## 앱 뼈대와 연결
 
-- 프로젝트 뼈대(#184)에서 Hilt와 Kotlin serialization 플러그인을 켜고 `BuildConfig.API_BASE_URL`을 만든다. 공통 코드가 사용하는 라이브러리는 Navigation Compose, Retrofit의 kotlinx.serialization 변환기와 OkHttp, DataStore Preferences, Tink Android, Coil 3 Compose·OkHttp, Compose Preview와 Firebase Messaging이다.
-- Hilt `Application`과 `Activity`를 설정한다. `KkuTheme` 안에 `KkuNavigation`을 호출하고, 화면 람다에서 경로별 화면에 `PaddingValues`를 넘긴다. `SessionRepository.login/signup/oauth`가 반환한 결과에 따라 닉네임·온보딩·홈으로 이동한다. 로그아웃 및 보호 API 401 이후에는 `KkuNavigator.returnToLogin()`에서 기존 탐색 기록을 정리한다.
-- `Activity.onCreate`와 `onNewIntent`의 알림 인텐트를 Hilt의 `KkuPushCoordinator.handleTap`에 전달하고, `KkuNavigation(rootEffects = { ... })`에서 `KkuPushEffects`를 한 번만 호출한다. `readyForAppointments`는 인증·온보딩 경로가 끝나고 홈이 열린 뒤 켠다.
-- 아래 항목을 앱 매니페스트의 `application`에 연결한다. 앱 뼈대에 같은 선언이 있다면 그 선언을 갱신한다.
+- #184의 Gradle 설정과 Hilt Application 위에 공통 코드를 얹었다. Activity가 KkuTheme과 KkuNavigation을 실행한다. 로그인·온보딩·약속 등의 경로는 해당 화면 PR이 합쳐지면 KkuRoutePlaceholder를 각 화면으로 교체한다.
+- Activity가 최초 인텐트와 onNewIntent를 KkuPushCoordinator에 주고, NavHost 바깥의 효과에서 알림 탭과 포그라운드 메시지를 처리한다. FCM 서비스·기본 채널과 사진 촬영용 FileProvider는 [매니페스트](app/src/main/AndroidManifest.xml)에 등록되어 있다.
+- SessionRepository가 서버 세션을 저장하면 signedInDestination 기준으로 닉네임·온보딩·홈으로 연결한다. Activity는 로그아웃·보호 API 401로 활성 세션이 사라지면 로그인으로 이동하고 저장된 탭 기록을 지운다.
 
-```xml
-<service android:name=".push.KkuFirebaseMessagingService" android:exported="false">
-    <intent-filter>
-        <action android:name="com.google.firebase.MESSAGING_EVENT" />
-    </intent-filter>
-</service>
-<meta-data android:name="com.google.firebase.messaging.default_notification_channel_id"
-    android:value="appointments" />
-<provider android:name="androidx.core.content.FileProvider"
-    android:authorities="${applicationId}.files"
-    android:exported="false"
-    android:grantUriPermissions="true">
-    <meta-data android:name="android.support.FILE_PROVIDER_PATHS"
-        android:resource="@xml/kkulevel_photo_paths" />
-</provider>
-```
+## #230 로그인·온보딩 초안과 연결할 계약
+
+| #230 임시 계약 | 공통 코드 쪽 연결 |
+|---|---|
+| AuthSession과 AuthUser | SessionRepository의 이메일·소셜 로그인과 가입, SessionStore.state의 SessionUser를 사용한다. SessionRepository가 반환하는 SignedInDestination을 내비게이션에 넘긴다. |
+| PendingInviteCode | SessionStore.pendingInvite를 읽고 keepInvite(null)로 소비한다. 계정이 바뀌거나 세션이 끝나면 저장소가 코드를 지운다. |
+| ApiFailure | KkuApiException.code를 사용한다. 연결 실패는 NETWORK_ERROR, 시간 초과는 TIMEOUT이다. |
+| 소셜 nonce | SocialLogin.nonce는 nullable이다. 클라이언트가 nonce를 제공하지 않으면 JSON에서 그 키를 생략한다. |
+| PATCH /users/me 및 온보딩 저장소 | #191에서 제공한다. PATCH 성공 후 세션의 닉네임을 갱신하고, 세션 정리 단계에 온보딩 데이터 정리를 연결한다. |
 
 ## 기능 연결
 
@@ -37,3 +29,9 @@
 | 06 → 08-C → 08-D | `PhotoSource`와 `PhotoRegister`에 `returnToResult = true`를 넘긴다. 결과 화면은 `savedPhotoLevel`을 수신해 해당 레벨을 갱신한 뒤 `consumeSavedPhotoLevel`로 비운다. |
 
 실제 Flutter 동작 비교와 Firebase 콘솔 메시지 검증은 뼈대·저장소·화면 연결 후 #222에서 진행한다.
+
+## #191 저장소 PR 연결
+
+- [#233](https://github.com/KkuLevel/kkulevel-app/pull/233)의 `@Contextual OffsetDateTime` 모델은 `KkuNetworkJson`으로 읽는다. 직렬화·역직렬화에서 원래 UTC 오프셋을 보존한다.
+- [#234](https://github.com/KkuLevel/kkulevel-app/pull/234)의 `DataModule`은 `KkuServicesModule`이 제공하는 Retrofit을 주입받는다. 두 브랜치를 연결할 때 임시 Retrofit 모듈과 임시 목록 DTO를 `KkuNetworkJson`·`ApiItems`로 치환한다.
+- Bearer 인터셉터는 HTTP 오류 응답을 그대로 반환한다. `kkuApiCall`의 오류 변환은 저장소의 전송 오류 재시도 바깥에서 사용한다.

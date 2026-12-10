@@ -6,7 +6,12 @@
 #   Workload Identity 풀 github (global)
 #   OIDC 제공자 kkulevel-app (발급자 https://token.actions.githubusercontent.com)
 #     받는 토큰: 저장소 id·소유자 id·이름이 이 저장소이고, ref가 refs/heads/dev이고,
-#     이벤트가 push, workflow_dispatch, schedule 중 하나인 실행만. PR, 다른 브랜치, 포크에서 온 토큰은 거절해요.
+#     이벤트가 push, workflow_dispatch, schedule 중 하나이고,
+#     최상위 워크플로(workflow_ref)가 dev의 deploy.yml, image-scan.yml, backup-upload.yml 중 하나인 실행만.
+#     PR, 다른 브랜치, 포크, 다른 워크플로에서 온 토큰은 거절해요.
+#     workflow_ref는 실행을 시작한 최상위 워크플로예요. deploy.yml이 workflow_call로 부르는 image.yml의 job이
+#     받는 토큰도 workflow_ref는 deploy.yml이고, image.yml은 job_workflow_ref에 들어가요(GitHub OIDC 토큰 claim 설명).
+#     그래서 image.yml은 목록에 따로 넣지 않아요. 워크플로 파일 이름을 바꾸면 이 목록도 같이 고쳐요.
 #   서비스 계정 github-deploy@kkulevel.iam.gserviceaccount.com (키는 만들지 않아요)
 # 주는 역할:
 #   roles/iam.workloadIdentityUser     대상: 서비스 계정 github-deploy
@@ -15,7 +20,10 @@
 #                                      받는 쪽: github-deploy. push와 pull이 모두 돼요.
 #                                      VM은 배포 job이 넘긴 이 계정의 1시간짜리 토큰으로 docker login 해서 받아요.
 #
-# 이미 있는 리소스는 만들지 않아요. 제공자 조건이 아래 값과 다르면 아래 값으로 고쳐요. 다시 실행해도 결과가 같아요.
+# 이미 있는 리소스는 만들지 않아요. 제공자가 있으면 조건 문자열 전체를 비교해, 다르면 update-oidc로 아래 값에 맞춰요.
+# 다시 실행해도 결과가 같아요.
+# 풀 github에는 이 제공자 하나만 둬요. workloadIdentityUser를 받는 principalSet(attribute.repository_id)은 풀 단위라,
+# 같은 풀의 다른 제공자가 이 저장소 id를 내주면 위 조건을 거치지 않고 서비스 계정을 쓸 수 있어요.
 # 끝에 저장소 변수로 넣을 두 값(제공자 이름, 서비스 계정 이메일)을 출력해요.
 #
 # 되돌리기 (만든 순서의 반대로):
@@ -34,7 +42,13 @@ PROVIDER_NAME="${POOL_NAME}/providers/${WIF_PROVIDER}"
 REPO_PRINCIPALS="principalSet://iam.googleapis.com/${POOL_NAME}/attribute.repository_id/${GITHUB_REPO_ID}"
 
 ATTRIBUTE_MAPPING="google.subject=assertion.sub,attribute.repository=assertion.repository,attribute.repository_id=assertion.repository_id,attribute.repository_owner_id=assertion.repository_owner_id,attribute.ref=assertion.ref"
-ATTRIBUTE_CONDITION="assertion.repository_id == '${GITHUB_REPO_ID}' && assertion.repository_owner_id == '${GITHUB_OWNER_ID}' && assertion.repository == '${GITHUB_REPO}' && assertion.ref == '${DEPLOY_REF}' && (assertion.event_name == 'push' || assertion.event_name == 'workflow_dispatch' || assertion.event_name == 'schedule')"
+# 허용하는 최상위 워크플로. 모두 이 저장소 dev 브랜치의 파일이에요
+WORKFLOWS=(deploy.yml image-scan.yml backup-upload.yml)
+workflow_cond=""
+for wf in "${WORKFLOWS[@]}"; do
+  workflow_cond+="${workflow_cond:+ || }assertion.workflow_ref == '${GITHUB_REPO}/.github/workflows/${wf}@${DEPLOY_REF}'"
+done
+ATTRIBUTE_CONDITION="assertion.repository_id == '${GITHUB_REPO_ID}' && assertion.repository_owner_id == '${GITHUB_OWNER_ID}' && assertion.repository == '${GITHUB_REPO}' && assertion.ref == '${DEPLOY_REF}' && (assertion.event_name == 'push' || assertion.event_name == 'workflow_dispatch' || assertion.event_name == 'schedule') && (${workflow_cond})"
 
 # 1) 풀
 pool_state=$(gcloud iam workload-identity-pools describe "$WIF_POOL" --quiet --location global \

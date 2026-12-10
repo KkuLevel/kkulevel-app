@@ -1,11 +1,54 @@
 # 배포 (GCP VM, Docker Compose)
 
-`dev`에 `server/`·`infra/` 변경이 병합되면 GitHub Actions(`.github/workflows/deploy.yml`)가 배포해요.
+`dev`에 `server/`·`infra/` 변경이 병합되면 GitHub Actions(`.github/workflows/deploy.yml`)가 배포해요. 이미지는 Actions에서 한 번만 빌드하고, VM은 스캔한 그 이미지를 digest로 받아서 실행해요.
 
-1. 서버 CI(`server-ci.yml`)가 통과해야 다음으로 가요.
-2. Actions에서 `./gradlew bootJar`로 `server/build/libs/app.jar`를 만들어요. VM에서는 Gradle을 돌리지 않아요.
-3. `server/Dockerfile`, `app.jar`, `infra/`를 VM의 `/opt/kkulevel/`로 보내요 (호스트 키는 `VM_KNOWN_HOSTS`로 고정).
-4. VM에서 `docker compose up -d --build`를 실행하고 `/actuator/health`가 UP이 될 때까지 기다려요.
+1. 서버 CI(`server-ci.yml`)와 보안 검사(`security.yml`)가 통과해야 다음으로 가요.
+2. `image.yml`이 `./gradlew bootJar`와 `server/Dockerfile`로 이미지를 빌드해 Artifact Registry(`us-central1-docker.pkg.dev/kkulevel/kkulevel/app`)에 올리고, 올린 digest를 Trivy로 스캔해요. High·Critical이 나오면 배포하지 않아요.
+3. `infra/`와 배포 스크립트(`deploy-vm.sh`)를 VM의 `/opt/kkulevel/`로 보내요 (호스트 키는 `VM_KNOWN_HOSTS`로 고정). Dockerfile과 jar는 보내지 않아요.
+4. VM이 그 digest를 받아요(`docker pull 이미지@sha256:...`). 배포가 `infra/.env`의 `APP_IMAGE` 줄을 그 참조로 바꾸고 `docker compose up -d`를 실행해요.
+5. `/actuator/health`가 UP이 될 때까지 기다린 뒤, 올린 digest와 VM에서 도는 `app` 컨테이너의 이미지 digest를 비교해요. 다르면 배포가 실패해요.
+6. 성공하면 `infra/app-image.history`에 한 줄을 남기고, Artifact Registry의 `deployed` 태그를 그 digest로 옮겨요. `image-scan.yml`이 매일 이 태그의 이미지를 스캔해요.
+
+- **GCP 인증:** Actions는 서비스 계정 키 없이 Workload Identity Federation으로 `github-deploy` 서비스 계정을 써요 (`gcp/20-wif.sh`). 제공자 이름과 서비스 계정은 저장소 변수 `GCP_WORKLOAD_IDENTITY_PROVIDER`, `GCP_SERVICE_ACCOUNT`에 있어요.
+- **VM이 이미지를 받는 방법:** VM의 서비스 계정은 Artifact Registry를 읽을 수 없어요. 배포 job이 받은 30분짜리 액세스 토큰을 SSH 표준 입력으로 넘기고, VM은 임시 폴더(`DOCKER_CONFIG`)에 로그인해 이미지를 받은 뒤 로그아웃하고 그 폴더를 지워요. 그래서 VM에서 사람이 `docker compose pull`을 하면 `app`은 인증 오류가 나요. 이미지를 바꾸려면 아래 "이전 이미지로 되돌리기"처럼 배포를 실행해요.
+- **`APP_IMAGE`:** `infra/.env`의 `APP_IMAGE=이미지@sha256:...` 줄은 배포가 써요. 손으로 고치지 않아요(급하게 되돌릴 때만 예외). 이 줄이 있어야 `docker compose ps`·`logs`·`exec`가 돼요. 다른 줄은 배포가 건드리지 않아요.
+- VM에 남는 `app` 이미지는 지금 것과 바로 앞에 성공한 것 둘이에요. 더 오래된 것은 배포가 끝날 때 지워요.
+
+## 이전 이미지로 되돌리기
+
+**1) 되돌릴 digest 찾기**
+
+- VM의 `/opt/kkulevel/infra/app-image.history`: 성공한 배포마다 `시각(UTC) 이미지@sha256:...` 한 줄이에요. 마지막 줄이 가장 최근에 성공한 배포예요.
+- Actions의 Deploy 실행 기록: job summary의 "배포한 이미지"에 그 실행이 배포한 digest가 있어요.
+- Artifact Registry: 이미지마다 빌드한 커밋 SHA가 태그로 붙어 있어요. 30일이 지난 이미지는 지워지고, 최근 10개는 남아요 (`gcp/10-artifact-registry.sh`).
+
+```bash
+# VM에서
+tail -n 5 /opt/kkulevel/infra/app-image.history
+# 내 PC에서
+gcloud artifacts docker images list us-central1-docker.pkg.dev/kkulevel/kkulevel/app --include-tags --sort-by=~CREATE_TIME --project kkulevel
+```
+
+**2) 그 digest로 배포하기**
+
+Actions > Deploy > Run workflow에서 브랜치는 `dev`, `digest`에 `sha256:...`를 넣어요. 검사와 빌드를 건너뛰고 VM이 그 이미지를 받아 `docker compose up -d`를 해요. health 확인과 digest 비교는 평소 배포와 같아요.
+
+```bash
+gh workflow run deploy.yml --ref dev -f digest=sha256:<64자>
+```
+
+Actions를 쓸 수 없고 그 이미지가 VM에 남아 있으면(바로 앞에 성공한 것) VM에서 직접 되돌려요.
+
+```bash
+sudo -iu deploy
+cd /opt/kkulevel/infra
+docker image ls --digests us-central1-docker.pkg.dev/kkulevel/kkulevel/app   # 되돌릴 digest가 있는지
+vi .env                                                                      # APP_IMAGE=us-central1-docker.pkg.dev/kkulevel/kkulevel/app@sha256:<64자>
+docker compose up -d app
+```
+
+- `infra/`의 Compose 설정과 DB는 되돌리지 않아요. 이미지만 바꿔요. 그 사이에 마이그레이션이 DB 스키마를 바꿨다면 이전 이미지가 스키마 검증에서 실패해 시작하지 못할 수 있으니 `docker compose logs app`을 확인해요.
+- `dev`에 다음 변경이 병합되면 다시 최신 커밋으로 배포돼요. 되돌린 상태를 유지하려면 문제가 된 커밋을 `dev`에서 revert해요.
 
 ```
 인터넷 ──443──▶ proxy (Caddy, IP 인증서) ──edge──▶ app (Spring Boot, distroless, nonroot)
@@ -42,6 +85,7 @@ sudo install -d -o 70 -g 70 -m 700 /opt/kkulevel/backups
 cd /opt/kkulevel/infra
 docker compose ps
 docker compose logs -f app
+grep '^APP_IMAGE=' .env            # 지금 배포된 이미지 (이미지@sha256:...)
 ```
 
 - TLS: Caddy가 공인 IP로 Let's Encrypt 인증서(shortlived, 약 6일)를 받고 갱신해요. 처음 발급이 안 되면 `docker compose logs proxy`를 봐요. 80·443이 VPC 방화벽에서 열려 있어야 해요 (이미 열려 있음).

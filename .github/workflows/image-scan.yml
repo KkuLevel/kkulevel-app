@@ -1,0 +1,142 @@
+name: Image Scan
+
+# dev의 배포 이미지(server/Dockerfile)를 매일 한 번 빌드해 Trivy로 스캔해요.
+# 베이스 이미지에 새 CVE가 공개되면 PR과 상관없이 여기서 먼저 알 수 있어요. PR의 Server CI에서는 이미지를 스캔하지 않아요.
+# 스캔이 실패하면 area: infra, bug 라벨로 Issue를 열어요. 같은 CVE로 열린 Issue가 있으면 새로 열지 않아요.
+on:
+  schedule:
+    # 매일 한국 시간 09:17 (UTC 00:17). 정각은 Actions가 붐벼서 피해요
+    - cron: "17 0 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+# 같은 CVE로 Issue가 두 번 열리지 않게 한 번에 하나씩 돌려요
+concurrency:
+  group: image-scan
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    # Actions 무료 분량(월 2,000분)을 아끼려고 테스트 없이 jar만 만들어요
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      vulnerabilities: ${{ steps.ids.outputs.ids }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
+
+      - name: Build image
+        working-directory: server
+        run: |
+          ./gradlew bootJar
+          docker build -t kkulevel-app:scan .
+
+      - name: Trivy image scan
+        id: trivy
+        uses: ./.github/actions/trivy
+        with:
+          scan-type: image
+          target: kkulevel-app:scan
+
+      # 스캔이 실패해도 Issue를 열 수 있게 나온 CVE ID를 넘겨요
+      - name: Collect vulnerability IDs
+        id: ids
+        if: ${{ !cancelled() && steps.trivy.outputs.report != '' }}
+        env:
+          REPORT: ${{ steps.trivy.outputs.report }}
+        run: |
+          ids=""
+          if [ -s "$REPORT" ]; then
+            ids=$(jq -r '[.Results[]?.Vulnerabilities[]?.VulnerabilityID] | unique | join(" ")' "$REPORT")
+          fi
+          echo "ids=$ids" >> "$GITHUB_OUTPUT"
+
+  open-issue:
+    needs: scan
+    # 스캔이 실패했을 때만, dev에서 돈 매일 실행과 수동 실행에서만 Issue를 열어요
+    if: >-
+      ${{ always() && needs.scan.result == 'failure'
+      && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+      && github.ref == 'refs/heads/dev' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VULNERABILITIES: ${{ needs.scan.outputs.vulnerabilities }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      COMMIT: ${{ github.sha }}
+    steps:
+      - name: Open issue
+        run: |
+          set -euo pipefail
+          # CVE가 없으면 빌드나 Trivy 자체가 실패한 것이라 scan-error 하나로 묶어요
+          read -ra words <<< "${VULNERABILITIES:-scan-error}"
+          ids=()
+          for id in "${words[@]}"; do
+            if [[ "$id" =~ ^[A-Za-z0-9._:-]+$ ]]; then
+              ids+=("$id")
+            fi
+          done
+          [ ${#ids[@]} -gt 0 ] || ids=(scan-error)
+
+          # 열린 Issue 본문의 표식(<!-- image-scan:ID -->)으로 이미 올린 CVE를 걸러요
+          open_bodies=$(gh issue list --state open --label "area: infra" --label bug --limit 200 --json body --jq '.[].body')
+          new=()
+          for id in "${ids[@]}"; do
+            if grep -qF "<!-- image-scan:$id -->" <<< "$open_bodies"; then
+              echo "이미 열린 Issue가 있어요: $id"
+            else
+              new+=("$id")
+            fi
+          done
+          if [ ${#new[@]} -eq 0 ]; then
+            echo "새로 열 Issue가 없어요"
+            exit 0
+          fi
+
+          if [ "${new[0]}" = scan-error ]; then
+            title="[infra] dev 배포 이미지의 매일 스캔이 실패함"
+            summary="매일 이미지 스캔에서 \`dev\`의 배포 이미지 빌드나 Trivy 실행이 실패했어요. 실행 기록에서 실패한 단계를 확인해 주세요."
+          else
+            title="[infra] dev 배포 이미지에 고친 버전이 나온 취약점이 있음 (${new[0]}"
+            if [ ${#new[@]} -gt 1 ]; then
+              title+=" 외 $(( ${#new[@]} - 1 ))건"
+            fi
+            title+=")"
+            summary="매일 이미지 스캔에서 \`dev\`의 배포 이미지(\`server/Dockerfile\`)에 고친 버전이 나온 High·Critical 취약점이 나왔어요. 고치기 전에는 서버 배포가 배포 전 이미지 스캔에서 막혀요."
+          fi
+
+          {
+            echo "## 🐞 무슨 일이 일어나나요"
+            echo "$summary"
+            echo
+            if [ "${new[0]}" != scan-error ]; then
+              printf -- '- %s\n' "${new[@]}"
+              echo
+            fi
+            echo "## 🔁 재현 방법"
+            echo "1. 실행 기록에서 실패한 단계와 job summary의 Trivy 결과를 확인해요: $RUN_URL"
+            echo
+            echo "## 🖥️ 환경"
+            echo "- 브랜치: \`dev\` ($COMMIT)"
+            echo
+            # 같은 CVE로 Issue를 다시 열지 않으려고 남기는 표식이에요
+            for id in "${new[@]}"; do
+              echo "<!-- image-scan:$id -->"
+            done
+          } > "$RUNNER_TEMP/issue.md"
+
+          gh issue create --title "$title" --label "area: infra" --label bug --body-file "$RUNNER_TEMP/issue.md"

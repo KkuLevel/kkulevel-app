@@ -2,7 +2,7 @@
 
 ## 맡는 것
 
-- **화면 (Flutter):** 01-A 로그인, 01-B 회원가입, 02-0 온보딩 안내, 02 기준 착장 평가, 02-9 온보딩 완료
+- **화면 (Kotlin 앱):** 01-A 로그인, 01-B 회원가입, 01-C 닉네임 설정, 02-0 온보딩 안내, 02 기준 착장 평가, 02-9 온보딩 완료, 카카오·구글 로그인 연결(#204, #205). 소셜 로그인 콘솔 작업(#186, #187)은 담당 후보예요
 - **서버 기능:** `auth`, `onboarding` — 회원가입·로그인(이메일·카카오·구글), 세션 발급, 내 정보, 온보딩 평가 저장
 - **인프라:** Docker Compose 구성(Caddy + Spring Boot 앱 + PostgreSQL), GitHub Actions 배포·보안 검사 (PLAN §9 #7)
 - **소유 테이블:** `users`, `onboarding_ratings` (`reference_outfits`, `level_labels`는 읽기)

@@ -101,7 +101,7 @@ grep '^APP_IMAGE=' .env            # 지금 배포된 이미지 (이미지@sha25
 
 - **위치:** VM의 `/opt/kkulevel/backups/kkulevel-YYYY-MM-DD.dump` (pg_dump custom 형식). 7일치를 남기고 더 오래된 것은 지워요.
 - **시각:** 컨테이너가 뜰 때 오늘 백업이 없으면 바로 하나 만들고, 그 뒤로는 매일 새벽 4시(한국 시간)가 지나면 하나 만들어요.
-- **남는 범위:** 볼륨이 아니라 VM 폴더라서 `docker compose down -v`를 해도 남아요. VM 디스크가 망가지면 같이 사라지니, 데모 전처럼 중요한 때는 내 PC로 받아 둬요.
+- **남는 범위:** 볼륨이 아니라 VM 폴더라서 `docker compose down -v`를 해도 남아요. VM 디스크가 망가지면 같이 사라지지만, 같은 파일을 버킷에도 올려 둬요 (아래 "버킷에 보관").
 - 백업 폴더를 만들기 전에 배포됐으면 컨테이너가 쓰지 못한다고 로그를 남겨요. 위 "처음 한 번"의 3)을 한 뒤 `docker compose restart db-backup`을 해요.
 
 ```bash
@@ -127,6 +127,42 @@ docker compose start app
 
 - 테이블을 지우고 백업 내용으로 다시 만들어요. 테이블 주인(`kkulevel_app`)과 Flyway 기록(`flyway_schema_history`)도 백업대로 돌아와요.
 - 복원한 백업보다 새 마이그레이션이 있으면, 앱이 시작할 때 Flyway가 다시 적용해요.
+
+### 버킷에 보관
+
+`.github/workflows/backup-upload.yml`이 매일 한국 시간 5시 30분에 그날 dump를 `gs://kkulevel-db-backups/kkulevel-YYYY-MM-DD.dump`로 올려요. VM에 접속하지 못해도 여기서 받을 수 있어요.
+
+- **올리는 방법:** deploy.yml처럼 IAP·OS Login으로 VM에 들어가 `sudo cat`으로 읽은 바이트를 러너 디스크에 쓰지 않고 바로 올려요. `github-deploy`는 이 버킷에 새 객체를 만들 수만 있어서 같은 이름을 덮어쓰지 못해요. 같은 날 두 번째 실행은 "이미 있어요"로 끝나요.
+- **실패하는 때:** VM에 그날 파일이 없거나 비어 있으면 실패해요. 어제 파일을 대신 올리지 않아요. 새벽 4시 전에 손으로 돌릴 때는 Actions의 "Backup upload"에서 날짜를 넣어요.
+- **보관 기간:** 버킷이 30일이 지난 객체를 지워요. VM 폴더는 7일치예요.
+- **버킷을 처음 만들 때:** `infra/gcp/40-backup-bucket.sh`를 한 번 실행해요.
+
+**받기.** 객체를 읽으려면 그 버킷의 `roles/storage.objectViewer`(목록과 읽기)가 필요해요. `github-deploy`에는 읽기 권한이 없어서, 받는 사람 계정에 따로 줘요.
+
+```bash
+gcloud storage ls gs://kkulevel-db-backups/ --project kkulevel
+gcloud storage cp gs://kkulevel-db-backups/kkulevel-2026-12-07.dump . --project kkulevel
+pg_restore --list kkulevel-2026-12-07.dump | head   # 목차가 나오면 읽을 수 있는 파일이에요
+```
+
+**버킷에서 받은 파일로 복원.** 위 "복원"과 같고 파일만 다르게 가져와요. 22번은 IAP로만 열려 있어서 `--tunnel-through-iap`로 옮겨요.
+
+```bash
+# 내 PC에서: VM의 내 홈으로 옮겨요
+gcloud compute scp kkulevel-2026-12-07.dump kku-level:~/ --zone us-central1-f --project kkulevel --tunnel-through-iap
+
+# VM에서: OS Login 계정은 deploy가 아니라서 compose 명령은 deploy로 돌려요.
+# 파일은 내 계정이 읽어 표준 입력으로 넘겨요 (deploy는 내 홈을 읽지 못해요)
+DOCKER='sudo -u deploy -H bash -c'
+$DOCKER 'cd /opt/kkulevel/infra && docker compose exec -T postgres pg_restore --list' < ~/kkulevel-2026-12-07.dump | head   # 목차 확인
+$DOCKER 'cd /opt/kkulevel/infra && docker compose stop app'
+$DOCKER 'cd /opt/kkulevel/infra && docker compose exec -T postgres pg_restore -U postgres -d kkulevel --clean --if-exists' < ~/kkulevel-2026-12-07.dump
+$DOCKER 'cd /opt/kkulevel/infra && docker compose start app'
+rm ~/kkulevel-2026-12-07.dump
+```
+
+- 복원 전에 목차가 나오는지 먼저 봐요. 목차가 나오지 않으면 파일이 깨진 것이니 `stop app`을 하지 않아요.
+- 복원 뒤 확인과 주의는 위 "복원"과 같아요.
 
 ## DB 도구로 보기 (DataGrip)
 

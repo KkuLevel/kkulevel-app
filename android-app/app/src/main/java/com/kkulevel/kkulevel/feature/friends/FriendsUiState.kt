@@ -1,0 +1,47 @@
+package com.kkulevel.kkulevel.feature.friends
+
+import com.kkulevel.kkulevel.feature.friends.data.Friend
+import com.kkulevel.kkulevel.feature.friends.data.FriendRequest
+
+/** 친구 추가 창에 보여 줄 오류 */
+enum class AddFriendError { NotFound, Self, AlreadyFriend, Network }
+
+data class AddFriendDialogState(
+    val code: String = "",
+    val error: AddFriendError? = null,
+    val isSubmitting: Boolean = false,
+)
+
+/** 삭제·차단 확인 창이 묻는 대상 */
+sealed interface FriendConfirm {
+    val friend: Friend
+
+    data class Delete(override val friend: Friend) : FriendConfirm
+
+    data class Block(override val friend: Friend) : FriendConfirm
+}
+
+data class FriendsUiState(
+    val isLoading: Boolean = true,
+    val loadFailed: Boolean = false,
+    val friends: List<Friend> = emptyList(),
+    val requests: List<FriendRequest> = emptyList(),
+    val query: String = "",
+    val myFriendCode: String = "",
+    val addDialog: AddFriendDialogState? = null,
+    val confirm: FriendConfirm? = null,
+    val actionFailed: Boolean = false,
+    /** 수락·거절을 보내는 중인 요청. 버튼을 막는 데 써요 */
+    val pendingRequestIds: Set<Long> = emptySet(),
+) {
+    private val keyword get() = query.trim()
+
+    /** 닉네임으로 거른 목록. 서버 응답에 친구 코드가 없어서 코드로는 거르지 않아요 */
+    val visibleFriends: List<Friend>
+        get() = friends.filter { it.nickname.contains(keyword, ignoreCase = true) }
+
+    val visibleRequests: List<FriendRequest>
+        get() = requests.filter { it.nickname.contains(keyword, ignoreCase = true) }
+
+    val isSearching: Boolean get() = keyword.isNotEmpty()
+}

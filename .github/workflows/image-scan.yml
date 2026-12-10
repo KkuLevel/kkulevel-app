@@ -8,6 +8,11 @@ on:
     # 매일 한국 시간 09:17 (UTC 00:17). 정각은 Actions가 붐벼서 피해요
     - cron: "17 0 * * *"
   workflow_dispatch:
+  # 스캔 방법이 바뀐 PR에서는 스캔만 돌려 봐요. PR에서는 Issue를 열지 않아요
+  pull_request:
+    paths:
+      - ".github/actions/trivy/**"
+      - ".github/workflows/image-scan.yml"
 
 permissions: {}
 

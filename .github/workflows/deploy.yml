@@ -57,8 +57,9 @@ jobs:
 
   deploy:
     needs: [image]
+    # dev에서 시작한 실행만 배포해요. 다른 브랜치에서 손으로 실행하면 VM에 닿기 전에 건너뛰어요.
     # image가 성공했거나(새 배포), digest를 받았을 때(되돌리기)만 돌아요
-    if: ${{ !cancelled() && (inputs.digest || needs.image.result == 'success') }}
+    if: ${{ !cancelled() && github.ref == 'refs/heads/dev' && (inputs.digest || needs.image.result == 'success') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -93,6 +94,21 @@ jobs:
           fi
           echo "배포할 이미지: $ref"
           echo "IMAGE_REF=$ref" >> "$GITHUB_ENV"
+
+      # 서비스 계정 키 없이 Workload Identity Federation으로 인증해요 (infra/gcp/20-wif.sh).
+      # VM의 서비스 계정은 Artifact Registry를 읽을 수 없어서, 여기서 받은 액세스 토큰(30분)으로 VM이 이미지를 받아요.
+      # VM의 파일을 바꾸기 전에 인증해요. 제공자가 토큰을 거절하면(dev가 아닌 실행 등) VM은 그대로예요.
+      # 액세스 토큰은 action이 setSecret으로 가려서 로그에 ***로 나와요. 자격 증명 파일은 만들지 않아요
+      - name: Authenticate to Google Cloud
+        id: auth
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_lifetime: 1800s
+          create_credentials_file: false
+          export_environment_variables: false
 
       # VM에 접속하는 방법은 이 단계에서만 정해요. 뒤 단계는 모두 `ssh vm`으로 접속해요.
       # 호스트 키는 secret(VM_KNOWN_HOSTS)으로 고정해요. 처음 보는 키는 받지 않아요 (accept-new 안 씀)
@@ -217,20 +233,6 @@ jobs:
           chmod 755 "$RUNNER_TEMP/deploy-vm.sh"
           tar -czf - --exclude=infra/.env --exclude=infra/app-image.history infra -C "$RUNNER_TEMP" deploy-vm.sh \
             | ssh vm 'tar -xzf - -C /opt/kkulevel'
-
-      # 서비스 계정 키 없이 Workload Identity Federation으로 인증해요 (infra/gcp/20-wif.sh).
-      # VM의 서비스 계정은 Artifact Registry를 읽을 수 없어서, 여기서 받은 액세스 토큰(30분)으로 VM이 이미지를 받아요.
-      # 액세스 토큰은 action이 setSecret으로 가려서 로그에 ***로 나와요. 자격 증명 파일은 만들지 않아요
-      - name: Authenticate to Google Cloud
-        id: auth
-        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
-        with:
-          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
-          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
-          token_format: access_token
-          access_token_lifetime: 1800s
-          create_credentials_file: false
-          export_environment_variables: false
 
       # 토큰은 SSH의 표준 입력으로만 넘겨요. 명령줄 인자에 넣지 않아요.
       # IMAGE_REF는 러너에서 값으로 풀어서 넘겨요 (SC2029). Resolve image 단계가 꼴을 확인한 값이에요

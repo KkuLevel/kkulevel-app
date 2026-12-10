@@ -32,7 +32,7 @@
 | 피드백 | 약속 하나당 참여자 전원에게 요청. 비교 대상은 **그룹 전체** ("상대들이 나보다 더/비슷/덜") |
 | 약속 입장 방식 (MVP) | **초대 코드**로 입장. 친구 기능은 확장 범위 |
 | 다른 참여자의 선택 레벨 비공개 | 화면에서 숨기는 걸로는 부족해서 **서버에서** 막아야 함. 어디서 막을지는 미정 |
-| 클라이언트 | **Flutter** (Figma → Flutter MCP 활용) |
+| 클라이언트 | **Android 전용 Kotlin + Jetpack Compose**. 12/15까지 Flutter 앱에서 옮겨요 ([kotlin-migration.md](./kotlin-migration.md)) |
 | 서버 | **Spring Boot 앱 하나**를 GCP VM 1대에서 실행. 담당은 기능 패키지로 나눔 (Issue #6에서 변경. 이전: 담당자별 서비스 4개, 언어 자유) |
 | 기능 분할 | **auth · onboarding**(김준엽) · **appointment**(최서준, 약속 CRUD 포함) · **scale**(이종원) · **feedback · photo · notify**(손의권) |
 | 푸시 | Firebase Cloud Messaging (FCM) |
@@ -68,7 +68,7 @@
 ## 5. 시스템 구성
 
 ```
-Flutter 앱 ──HTTPS/JSON──▶ Spring Boot 앱 (server/, 기능 패키지로 나눔)
+Android 앱 ──HTTPS/JSON──▶ Spring Boot 앱 (server/, 기능 패키지로 나눔)
                               ├─ auth, onboarding        (김준엽)  /auth, /users, /onboarding
                               ├─ appointment             (최서준)  /appointments
                               ├─ scale                   (이종원)  /scale, 계산 로직

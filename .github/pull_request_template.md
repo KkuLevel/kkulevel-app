@@ -14,10 +14,10 @@ Closes #
 ## ✅ 체크리스트
 - [ ] `dev`로 보내는 PR이에요 (release, hotfix 제외)
 - [ ] 영역 하나만 담았어요 (API 변경과 그에 맞춘 앱 수정은 예외)
-- [ ] 로컬에서 테스트를 통과했어요 (앱: `flutter analyze`, `flutter test` / 서버: 서버 테스트)
+- [ ] 로컬에서 테스트를 통과했어요 (앱: `android-app/`에서 `./gradlew lint testDebugUnitTest assembleDebug` / 서버: 서버 테스트)
 - [ ] 리뷰어를 지정했어요
   - 다른 사람이 호출하는 API·Service 메서드나 스키마 변경 → 호출하는 쪽 담당자
-  - `app/lib/core/`, `app/lib/shared/` 변경 → 손의권
+  - `android-app/`의 `core/`, `navigation/` 변경 → 손의권
 
 ## 💬 리뷰 참고사항 (선택)
 <!-- 특히 봐 줬으면 하는 부분, 고민한 지점, 이번 PR에서 일부러 뺀 것을 적어요. 없으면 이 섹션을 지워요. -->

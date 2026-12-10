@@ -1,7 +1,7 @@
 # 서버 컨벤션 (Spring Boot) · 초안
 
 `server/`에서 API를 만들 때 지킬 규칙이에요. 이 문서만 보고 자기 기능을 붙일 수 있게 썼어요.
-기획은 [`plan/PLAN.md`](../../plan/PLAN.md), 앱 쪽 규칙은 [`app/docs/conventions.md`](../../app/docs/conventions.md)를 보세요.
+기획은 [`plan/PLAN.md`](../../plan/PLAN.md), 앱 쪽 규칙은 [`android-app/docs/conventions.md`](../../android-app/docs/conventions.md)를 보세요.
 
 > **초안이에요.** #6에서 서버를 Spring Boot 앱 하나로 만들기로 정한 뒤, 개발을 시작하기 전에 맞춰 둘 규칙을 먼저 적었어요.
 > 이 문서에 나오는 공통 클래스(`ApiException`, `ErrorCode`, `@LoginUser`, `ItemsResponse`)는 #11의 뼈대에 있어요. 뼈대는 이종원이 만들었어요.

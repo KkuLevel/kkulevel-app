@@ -62,7 +62,7 @@ Team KOREA · 중앙대학교 모바일 앱 개발 (Application Development for 
 
 | 구분 | 기술 |
 |---|---|
-| 클라이언트 | Flutter |
+| 클라이언트 | Kotlin, Jetpack Compose (Android) |
 | 백엔드 | Spring Boot 앱 하나(담당은 기능 패키지로 구분)를 GCP VM 1대에서 실행 · PostgreSQL |
 | 푸시 알림 | Firebase Cloud Messaging (FCM) |
 | 협업 | GitHub, Figma |
@@ -98,7 +98,7 @@ Issue #5에서 정한 규칙이다. private repo + 무료 플랜이라 브랜치
 
 | 영역 | 언제 |
 |---|---|
-| `app` | 앱 코드(`app/`). 화면이 무엇이든 `app` |
+| `app` | 앱 코드(`android-app/`). 화면이 무엇이든 `app` |
 | `auth`, `onboarding`, `appointment`, `scale`, `feedback`, `photo`, `notify` | 서버의 해당 기능 패키지 |
 | `server` | 서버 공통 코드와 뼈대, 여러 기능에 걸친 서버 작업 |
 | `infra` | CI, 배포, repo 설정 |
@@ -118,7 +118,7 @@ Issue #5에서 정한 규칙이다. private repo + 무료 플랜이라 브랜치
 - 리뷰 요청을 받으면 24시간 안에 본다. 어려우면 댓글로 알려서 다른 사람이 볼 수 있게 한다.
 - 리뷰어 지정
   - 다른 사람이 호출하는 API·Service 메서드나 스키마를 바꾸는 PR은 호출하는 쪽 담당자
-  - `app/lib/core/`, `app/lib/shared/` 변경은 손의권
+  - `android-app/`의 `core/`, `navigation/`(`app/src/main/java/com/kkulevel/kkulevel/` 아래) 변경은 손의권
 - 모든 병합은 **merge commit**을 쓴다. squash와 rebase 병합은 쓰지 않는다.
 - 병합된 브랜치는 삭제한다.
 - PR 하나에는 영역 하나만 담는다. API 변경과 그에 맞춘 앱 수정은 예외다.
@@ -132,7 +132,8 @@ Issue #5에서 정한 규칙이다. private repo + 무료 플랜이라 브랜치
 
 ### 문서 위치
 
-- 영역 전용 문서는 그 영역 안에 둔다. 앱은 [`app/docs/`](app/docs/), 서버는 `server/docs/`.
+- 영역 전용 문서는 그 영역 안에 둔다. 앱은 [`android-app/docs/`](android-app/docs/), 서버는 `server/docs/`.
+  - 앱을 빌드·실행하는 법은 [`android-app/README.md`](android-app/README.md)를 본다. `android-app/`에서 `./gradlew assembleDebug`로 빌드하고, PR 전에 `./gradlew lint testDebugUnitTest assembleDebug`를 통과시킨다.
   - 서버를 내 PC에서 띄우는 법은 [`server/docs/conventions.md`](server/docs/conventions.md) "실행과 검사", DB(PostgreSQL)는 [`server/docs/database.md`](server/docs/database.md)를 본다. DB는 각자 설치하지 않고 `server/compose.local.yml`로 띄운다.
   - VM 배포(Compose, Caddy, 비밀값)는 [`infra/README.md`](infra/README.md)를 본다.
 - 루트 [`docs/`](docs/)에는 영역 사이의 공통 문서만 둔다.

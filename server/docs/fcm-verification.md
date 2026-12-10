@@ -13,7 +13,7 @@
 - 기존 Nginx가 80번 포트에서 중단된 FastAPI(`127.0.0.1:8000`)로 프록시하고 있어 Caddy 시작을 막았어요. 해당 Nginx를 중지·자동 시작 해제하고 Compose의 postgres·app·proxy를 시작했어요.
 - Caddy는 Let's Encrypt 인증서 발급에 성공했지만 SNI 없이 IP로 접속하면 TLS 연결이 실패했어요. Docker NAT 뒤의 인증서 선택을 맞추려고 `default_sni {$PUBLIC_IP}`를 추가하고 `caddy validate`와 `caddy reload`를 통과했어요. 변경 뒤 외부 `curl https://<고정 IP>/actuator/health`는 인증서 검증을 통과해 HTTP 502를 받았어요. HTTPS 자체의 복구와 앱 정상 상태는 구분해요. 옵션 의미는 [Caddy 공식 문서](https://caddyserver.com/docs/caddyfile/options#default-sni)를 참고해요.
 - 앱 시작 로그에서 `2026-11-30T02:15:20+09:00 FCM push sender is enabled`를 확인했어요. 그러나 운영에서 문서를 끈 뒤 `OpenApiConfig`의 `ObjectMapperProvider` 의존성을 해결하지 못해 앱이 재시작 중이에요. 원인은 #136, 수정은 PR #137이며 검토·병합·재배포가 필요해요. 이 활성화 로그만으로 운영 앱이 정상이라고 보지 않아요.
-- Pixel_7_Pro(Android 14/API 34) 부팅과 ADB 연결 뒤 최신 앱을 debug 빌드·설치하고 알림 권한을 허용했어요. `FAKE_APPOINTMENTS`, `FAKE_PHOTOS`, `FAKE_FEEDBACK`를 사용했어요.
+- Pixel_7_Pro(Android 14/API 34) 부팅과 ADB 연결 뒤 최신 앱을 debug 빌드·설치하고 알림 권한을 허용했어요. 당시 Flutter 앱의 `FAKE_APPOINTMENTS`, `FAKE_PHOTOS`, `FAKE_FEEDBACK`를 사용했어요.
 - 기존 서버의 실제 `FcmPushSender` 클래스를 로컬의 임시 Java 호출 도구로 실행했어요. FCM 결과는 `sent=1, invalid=0`이고 에뮬레이터 OS에서 해당 앱의 알림 기록 1건을 확인했어요. 키·기기 토큰은 출력하지 않고, 토큰은 권한이 제한된 임시 파일로 읽었어요. 운영 VM의 `NotifyService`를 통한 발송 검증은 아니에요.
 
 사용자가 이번 알림을 직접 탭한 뒤 '을지로 저녁'의 Lv 4 결과 화면(06)이 열리는 것을 확인했어요. 화면 데이터는 가짜 저장소에서 읽었어요. 운영 앱 정상 기동·실제 로그인 기반 토큰 등록·실제 약속 결과 발송은 아직 검증하지 않았어요. 현재 dev에는 auth·onboarding API가 없으므로 해당 구현도 dev에 반영돼야 해요. #69는 이 남은 검증을 완료하기 전에는 닫지 않아요.
@@ -39,7 +39,7 @@
 | 항목 | 확인 결과 |
 |---|---|
 | 환경 | Pixel_7_Pro, Android API 34, Google Play 서비스가 설치된 이미지 |
-| 앱 실행 | `flutter run` debug 빌드·설치·실행 성공 |
+| 앱 실행 | 당시 Flutter 앱의 debug 빌드·설치·실행 성공 (`flutter run`) |
 | 알림 권한 | 테스트 앱의 `POST_NOTIFICATIONS` 허용 |
 | Firebase 초기화 | 기존 Android `google-services.json` 사용 |
 | 토큰 | 에뮬레이터의 실제 FCM 토큰 발급 확인. 토큰은 저장소·PR에 기록하지 않았어요 |
@@ -49,14 +49,14 @@
 | 수신 | 앱의 Firebase 메시지 수신 로그 확인 |
 | 탭 이동 | 사용자가 백그라운드 알림을 탭한 뒤 ‘을지로 저녁’의 Lv 4 결과 화면으로 이동한 것을 확인했어요 |
 
-앱은 `FAKE_APPOINTMENTS`, `FAKE_PHOTOS`, `FAKE_FEEDBACK`를 사용했어요. 실제 FCM 전송과 알림 탭의 `screen=result`, `appointment_id=3` 라우팅을 확인했고, 결과 화면 데이터는 가짜 저장소에서 읽었어요. 실제 로그인·약속 생성·결과 계산의 전체 흐름을 검증한 기록은 아니에요.
+앱(당시 Flutter)은 `FAKE_APPOINTMENTS`, `FAKE_PHOTOS`, `FAKE_FEEDBACK`를 사용했어요. 실제 FCM 전송과 알림 탭의 `screen=result`, `appointment_id=3` 라우팅을 확인했고, 결과 화면 데이터는 가짜 저장소에서 읽었어요. 실제 로그인·약속 생성·결과 계산의 전체 흐름을 검증한 기록은 아니에요.
 
 로컬 검증에서는 임시 서버 사본에 수동 발송 진입점을 두고 기존 `DeviceTokenService.register`와 `NotifyService.send`를 호출했어요. 이 진입점·테스트 DB·인증용 테스트 값은 운영 코드나 PR에 포함하지 않았어요.
 
 ## 재확인 순서
 
 1. Google Play 서비스를 포함한 Android 기기/에뮬레이터에서 앱을 실행하고 알림을 허용해요.
-2. 개발 메뉴의 ‘FCM 토큰’을 확인해요. 로그인하지 않아도 토큰 발급은 가능하지만, `POST /devices`로 사용자와 연결하려면 앱의 인증 토큰이 있어야 해요.
+2. 앱에서 FCM 토큰을 확인해요(Android 앱에 푸시를 구현한 뒤 확인 방법을 여기에 적어요). 로그인하지 않아도 토큰 발급은 가능하지만, `POST /devices`로 사용자와 연결하려면 앱의 인증 토큰이 있어야 해요.
 3. 실행 중인 서버가 올바른 프로젝트의 키를 읽고 있는지와 발송기 활성화 로그를 확인해요. 키·기기 토큰·전체 환경 변수는 로그나 Issue에 붙이지 않아요.
 4. 앱을 백그라운드로 보내고 `NotificationContent.Result`를 발송해요. 서버는 기록 커밋 이후 FCM으로 `notification`과 `data`를 함께 보내요.
 5. 서버의 `sent` 결과, 기기 수신, 알림 탭 후 대상 약속의 06 화면을 각각 확인해요. 서버의 `sent=1`만으로 화면 이동까지 성공했다고 보지 않아요.
@@ -74,7 +74,7 @@
 
 ## iOS에 남은 설정
 
-현재 저장소에는 iOS Firebase 설정과 Push Notifications 서명 구성이 없어요. 이번 검증 환경에는 전체 Xcode도 없어 iOS 검증은 하지 않았어요.
+Android 앱으로 이관하면서 iOS 앱이 저장소에서 빠졌어요. 아래는 iOS 앱을 다시 만들 때 필요한 항목이에요. 당시에도 iOS Firebase 설정과 Push Notifications 서명 구성은 없었어요. 이번 검증 환경에는 전체 Xcode도 없어 iOS 검증은 하지 않았어요.
 
 - [ ] 같은 Firebase 프로젝트에 번들 ID `com.kkulevel.kkulevel`로 iOS 앱 등록
 - [ ] 실제 `GoogleService-Info.plist`를 Runner 타깃과 Resources에 포함
@@ -83,4 +83,4 @@
 - [ ] Firebase에 APNs 인증 키 연결
 - [ ] APNs 토큰 준비 후 FCM 토큰 발급·수신·탭 검증
 
-설정 기준은 [Firebase Flutter FCM 시작하기](https://firebase.google.com/docs/cloud-messaging/flutter/get-started)를 따라요. APNs 키와 서버 서비스 계정 키는 저장소에 넣지 않아요.
+설정 기준은 [Firebase Apple 플랫폼 FCM 시작하기](https://firebase.google.com/docs/cloud-messaging/ios/get-started)를 따라요. APNs 키와 서버 서비스 계정 키는 저장소에 넣지 않아요.

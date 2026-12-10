@@ -2,8 +2,8 @@
 
 - **버전:** v0.3.2 (구현 기준: #79 세션, #109 auth, #110 onboarding, #140 동시 첫 로그인, #161 레벨별 기준 착장)
 - **담당:** 김준엽 (`auth` 패키지)
-- **읽는 사람:** 최서준(`appointment`), 이종원(`scale`, DB 스키마), 손의권(`notify`·`photo`, Flutter `core/`)
-- **기준:** B안 모놀리스 (이슈 #6). 공통 규칙은 [PLAN §5](../plan/PLAN.md), Flutter 규칙은 [`app/docs/conventions.md`](../app/docs/conventions.md)를 따라요.
+- **읽는 사람:** 최서준(`appointment`), 이종원(`scale`, DB 스키마), 손의권(`notify`·`photo`, Android `core/`)
+- **기준:** B안 모놀리스 (이슈 #6). 공통 규칙은 [PLAN §5](../plan/PLAN.md), 앱 규칙은 [`android-app/docs/conventions.md`](../android-app/docs/conventions.md)를 따라요.
 - **바꾸는 법:** API, 토큰, 에러 코드를 바꿀 때는 이 문서를 먼저 고치고, 영향받는 사람을 PR 리뷰어로 지정해요.
 
 > **확정:** 인증은 **Spring Security + 서버 세션**(Spring Session JDBC)이에요. JWT는 쓰지 않아요 (팀 논의 2026-11-18, §8 Q2).
@@ -14,7 +14,7 @@
 ## 1. 구조
 
 ```
-Flutter ──카카오·구글 SDK──▶ 제공자 (ID Token 발급)
+앱 ──카카오·구글 SDK──▶ 제공자 (ID Token 발급)
    │
    └──HTTPS──▶ Caddy (443) ──▶ app (Spring Boot, Kotlin)
                                  ├─ auth         이메일·소셜 로그인, 세션 발급, 내 정보
@@ -195,16 +195,16 @@ v0.1에 있던 `refresh`, `friends`, `/.well-known/jwks.json`, 내 평가 조회
 - **트레이드오프:** 세션 ID가 DB에 평문으로 저장돼요. DB가 유출되면 세션을 탈취할 수 있어요.
 - 대신 JWT의 "서명 키가 새면 모든 사용자 위조" 위험과 `JWT_SECRET` 관리가 없어요.
 
-## 4. Flutter 가이드
+## 4. 앱(Android) 가이드
 
-1. 카카오(`kakao_flutter_sdk_user`)·구글(`google_sign_in`) SDK로 ID Token을 받아요. `Random.secure()`로 만든 nonce를 SDK와 서버에 같이 넘겨요 (§8 Q3, `app/docs/social-login.md`).
-2. `POST /auth/oauth/{provider}` 응답의 `access_token`을 기존 `SecureTokenStorage`(`tokenStorageProvider`)에 저장해요.
-3. 이동: `is_new`면 01-C 닉네임 설정, `onboarded == false`면 02-0, 그 외는 03 홈. `context.goRoute`를 써요 (`routeAfterLogin`).
-4. 401은 기존 `AuthInterceptor`가 토큰을 지우고 01-A로 보내요. 그대로 쓰면 돼요.
-5. 로그아웃: `POST /auth/logout`을 호출하고, 성공 여부와 상관없이 `deleteToken()` 후 `goRoute(AppRoute.login)`.
+1. 카카오(Kakao SDK)·구글(Credential Manager) SDK로 ID Token을 받아요. `SecureRandom`으로 만든 nonce를 SDK와 서버에 같이 넘겨요 (§8 Q3, [`android-app/docs/social-login.md`](../android-app/docs/social-login.md)).
+2. `POST /auth/oauth/{provider}` 응답의 `access_token`을 기기에 암호화해서 저장해요 (세션 저장은 #190에서 구현).
+3. 이동: `is_new`면 01-C 닉네임 설정, `onboarded == false`면 02-0, 그 외는 03 홈. 백스택을 비우고 이동해요.
+4. 401은 네트워크 계층(OkHttp 인터셉터)이 토큰을 지우고 01-A로 보내요. 화면에서 따로 처리하지 않아도 돼요 (#190에서 구현).
+5. 로그아웃: `POST /auth/logout`을 호출하고, 성공 여부와 상관없이 저장한 토큰을 지운 뒤 로그인 화면으로 이동해요(백스택 비우기).
 6. 앱에 넣는 값은 공개 키뿐이에요 (카카오 네이티브 앱 키, 구글 client id). secret은 넣지 않아요.
-7. 토큰과 ID Token을 로그에 남기지 않아요. Dio `LogInterceptor`를 켤 때는 헤더 출력을 꺼요.
-8. 에러 분기는 `ApiException.code`로 해요. `message`는 개발자용이라 화면에 그대로 보여 주지 않아요.
+7. 토큰과 ID Token을 로그에 남기지 않아요. OkHttp `HttpLoggingInterceptor`를 켤 때는 헤더 출력을 꺼요.
+8. 에러 분기는 응답의 `error.code`로 해요. `message`는 개발자용이라 화면에 그대로 보여 주지 않아요.
 
 ## 5. 에러
 
@@ -215,7 +215,7 @@ PLAN §5 형식을 따라요.
 ```
 
 - `code`: 앱이 분기에 쓰는 고정 문자열이에요. 바꾸면 Breaking이에요.
-- `message`: 개발자용이에요 ([`app/docs/conventions.md`](../app/docs/conventions.md)). 검증 실패의 세부 원인이나 예외 메시지는 넣지 않아요.
+- `message`: 개발자용이에요 ([`android-app/docs/conventions.md`](../android-app/docs/conventions.md)). 검증 실패의 세부 원인이나 예외 메시지는 넣지 않아요.
 
 | HTTP | code | 언제 |
 |---|---|---|

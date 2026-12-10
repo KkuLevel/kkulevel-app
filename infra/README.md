@@ -4,7 +4,7 @@
 
 1. 서버 CI(`server-ci.yml`)와 보안 검사(`security.yml`)가 통과해야 다음으로 가요.
 2. `image.yml`이 `./gradlew bootJar`와 `server/Dockerfile`로 이미지를 빌드해 Artifact Registry(`us-central1-docker.pkg.dev/kkulevel/kkulevel/app`)에 올리고, 올린 digest를 Trivy로 스캔해요. High·Critical이 나오면 배포하지 않아요.
-3. `infra/`와 배포 스크립트(`deploy-vm.sh`)를 VM의 `/opt/kkulevel/`로 보내요 (호스트 키는 `VM_KNOWN_HOSTS`로 고정). Dockerfile과 jar는 보내지 않아요.
+3. `infra/`와 배포 스크립트(`deploy-vm.sh`)를 VM의 `/opt/kkulevel/`로 보내요. IAP 터널과 OS Login으로 접속하고 `deploy` 계정으로 실행해요 (호스트 키는 `deploy.yml`에 고정). Dockerfile과 jar는 보내지 않아요.
 4. VM이 그 digest를 받아요(`docker pull 이미지@sha256:...`). 배포가 `infra/.env`의 `APP_IMAGE` 줄을 그 참조로 바꾸고 `docker compose up -d`를 실행해요.
 5. `/actuator/health`가 UP이 될 때까지 기다린 뒤, 올린 digest와 VM에서 도는 `app` 컨테이너의 이미지 digest를 비교해요. 다르면 배포가 실패해요.
 6. 성공하면 `infra/app-image.history`에 한 줄을 남기고, Artifact Registry의 `deployed` 태그를 그 digest로 옮겨요. `image-scan.yml`이 매일 이 태그의 이미지를 스캔해요.
@@ -112,7 +112,7 @@ sudo ls -lh /opt/kkulevel/backups
 
 # 내 PC로 받기: VM에서 내 홈으로 복사한 뒤
 sudo install -m 600 -o "$USER" /opt/kkulevel/backups/kkulevel-2026-12-07.dump ~/
-# 내 PC에서: gcloud compute scp <VM 이름>:~/kkulevel-2026-12-07.dump .
+# 내 PC에서: gcloud compute scp kku-level:~/kkulevel-2026-12-07.dump . --zone us-central1-f --project kkulevel --tunnel-through-iap
 ```
 
 **복원** (백업 시점으로 되돌려요. 그 뒤에 바뀐 데이터는 사라져요):
@@ -132,6 +132,27 @@ docker compose start app
 
 평소에는 읽기 전용 계정 `kkulevel_readonly`로 봐요. 행 조회만 되고, 세션 테이블(`spring_session*`)은 읽을 수 없어요. 세션 ID가 곧 앱의 `access_token`이라서예요.
 
+### VM 접속 (IAP 터널, OS Login)
+
+VM은 OS Login을 써요. 프로젝트나 VM 메타데이터에 SSH 키를 등록하지 않고, 내 Google 계정의 IAM 역할로 들어가요. 22번 포트는 IAP 대역(`35.235.240.0/20`)에만 열려 있어서 IAP 터널로만 붙어요.
+
+필요한 역할은 관리자가 `infra/gcp/30-iap-oslogin-firewall.sh grant user:<내 Google 계정>`으로 줘요.
+
+| 역할 | 범위 | 쓰는 곳 |
+|---|---|---|
+| `roles/compute.osAdminLogin` | VM `kku-level` | OS Login으로 들어가고 `sudo`를 써요 |
+| `roles/iap.tunnelResourceAccessor` | 프로젝트 | IAP 터널을 열어요 |
+| `sshProjectViewer` (커스텀 역할) | 프로젝트 | `gcloud compute ssh`가 프로젝트 메타데이터를 읽어요 |
+| `roles/iam.serviceAccountUser` | 서비스 계정 `kkulevel-vm` | 서비스 계정이 붙은 VM에 OS Login으로 들어가요 |
+
+```bash
+gcloud compute ssh kku-level --zone us-central1-f --project kkulevel --tunnel-through-iap
+```
+
+- 처음 실행하면 gcloud가 `~/.ssh/google_compute_engine` 키를 만들어 내 OS Login 프로필에 올려요.
+- VM에는 OS Login 사용자(Google 계정에서 만든 이름, 예: `hong_gmail_com`)로 들어가요. `/opt/kkulevel`은 `deploy` 계정 폴더라(750) 작업할 때는 `sudo -iu deploy`로 바꿔요.
+- `--zone`과 `--project`를 빼면 gcloud가 존과 프로젝트를 찾으려고 위 역할에 없는 권한을 더 요구해요.
+
 ### 읽기 전용 계정 만들기 (VM에서 한 번)
 
 ```bash
@@ -147,16 +168,28 @@ docker compose exec postgres psql -U postgres -d kkulevel -c '\password kkulevel
 
 ### DataGrip 연결
 
+DataGrip은 IAP 터널을 직접 열지 못해요. 내 PC의 2222번 포트에서 VM의 22번 포트로 가는 터널을 먼저 띄우고, DataGrip을 쓰는 동안 그 터미널을 켜 둬요.
+
+```bash
+gcloud compute start-iap-tunnel kku-level 22 --local-host-port=localhost:2222 --zone us-central1-f --project kkulevel
+```
+
+DataGrip의 SSH 사용자 이름은 내 OS Login 사용자 이름이에요.
+
+```bash
+gcloud compute os-login describe-profile --project kkulevel --format='value(posixAccounts[0].username)'
+```
+
 | 탭 | 항목 | 값 |
 |---|---|---|
 | General | Host / Port | `127.0.0.1` / `5432` |
 | General | Database | `kkulevel` |
 | General | User | `kkulevel_readonly` |
-| SSH/SSL | Use SSH tunnel | 켬. Host는 VM 공인 IP, Port 22 |
-| SSH/SSL | Username / Key | 내 PC 사용자 이름, `~/.ssh/google_compute_engine` |
+| SSH/SSL | Use SSH tunnel | 켬. Host `localhost`, Port `2222` |
+| SSH/SSL | Username / Key | 위에서 본 OS Login 사용자 이름, `~/.ssh/google_compute_engine` |
 
-- 이 VM은 OS Login을 쓰지 않아요. 내 PC에서 `gcloud compute ssh kku-level --zone us-central1-f --project kkulevel`로 한 번 접속하면 gcloud가 `~/.ssh/google_compute_engine` 키를 만들어 프로젝트 메타데이터에 등록하고, VM에 내 PC 사용자 이름과 같은 계정을 만들어요. DataGrip에는 그 이름과 키를 넣어요.
-- 키를 메타데이터에 등록하려면 프로젝트에서 `roles/compute.instanceAdmin.v1`과, VM 서비스 계정(`kkulevel-vm`)에 대한 `roles/iam.serviceAccountUser`가 필요해요.
+- 키는 위 "VM 접속"의 `gcloud compute ssh`를 한 번 실행하면 생기고 OS Login 프로필에 올라가요.
+- 처음 붙을 때 DataGrip이 호스트 키를 받을지 물어요. 지문이 배포가 고정해 둔 키(`.github/workflows/deploy.yml`의 `VM_HOST_KEY`)와 같을 때만 받아요. 그 키의 지문은 `grep -o 'ssh-ed25519 [^ ]*' .github/workflows/deploy.yml | ssh-keygen -lf -`로 봐요.
 
 ### 데이터를 고쳐야 할 때
 

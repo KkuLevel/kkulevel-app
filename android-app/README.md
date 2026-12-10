@@ -1,6 +1,6 @@
 # kkulevel android-app
 
-꾸레벨 (KkuLevel) Android 앱이에요. Kotlin과 Jetpack Compose로 만들고, `app/`의 Flutter 앱을 대신하게 돼요.
+꾸레벨 (KkuLevel) Android 앱이에요. Kotlin과 Jetpack Compose로 만들어요.
 
 ## 준비
 
@@ -27,7 +27,7 @@ sdk.dir=/Users/<이름>/Library/Android/sdk
 
 ## 키 넣기
 
-키 3개를 `android-app/local.properties`에 적어요. 이 파일은 커밋되지 않아요(`.gitignore`). 값은 팀 비밀 공유 채널에서 받아요. 키를 어디서 만들었는지는 [`app/docs/social-login.md`](../app/docs/social-login.md)에 있어요.
+키 3개를 `android-app/local.properties`에 적어요. 이 파일은 커밋되지 않아요(`.gitignore`). 값은 팀 비밀 공유 채널에서 받아요. 키를 어디서 만들었는지는 [`docs/social-login.md`](docs/social-login.md)에 있어요.
 
 ```properties
 API_BASE_URL=http://10.0.2.2:8080
@@ -92,7 +92,7 @@ release도 지금은 debug 키로 서명해요. 배포용 서명 키는 나중�
 
 빈 폴더에는 누가 어느 Issue에서 채우는지 적은 `README.md`가 있어요.
 
-새 화면은 `feature/sample/`을 복사해서 시작해요.
+새 화면은 `feature/sample/`을 복사해서 시작해요. 규칙은 [`docs/conventions.md`](docs/conventions.md)에 있어요.
 
 - `SampleUiState.kt`: 화면이 그릴 값
 - `SampleViewModel.kt`: `@HiltViewModel`. 상태를 `StateFlow<SampleUiState>`로 내보내요

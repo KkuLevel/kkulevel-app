@@ -6,6 +6,7 @@ import com.kkulevel.kkulevel.core.network.EmailLogin
 import com.kkulevel.kkulevel.core.network.EmailSignup
 import com.kkulevel.kkulevel.core.network.RegisterDevice
 import com.kkulevel.kkulevel.core.network.RemoveDevice
+import com.kkulevel.kkulevel.core.network.SessionRestoreToken
 import com.kkulevel.kkulevel.core.network.SocialLogin
 import com.kkulevel.kkulevel.core.network.kkuApiCall
 import com.kkulevel.kkulevel.core.network.KkuApiException
@@ -22,6 +23,14 @@ class SessionRepository(
     suspend fun signup(credentials: EmailSignup) = begin { auth.signup(credentials) }
 
     suspend fun oauth(provider: String, credentials: SocialLogin) = begin { auth.oauth(provider, credentials) }
+
+    suspend fun restore(): SessionUser? = store.restore { token ->
+        try {
+            kkuApiCall { auth.me(SessionRestoreToken(token)) }
+        } catch (failure: KkuApiException) {
+            if (failure.status == 401) null else throw failure
+        }
+    }
 
     suspend fun me(): SessionUser = kkuApiCall { auth.me() }
 

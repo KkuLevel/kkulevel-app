@@ -66,6 +66,7 @@ class SessionStoreTest {
 
     private class FakeTokenPersistence : TokenPersistence {
         var saved: String? = null
+        override suspend fun read() = saved
         override suspend fun save(token: String) { saved = token }
         override suspend fun clear() { saved = null }
     }

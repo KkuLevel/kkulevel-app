@@ -12,8 +12,10 @@ sealed interface KkuRoute {
     @Serializable data object Home : KkuRoute
     @Serializable data object AppointmentCreate : KkuRoute
     @Serializable data class AppointmentJoin(val inviteCode: String? = null) : KkuRoute
-    @Serializable data class NotificationPermission(val appointmentId: Long) : KkuRoute
-    @Serializable data class AppointmentDetail(val appointmentId: Long) : KkuRoute
+    @Serializable data class AppointmentDetail(
+        val appointmentId: Long,
+        val showNotificationPermission: Boolean = false,
+    ) : KkuRoute
     @Serializable data class LevelInput(val appointmentId: Long) : KkuRoute
     @Serializable data class LevelWaiting(val appointmentId: Long) : KkuRoute
     @Serializable data class Result(val appointmentId: Long) : KkuRoute
@@ -51,7 +53,7 @@ fun appointmentDestination(
     entry: AppointmentEntry,
     showNotificationPermission: Boolean,
 ): KkuRoute = when {
-    showNotificationPermission -> KkuRoute.NotificationPermission(id)
+    showNotificationPermission -> KkuRoute.AppointmentDetail(id, showNotificationPermission = true)
     entry == AppointmentEntry.Created -> KkuRoute.AppointmentDetail(id)
     else -> KkuRoute.LevelInput(id)
 }

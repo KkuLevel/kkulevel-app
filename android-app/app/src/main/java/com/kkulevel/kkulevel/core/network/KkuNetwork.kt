@@ -66,11 +66,17 @@ internal class SessionInterceptor(
         val public = path == "/auth/login" || path == "/auth/signup" || path.startsWith("/auth/oauth/")
         val sameOrigin = input.url.host == origin.host && input.url.port == origin.port && input.url.scheme == origin.scheme
         val session = if (sameOrigin && !public) sessions.snapshot() else null
+        val restoreToken = if (sameOrigin && path == "/users/me" && input.method == "GET") {
+            input.tag(SessionRestoreToken::class.java)?.value
+        } else {
+            null
+        }
+        val token = restoreToken ?: session?.token
         val request = input.newBuilder().removeHeader("Authorization").apply {
-            if (session != null) header("Authorization", "Bearer ${session.token}")
+            if (token != null) header("Authorization", "Bearer $token")
         }.build()
         val response = chain.proceed(request)
-        if (response.code == 401 && session != null) {
+        if (response.code == 401 && session != null && restoreToken == null) {
             scope.launch { sessions.expire(session) }
         }
         return response

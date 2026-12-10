@@ -5,6 +5,7 @@ import com.kkulevel.kkulevel.core.session.SessionRepository
 import com.kkulevel.kkulevel.core.session.SessionUser
 import com.kkulevel.kkulevel.core.session.SignInResult
 import com.kkulevel.kkulevel.core.session.TokenPersistence
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.Contextual
 import kotlinx.serialization.Serializable
@@ -61,6 +62,7 @@ class NetworkContractTest {
     @Test
     fun onlyProtectedRequestsToTheApiReceiveTheSessionHeader() = runBlocking {
         val sessions = SessionStore(object : TokenPersistence {
+            override suspend fun read(): String? = null
             override suspend fun save(token: String) = Unit
             override suspend fun clear() = Unit
         })
@@ -72,19 +74,86 @@ class NetworkContractTest {
                     .code(200).message("OK").body("".toResponseBody()).build()
             }
             .build()
-        fun bearer(url: String) = client.newCall(Request.Builder().url(url).build()).execute().use {
-            it.request.header("Authorization")
+        fun bearer(url: String, restore: SessionRestoreToken? = null): String? {
+            val request = Request.Builder().url(url).tag(SessionRestoreToken::class.java, restore).build()
+            return client.newCall(request).execute().use { it.request.header("Authorization") }
         }
         assertNull(bearer("https://api.example/auth/login"))
         assertNull(bearer("https://api.example/auth/signup"))
         assertNull(bearer("https://api.example/auth/oauth/kakao"))
         assertNull(bearer("https://other.example/photos/7/thumb"))
         assertEquals("Bearer active", bearer("https://api.example/photos/7/thumb?v=123"))
+        val restore = SessionRestoreToken("previous-login")
+        assertNull(bearer("https://other.example/users/me", restore))
+        assertEquals("Bearer active", bearer("https://api.example/photos/7/thumb", restore))
+    }
+
+    @Test
+    fun startupRestoresTheSavedTokenOnlyAfterTheServerAcceptsIt() = runBlocking {
+        val persistence = SavedToken()
+        val store = SessionStore(persistence)
+        val repository = restorationRepository(store) { 200 }
+
+        assertEquals(SessionUser(7, "테스트", onboarded = true), repository.restore())
+        assertEquals("previous-login", store.snapshot()?.token)
+    }
+
+    @Test
+    fun startupClearsAnExpiredTokenAndKeepsTheUserSignedOut() = runBlocking {
+        val persistence = SavedToken()
+        val store = SessionStore(persistence)
+
+        assertNull(restorationRepository(store) { 401 }.restore())
+        assertNull(store.snapshot())
+        assertNull(persistence.token)
+    }
+
+    @Test
+    fun startupCanRetryWhenTheServerIsTemporarilyUnavailable() = runBlocking {
+        val persistence = SavedToken()
+        val store = SessionStore(persistence)
+        var status = 503
+        val repository = restorationRepository(store) { status }
+
+        assertEquals(503, (runCatching { repository.restore() }.exceptionOrNull() as KkuApiException).status)
+        assertNull(store.snapshot())
+        assertEquals("previous-login", persistence.token)
+        status = 200
+        assertEquals(7L, repository.restore()?.id)
+    }
+
+    private fun CoroutineScope.restorationRepository(
+        store: SessionStore,
+        responseCode: () -> Int,
+    ): SessionRepository {
+        val origin = "https://api.example/".toHttpUrl()
+        val client = OkHttpClient.Builder()
+            .addInterceptor(SessionInterceptor(origin, store, this))
+            .addInterceptor { chain ->
+                val request = chain.request()
+                assertEquals("/users/me", request.url.encodedPath)
+                assertEquals("Bearer previous-login", request.header("Authorization"))
+                assertNull(store.snapshot())
+                Response.Builder().request(request).protocol(Protocol.HTTP_1_1)
+                    .code(responseCode()).message("fixture")
+                    .body("""{"id":7,"nickname":"테스트","onboarded":true}""".toResponseBody()).build()
+            }.build()
+        val retrofit = Retrofit.Builder().baseUrl(origin).client(client)
+            .addConverterFactory(KkuNetworkJson.asConverterFactory("application/json".toMediaType())).build()
+        return SessionRepository(retrofit.create(AuthEndpoints::class.java), retrofit.create(DeviceEndpoints::class.java), store)
+    }
+
+    private class SavedToken : TokenPersistence {
+        var token: String? = "previous-login"
+        override suspend fun read() = token
+        override suspend fun save(token: String) { this.token = token }
+        override suspend fun clear() { token = null }
     }
 
     @Test
     fun logoutSendsTheDeviceBodyFirstAndClearsTheSessionEvenOnHttp500() = runBlocking {
         val sessions = SessionStore(object : TokenPersistence {
+            override suspend fun read(): String? = null
             override suspend fun save(token: String) = Unit
             override suspend fun clear() = Unit
         })

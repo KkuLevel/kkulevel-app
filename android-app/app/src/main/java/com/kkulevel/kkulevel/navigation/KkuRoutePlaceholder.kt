@@ -19,7 +19,6 @@ internal fun KkuRoutePlaceholder(route: KkuRoute, onBack: () -> Unit, modifier: 
             KkuRoute.Home -> "꾸레벨"
             KkuRoute.AppointmentCreate -> "약속 만들기"
             is KkuRoute.AppointmentJoin -> "초대 수락"
-            is KkuRoute.NotificationPermission -> "알림 권한 요청"
             is KkuRoute.AppointmentDetail -> "약속 상세"
             is KkuRoute.LevelInput -> "꾸밈 레벨 입력"
             is KkuRoute.LevelWaiting -> "레벨 제출 현황"

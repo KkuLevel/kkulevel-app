@@ -4,11 +4,13 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.navigation.NavHostController
 import androidx.navigation.NavOptionsBuilder
 import androidx.navigation.NavDestination.Companion.hasRoute
+import java.io.IOException
 import kotlinx.coroutines.flow.StateFlow
 
 class KkuNavigator internal constructor(
     private val controller: NavHostController,
     internal val snackbars: SnackbarHostState,
+    private val shouldAskForNotifications: suspend () -> Boolean,
 ) {
     fun open(route: KkuRoute) {
         controller.navigate(route) { launchSingleTop = true }
@@ -56,20 +58,22 @@ class KkuNavigator internal constructor(
         }
     }
 
-    fun afterAppointmentEntry(id: Long, entry: AppointmentEntry, showNotificationPermission: Boolean = false) {
+    suspend fun afterAppointmentEntry(id: Long, entry: AppointmentEntry) {
+        val showNotificationPermission = try {
+            shouldAskForNotifications()
+        } catch (_: IOException) {
+            false
+        }
+        afterAppointmentEntry(id, entry, showNotificationPermission)
+    }
+
+    fun afterAppointmentEntry(id: Long, entry: AppointmentEntry, showNotificationPermission: Boolean) {
         val destination = appointmentDestination(id, entry, showNotificationPermission)
         controller.navigate(destination) {
             when (entry) {
                 AppointmentEntry.Created -> popUpTo<KkuRoute.AppointmentCreate> { inclusive = true }
                 AppointmentEntry.Joined -> popUpTo<KkuRoute.AppointmentJoin> { inclusive = true }
             }
-            launchSingleTop = true
-        }
-    }
-
-    fun finishNotificationPrompt(id: Long) {
-        controller.navigate(KkuRoute.AppointmentDetail(id)) {
-            popUpTo<KkuRoute.NotificationPermission> { inclusive = true }
             launchSingleTop = true
         }
     }

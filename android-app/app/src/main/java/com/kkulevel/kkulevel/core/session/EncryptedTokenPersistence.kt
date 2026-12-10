@@ -7,7 +7,9 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.google.crypto.tink.Aead
 import com.google.crypto.tink.integration.android.AndroidKeystoreKmsClient
+import java.security.GeneralSecurityException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
 private val Context.sessionDataStore by preferencesDataStore(name = "kkulevel_session")
@@ -18,6 +20,21 @@ class EncryptedTokenPersistence(context: Context) : TokenPersistence {
 
     private val aead: Aead by lazy {
         AndroidKeystoreKmsClient.getOrGenerateNewAeadKey("android-keystore://kkulevel_session_key")
+    }
+
+    override suspend fun read(): String? {
+        val encrypted = data.data.first()[TOKEN] ?: return null
+        val token = try {
+            withContext(Dispatchers.IO) {
+                aead.decrypt(Base64.decode(encrypted, Base64.NO_WRAP), TOKEN_CONTEXT).decodeToString()
+            }
+        } catch (_: GeneralSecurityException) {
+            null
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+        if (token == null) clear()
+        return token
     }
 
     override suspend fun save(token: String) {

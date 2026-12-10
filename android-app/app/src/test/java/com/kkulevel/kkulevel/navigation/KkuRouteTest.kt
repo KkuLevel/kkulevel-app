@@ -11,9 +11,9 @@ class KkuRouteTest {
     }
 
     @Test
-    fun eitherEntryCanShowTheNotificationPrompt() {
+    fun eitherEntryCanShowTheNotificationPromptOverAppointmentDetail() {
         for (entry in AppointmentEntry.entries) {
-            assertEquals(KkuRoute.NotificationPermission(7), appointmentDestination(7, entry, true))
+            assertEquals(KkuRoute.AppointmentDetail(7, showNotificationPermission = true), appointmentDestination(7, entry, true))
         }
     }
 }

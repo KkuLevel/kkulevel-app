@@ -24,7 +24,11 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -49,12 +53,16 @@ import com.kkulevel.kkulevel.core.designsystem.KkuText
 @Composable
 fun KkuNavigation(
     modifier: Modifier = Modifier,
+    startDestination: Any = KkuRoute.Login,
+    shouldAskForNotifications: suspend () -> Boolean = { false },
+    notificationPrompt: @Composable (onFinished: () -> Unit) -> Unit = {},
     rootEffects: @Composable (navigator: KkuNavigator, appGraphActive: Boolean) -> Unit = { _, _ -> },
     screen: @Composable (KkuRoute, KkuNavigator, PaddingValues) -> Unit,
 ) {
     val controller = rememberNavController()
     val snackbars = remember { SnackbarHostState() }
-    val navigator = remember(controller, snackbars) { KkuNavigator(controller, snackbars) }
+    val shouldAsk by rememberUpdatedState(shouldAskForNotifications)
+    val navigator = remember(controller, snackbars) { KkuNavigator(controller, snackbars) { shouldAsk() } }
     val current by controller.currentBackStackEntryAsState()
     val destination = current?.destination
     val appGraphActive = destination?.let {
@@ -76,7 +84,7 @@ fun KkuNavigation(
         bottomBar = { selectedTab?.let { KkuTabBar(it, navigator::selectTabForClick) } },
     ) { padding ->
         val content: @Composable (KkuRoute) -> Unit = { screen(it, navigator, padding) }
-        NavHost(controller, startDestination = KkuRoute.Login) {
+        NavHost(controller, startDestination = startDestination) {
             kkuScreen<KkuRoute.Login>(content)
             kkuScreen<KkuRoute.Signup>(content)
             kkuScreen<KkuRoute.Nickname>(content)
@@ -87,8 +95,11 @@ fun KkuNavigation(
                 kkuScreen<KkuRoute.Home>(content)
                 kkuScreen<KkuRoute.AppointmentCreate>(content)
                 kkuScreen<KkuRoute.AppointmentJoin>(content)
-                kkuScreen<KkuRoute.NotificationPermission>(content)
-                kkuScreen<KkuRoute.AppointmentDetail>(content)
+                kkuScreen<KkuRoute.AppointmentDetail> { detail ->
+                    content(detail)
+                    var showPrompt by rememberSaveable { mutableStateOf(detail.showNotificationPermission) }
+                    if (showPrompt) notificationPrompt { showPrompt = false }
+                }
                 kkuScreen<KkuRoute.LevelInput>(content)
                 kkuScreen<KkuRoute.LevelWaiting>(content)
                 kkuScreen<KkuRoute.Result>(content)

@@ -8,6 +8,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 interface TokenPersistence {
+    suspend fun read(): String?
     suspend fun save(token: String)
     suspend fun clear()
 }
@@ -28,6 +29,18 @@ class SessionStore(
 
     fun keepInvite(code: String?) {
         invite.value = code?.trim()?.takeIf { it.isNotEmpty() }
+    }
+
+    internal suspend fun restore(fetchUser: suspend (String) -> SessionUser?): SessionUser? = mutex.withLock {
+        active.value?.let { return@withLock it.user }
+        val token = persistence.read()?.takeIf(String::isNotBlank) ?: return@withLock null
+        val user = fetchUser(token)
+        if (user == null) {
+            persistence.clear()
+        } else {
+            active.value = Session(user, token)
+        }
+        user
     }
 
     suspend fun install(result: SignInResult) = mutex.withLock {

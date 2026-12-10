@@ -1,35 +1,44 @@
 package com.kkulevel.kkulevel.feature.friends
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,13 +46,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kkulevel.kkulevel.R
@@ -91,6 +107,30 @@ fun FriendsScreen(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // Material 기본 글자 스타일(줄 높이 24sp)을 빼고 서체의 기본 줄 높이를 써요. 와이어프레임의 줄 높이가 "normal"이에요
+    CompositionLocalProvider(LocalTextStyle provides TextStyle.Default) {
+        FriendsContent(uiState, onQueryChange, onAddClick, onAddCodeChange, onAddSubmit, onAddDismiss, onAccept, onDecline, onDeleteClick, onBlockClick, onConfirm, onConfirmDismiss, onActionFailedShown, onRetry, modifier)
+    }
+}
+
+@Composable
+private fun FriendsContent(
+    uiState: FriendsUiState,
+    onQueryChange: (String) -> Unit,
+    onAddClick: () -> Unit,
+    onAddCodeChange: (String) -> Unit,
+    onAddSubmit: () -> Unit,
+    onAddDismiss: () -> Unit,
+    onAccept: (Long) -> Unit,
+    onDecline: (Long) -> Unit,
+    onDeleteClick: (Friend) -> Unit,
+    onBlockClick: (Friend) -> Unit,
+    onConfirm: () -> Unit,
+    onConfirmDismiss: () -> Unit,
+    onActionFailedShown: () -> Unit,
+    onRetry: () -> Unit,
+    modifier: Modifier,
+) {
     val snackbarHostState = remember { SnackbarHostState() }
     val actionFailedMessage = stringResource(R.string.friends_action_failed)
     LaunchedEffect(uiState.actionFailed) {
@@ -100,24 +140,28 @@ fun FriendsScreen(
         }
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
+    Box(modifier = modifier.fillMaxSize().background(FriendsWireframeStyle.Background)) {
         Column(modifier = Modifier.fillMaxSize()) {
             FriendsHeader(onAddClick = onAddClick)
-            OutlinedTextField(
+            Spacer(Modifier.height(4.dp))
+            SearchBox(
                 value = uiState.query,
                 onValueChange = onQueryChange,
-                singleLine = true,
-                shape = RoundedCornerShape(8.dp),
-                placeholder = { Text(stringResource(R.string.friends_search_placeholder)) },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+                modifier = Modifier.padding(horizontal = FriendsWireframeStyle.BodyPadding),
             )
             when {
-                uiState.isLoading -> CenterBox { CircularProgressIndicator() }
+                uiState.isLoading -> CenterBox { CircularProgressIndicator(color = FriendsWireframeStyle.Accent) }
                 uiState.loadFailed ->
                     CenterBox {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(stringResource(R.string.friends_load_failed))
-                            TextButton(onClick = onRetry) { Text(stringResource(R.string.friends_retry)) }
+                            Text(
+                                stringResource(R.string.friends_load_failed),
+                                fontSize = 15.sp,
+                                color = FriendsWireframeStyle.Text,
+                            )
+                            TextButton(onClick = onRetry) {
+                                Text(stringResource(R.string.friends_retry), color = FriendsWireframeStyle.Accent)
+                            }
                         }
                     }
                 else ->
@@ -150,17 +194,80 @@ fun FriendsScreen(
 @Composable
 private fun FriendsHeader(onAddClick: () -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, top = 12.dp, bottom = 8.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .height(FriendsWireframeStyle.HeaderHeight)
+                .padding(horizontal = FriendsWireframeStyle.BodyPadding),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(
             text = stringResource(R.string.friends_title),
-            style = MaterialTheme.typography.headlineMedium,
+            fontSize = FriendsWireframeStyle.TitleSize,
             fontWeight = FontWeight.Bold,
+            color = FriendsWireframeStyle.Text,
         )
-        TextButton(onClick = onAddClick) { Text(stringResource(R.string.friends_add)) }
+        // 누르는 영역은 48dp 이상으로 두고 글자는 와이어프레임 크기대로 그려요
+        Box(
+            modifier =
+                Modifier
+                    .defaultMinSize(minHeight = 48.dp, minWidth = 48.dp)
+                    .clickable(role = Role.Button, onClick = onAddClick),
+            contentAlignment = Alignment.CenterEnd,
+        ) {
+            Text(
+                text = stringResource(R.string.friends_add),
+                fontSize = FriendsWireframeStyle.AddSize,
+                fontWeight = FontWeight.Medium,
+                color = FriendsWireframeStyle.TextSub,
+            )
+        }
     }
+}
+
+@Composable
+private fun SearchBox(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        singleLine = true,
+        interactionSource = interaction,
+        textStyle = TextStyle(fontSize = FriendsWireframeStyle.SearchTextSize, color = FriendsWireframeStyle.Text),
+        cursorBrush = SolidColor(FriendsWireframeStyle.Text),
+        modifier = modifier.fillMaxWidth(),
+        decorationBox = { inner ->
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .height(FriendsWireframeStyle.SearchHeight)
+                        .background(FriendsWireframeStyle.Background, RoundedCornerShape(FriendsWireframeStyle.SearchRadius))
+                        .border(
+                            1.dp,
+                            if (focused) FriendsWireframeStyle.Text else FriendsWireframeStyle.Border,
+                            RoundedCornerShape(FriendsWireframeStyle.SearchRadius),
+                        )
+                        .padding(horizontal = FriendsWireframeStyle.SearchPadding),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                if (value.isEmpty()) {
+                    Text(
+                        stringResource(R.string.friends_search_placeholder),
+                        fontSize = FriendsWireframeStyle.SearchTextSize,
+                        color = FriendsWireframeStyle.Gray,
+                    )
+                }
+                inner()
+            }
+        },
+    )
 }
 
 @Composable
@@ -180,7 +287,7 @@ private fun FriendsList(
     val friends = uiState.visibleFriends
     val searchEmpty = uiState.isSearching && requests.isEmpty() && friends.isEmpty()
 
-    LazyColumn(contentPadding = PaddingValues(horizontal = 24.dp, vertical = 8.dp)) {
+    LazyColumn(contentPadding = PaddingValues(horizontal = FriendsWireframeStyle.BodyPadding)) {
         if (searchEmpty) {
             item { EmptyText(stringResource(R.string.friends_empty_search)) }
             return@LazyColumn
@@ -191,21 +298,30 @@ private fun FriendsList(
             if (requests.isEmpty()) {
                 item { EmptyText(stringResource(R.string.friends_empty_requests)) }
             }
-            items(requests, key = { "request-${it.requestId}" }) { request ->
-                RequestRow(request, enabled = request.requestId !in uiState.pendingRequestIds, onAccept = { onAccept(request.requestId) }, onDecline = { onDecline(request.requestId) })
+            items(requests.size, key = { "request-${requests[it].requestId}" }) { index ->
+                val request = requests[index]
+                RequestRow(
+                    request,
+                    enabled = request.requestId !in uiState.pendingRequestIds,
+                    showDivider = false,
+                    onAccept = { onAccept(request.requestId) },
+                    onDecline = { onDecline(request.requestId) },
+                )
             }
         }
         if (friends.isNotEmpty() || !uiState.isSearching) {
-            item {
-                Spacer(Modifier.height(12.dp))
-                SectionHeader(stringResource(R.string.friends_list_header, friends.size))
-            }
+            item { SectionHeader(stringResource(R.string.friends_list_header, friends.size)) }
             if (friends.isEmpty()) {
                 item { EmptyText(stringResource(R.string.friends_empty_friends)) }
             }
-            items(friends, key = { "friend-${it.userId}" }) { friend ->
-                FriendRow(friend, onDelete = { onDeleteClick(friend) }, onBlock = { onBlockClick(friend) })
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            items(friends.size, key = { "friend-${friends[it].userId}" }) { index ->
+                val friend = friends[index]
+                FriendRow(
+                    friend,
+                    showDivider = index < friends.lastIndex,
+                    onDelete = { onDeleteClick(friend) },
+                    onBlock = { onBlockClick(friend) },
+                )
             }
         }
     }
@@ -215,9 +331,10 @@ private fun FriendsList(
 private fun SectionHeader(text: String) {
     Text(
         text = text,
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(vertical = 8.dp),
+        fontSize = FriendsWireframeStyle.SectionSize,
+        fontWeight = FontWeight.Medium,
+        color = FriendsWireframeStyle.Gray,
+        modifier = Modifier.padding(top = FriendsWireframeStyle.SectionTop, bottom = FriendsWireframeStyle.SectionBottom),
     )
 }
 
@@ -225,86 +342,147 @@ private fun SectionHeader(text: String) {
 private fun EmptyText(text: String) {
     Text(
         text = text,
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        fontSize = FriendsWireframeStyle.SubtitleSize,
+        color = FriendsWireframeStyle.Gray,
         modifier = Modifier.fillMaxWidth().padding(vertical = 20.dp),
     )
 }
 
 @Composable
-private fun Avatar() {
-    Box(Modifier.size(40.dp).background(MaterialTheme.colorScheme.surfaceVariant, CircleShape))
-}
-
-@Composable
-private fun RequestRow(request: FriendRequest, enabled: Boolean, onAccept: () -> Unit, onDecline: () -> Unit) {
+private fun RowContent(
+    name: String,
+    subtitle: String,
+    trailing: @Composable () -> Unit,
+) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
+        modifier = Modifier.fillMaxWidth().height(FriendsWireframeStyle.RowHeight),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(FriendsWireframeStyle.RowGap),
     ) {
-        Avatar()
-        Column(modifier = Modifier.weight(1f).padding(horizontal = 12.dp)) {
-            Text(request.nickname, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        Box(Modifier.size(FriendsWireframeStyle.AvatarSize).background(FriendsWireframeStyle.Avatar, CircleShape))
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
-                stringResource(R.string.friends_request_subtitle),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                name,
+                fontSize = FriendsWireframeStyle.NameSize,
+                fontWeight = FontWeight.Medium,
+                color = FriendsWireframeStyle.Text,
             )
+            Text(subtitle, fontSize = FriendsWireframeStyle.SubtitleSize, color = FriendsWireframeStyle.Gray)
         }
-        val compact = PaddingValues(horizontal = 14.dp, vertical = 0.dp)
-        Button(onClick = onAccept, enabled = enabled, contentPadding = compact, modifier = Modifier.height(32.dp)) {
-            Text(stringResource(R.string.friends_accept), style = MaterialTheme.typography.labelMedium)
-        }
-        Spacer(Modifier.size(8.dp))
-        OutlinedButton(onClick = onDecline, enabled = enabled, contentPadding = compact, modifier = Modifier.height(32.dp)) {
-            Text(stringResource(R.string.friends_decline), style = MaterialTheme.typography.labelMedium)
-        }
+        trailing()
     }
 }
 
 @Composable
-private fun FriendRow(friend: Friend, onDelete: () -> Unit, onBlock: () -> Unit) {
-    var menuOpen by remember { mutableStateOf(false) }
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
+private fun RowDivider(show: Boolean) {
+    if (show) HorizontalDivider(thickness = 1.dp, color = FriendsWireframeStyle.Divider)
+}
+
+@Composable
+private fun Pill(
+    text: String,
+    enabled: Boolean,
+    filled: Boolean,
+    onClick: () -> Unit,
+) {
+    val shape = RoundedCornerShape(FriendsWireframeStyle.PillRadius)
+    Box(
+        modifier =
+            Modifier
+                .alpha(if (enabled) 1f else 0.5f)
+                .clip(shape)
+                .background(if (filled) FriendsWireframeStyle.Accent else FriendsWireframeStyle.Background)
+                .then(if (filled) Modifier else Modifier.border(BorderStroke(1.dp, FriendsWireframeStyle.Border), shape))
+                .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+                .padding(horizontal = FriendsWireframeStyle.PillPaddingH, vertical = FriendsWireframeStyle.PillPaddingV),
     ) {
-        Avatar()
-        Column(modifier = Modifier.weight(1f).padding(horizontal = 12.dp)) {
-            Text(friend.nickname, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-            Text(
-                text =
-                    if (friend.appointmentCount > 0) {
-                        stringResource(R.string.friends_appointment_count, friend.appointmentCount)
-                    } else {
-                        stringResource(R.string.friends_appointment_none)
-                    },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Box {
-            val moreDescription = stringResource(R.string.friends_more, friend.nickname)
-            TextButton(onClick = { menuOpen = true }, modifier = Modifier.semantics { contentDescription = moreDescription }) {
-                Text("···", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.clearAndSetSemantics {})
-            }
-            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.friends_menu_delete)) },
-                    onClick = {
-                        menuOpen = false
-                        onDelete()
-                    },
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.friends_menu_block)) },
-                    onClick = {
-                        menuOpen = false
-                        onBlock()
-                    },
-                )
+        Text(
+            text,
+            fontSize = FriendsWireframeStyle.PillSize,
+            fontWeight = FontWeight.Medium,
+            color = if (filled) Color.White else FriendsWireframeStyle.Text,
+        )
+    }
+}
+
+@Composable
+private fun RequestRow(
+    request: FriendRequest,
+    enabled: Boolean,
+    showDivider: Boolean,
+    onAccept: () -> Unit,
+    onDecline: () -> Unit,
+) {
+    Column {
+        RowContent(request.nickname, stringResource(R.string.friends_request_subtitle)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(FriendsWireframeStyle.PillGap)) {
+                Pill(stringResource(R.string.friends_accept), enabled = enabled, filled = true, onClick = onAccept)
+                Pill(stringResource(R.string.friends_decline), enabled = enabled, filled = false, onClick = onDecline)
             }
         }
+        RowDivider(showDivider)
+    }
+}
+
+@Composable
+private fun FriendRow(
+    friend: Friend,
+    showDivider: Boolean,
+    onDelete: () -> Unit,
+    onBlock: () -> Unit,
+) {
+    var menuOpen by remember { mutableStateOf(false) }
+    val subtitle =
+        if (friend.appointmentCount > 0) {
+            stringResource(R.string.friends_appointment_count, friend.appointmentCount)
+        } else {
+            stringResource(R.string.friends_appointment_none)
+        }
+    Column {
+        RowContent(friend.nickname, subtitle) {
+            Box {
+                val moreDescription = stringResource(R.string.friends_more, friend.nickname)
+                Box(
+                    modifier =
+                        Modifier
+                            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                            .clickable(role = Role.Button) { menuOpen = true }
+                            .semantics { contentDescription = moreDescription },
+                    contentAlignment = Alignment.CenterEnd,
+                ) {
+                    Text(
+                        "···",
+                        fontSize = FriendsWireframeStyle.MoreSize,
+                        // 와이어프레임 서체의 점 간격에 맞춰 벌려요
+                        letterSpacing = 3.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = FriendsWireframeStyle.Gray,
+                        modifier = Modifier.clearAndSetSemantics {},
+                    )
+                }
+                DropdownMenu(
+                    expanded = menuOpen,
+                    onDismissRequest = { menuOpen = false },
+                    containerColor = FriendsWireframeStyle.Background,
+                ) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.friends_menu_delete), color = FriendsWireframeStyle.Text) },
+                        onClick = {
+                            menuOpen = false
+                            onDelete()
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.friends_menu_block), color = FriendsWireframeStyle.Text) },
+                        onClick = {
+                            menuOpen = false
+                            onBlock()
+                        },
+                    )
+                }
+            }
+        }
+        RowDivider(showDivider)
     }
 }
 
@@ -318,7 +496,8 @@ private fun AddFriendDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.friends_add_dialog_title)) },
+        containerColor = FriendsWireframeStyle.Background,
+        title = { Text(stringResource(R.string.friends_add_dialog_title), color = FriendsWireframeStyle.Text) },
         text = {
             Column {
                 OutlinedTextField(
@@ -326,6 +505,16 @@ private fun AddFriendDialog(
                     onValueChange = onCodeChange,
                     singleLine = true,
                     label = { Text(stringResource(R.string.friends_add_dialog_label)) },
+                    colors =
+                        OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = FriendsWireframeStyle.Text,
+                            unfocusedTextColor = FriendsWireframeStyle.Text,
+                            focusedBorderColor = FriendsWireframeStyle.Text,
+                            unfocusedBorderColor = FriendsWireframeStyle.Border,
+                            focusedLabelColor = FriendsWireframeStyle.Text,
+                            unfocusedLabelColor = FriendsWireframeStyle.Gray,
+                            cursorColor = FriendsWireframeStyle.Text,
+                        ),
                     isError = state.error != null,
                     supportingText = state.error?.let { { Text(stringResource(it.messageRes())) } },
                     modifier = Modifier.fillMaxWidth(),
@@ -333,8 +522,8 @@ private fun AddFriendDialog(
                 if (myFriendCode.isNotEmpty()) {
                     Text(
                         text = stringResource(R.string.friends_add_dialog_my_code, myFriendCode),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = FriendsWireframeStyle.SubtitleSize,
+                        color = FriendsWireframeStyle.Gray,
                         modifier = Modifier.padding(top = 8.dp),
                     )
                 }
@@ -342,10 +531,13 @@ private fun AddFriendDialog(
         },
         confirmButton = {
             TextButton(onClick = onSubmit, enabled = state.code.isNotBlank() && !state.isSubmitting) {
-                Text(stringResource(R.string.friends_add_dialog_submit))
+                Text(
+                    stringResource(R.string.friends_add_dialog_submit),
+                    color = if (state.code.isNotBlank() && !state.isSubmitting) FriendsWireframeStyle.Accent else FriendsWireframeStyle.Gray,
+                )
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.friends_cancel)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.friends_cancel), color = FriendsWireframeStyle.Text) } },
     )
 }
 
@@ -363,16 +555,28 @@ private fun ConfirmDialog(confirm: FriendConfirm, onConfirm: () -> Unit, onDismi
     val isDelete = confirm is FriendConfirm.Delete
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = FriendsWireframeStyle.Background,
         title = {
-            Text(stringResource(if (isDelete) R.string.friends_delete_title else R.string.friends_block_title, name))
+            Text(
+                stringResource(if (isDelete) R.string.friends_delete_title else R.string.friends_block_title, name),
+                color = FriendsWireframeStyle.Text,
+            )
         },
-        text = { Text(stringResource(if (isDelete) R.string.friends_delete_body else R.string.friends_block_body)) },
+        text = {
+            Text(
+                stringResource(if (isDelete) R.string.friends_delete_body else R.string.friends_block_body),
+                color = FriendsWireframeStyle.TextSub,
+            )
+        },
         confirmButton = {
             TextButton(onClick = onConfirm) {
-                Text(stringResource(if (isDelete) R.string.friends_delete_confirm else R.string.friends_block_confirm))
+                Text(
+                    stringResource(if (isDelete) R.string.friends_delete_confirm else R.string.friends_block_confirm),
+                    color = FriendsWireframeStyle.Accent,
+                )
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.friends_cancel)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.friends_cancel), color = FriendsWireframeStyle.Text) } },
     )
 }
 

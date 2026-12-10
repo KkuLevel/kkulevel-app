@@ -40,7 +40,7 @@
 | 9 | appointment → auth | `UserService.findNicknames(userIds)` | 빈 Map |
 | 10 | appointment → scale | `ScaleService.hasScale(userId)` | `true` |
 
-5~7행의 역할 분담은 #20에 따라 확정됐어요. 스케줄러는 feedback에 두므로 이전 제안의 `scheduler(notify) → notify` 행은 쓰지 않아요. 8행은 #71, 스케줄러는 #90으로 dev에 병합됐어요. 9행은 auth에 구현됐고, appointment 쪽 연결은 남아 있어요 (§7). 10행은 dev에 구현돼 있으며 결과 계산 전에 사용해요 (§2).
+5~7행의 역할 분담은 #20에 따라 확정됐어요. 스케줄러는 feedback에 두므로 이전 제안의 `scheduler(notify) → notify` 행은 쓰지 않아요. 8행은 #71, 스케줄러는 #90으로 dev에 병합됐어요. 9행은 auth에 구현됐고, appointment가 참여자 목록과 `other_nicknames`에 써요 (§7, #162). 10행은 dev에 구현돼 있으며 결과 계산 전에 사용해요 (§2).
 
 `scale`과 `notify`는 다른 기능을 호출하지 않아요.
 
@@ -238,13 +238,13 @@ fun findPastAppointments(userId: Long): List<PastAppointment>
     "starts_at": "2026-11-21T11:30:00+09:00",
     "status": "resulted",
     "my_level": 4,
-    "other_nicknames": []
+    "other_nicknames": ["민지", "서연"]
   }
 ]
 ```
 
 - `my_level`은 내 **결과 레벨**(`result_level`)이에요. 선택 레벨이 아니며 결과가 없으면 `null`이에요.
-- `other_nicknames`는 나를 뺀 참여자의 닉네임을 넣을 자리예요. `UserService.findNicknames`(§7)로 채우는 연결은 appointment에서 할 예정이고, 그 전까지는 빈 목록을 돌려줘요.
+- `other_nicknames`는 나를 뺀 참여 중인 사람의 닉네임이에요. 참여한 순서이고, `UserService.findNicknames`(§7)로 채워요. 닉네임을 정하기 전인 사람(01-C 전)은 빠지고, 거절한 사람은 들어가지 않아요 (#162).
 - 다른 참여자의 선택·결과 레벨을 담을 필드는 두지 않아요.
 - 배너 조회는 시작 시각이 지나면 가능해요. 다음 날 10시 기준은 요청 푸시에만 적용해요.
 
@@ -288,7 +288,7 @@ feedback에 둔 스케줄러는 10분마다 아래 순서로 처리해요 (#65·
 fun findNicknames(userIds: Collection<Long>): Map<Long, String>
 ```
 
-- appointment의 초대 미리보기·참여자 목록과 `other_nicknames`를 채울 때 써요. 다른 기능의 users Repository·엔티티를 직접 읽지 않아요.
+- appointment가 약속 응답의 참여자 목록(`participants[].nickname`)과 `other_nicknames`를 채울 때 써요 (#162). 다른 기능의 users Repository·엔티티를 직접 읽지 않아요. 초대 미리보기에는 참여자 목록이 없어서 쓰지 않아요.
 - 결과는 `userId → 닉네임`이에요. 호출하는 쪽이 id로 찾아 써요.
 
 | 경우 | 결과 |
@@ -315,3 +315,4 @@ fun findNicknames(userIds: Collection<Long>): Map<Long, String>
 | 2026-11-29 | #82·#86·#100 dev 반영(#126): close 호출, SCALE_REQUIRED, `max(starts_at, resulted_at)` 범위로 갱신 | 최서준 |
 | 2026-12-01 | #17 확정 반영: SCALE_REQUIRED 차단이 정책서 C-9~C-11로 확정됐다고 표시 | 최서준 |
 | 2026-12-01 | §7 `UserService.findNicknames` 구현: 닉네임 없는 사용자는 빠지고 탈퇴한 사용자는 들어감 | 김준엽 |
+| 2026-12-01 | §5 `other_nicknames`, §7 참여자 목록 닉네임 연결 (#162) | 최서준 |

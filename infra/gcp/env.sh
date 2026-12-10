@@ -56,5 +56,5 @@ retry() {
 }
 
 project_number() {
-  gcloud projects describe "$PROJECT" --project "$PROJECT" --format='value(projectNumber)'
+  gcloud projects describe "$PROJECT" --quiet --project "$PROJECT" --format='value(projectNumber)'
 }

@@ -37,7 +37,7 @@ ATTRIBUTE_MAPPING="google.subject=assertion.sub,attribute.repository=assertion.r
 ATTRIBUTE_CONDITION="assertion.repository_id == '${GITHUB_REPO_ID}' && assertion.repository_owner_id == '${GITHUB_OWNER_ID}' && assertion.repository == '${GITHUB_REPO}' && assertion.ref == '${DEPLOY_REF}' && (assertion.event_name == 'push' || assertion.event_name == 'workflow_dispatch' || assertion.event_name == 'schedule')"
 
 # 1) 풀
-pool_state=$(gcloud iam workload-identity-pools describe "$WIF_POOL" --location global \
+pool_state=$(gcloud iam workload-identity-pools describe "$WIF_POOL" --quiet --location global \
   --project "$PROJECT" --format='value(state)' 2>/dev/null || true)
 case "$pool_state" in
   ACTIVE) log "풀 $WIF_POOL: 이미 있어요" ;;
@@ -53,12 +53,12 @@ case "$pool_state" in
 esac
 
 # 2) 제공자
-provider_state=$(gcloud iam workload-identity-pools providers describe "$WIF_PROVIDER" \
+provider_state=$(gcloud iam workload-identity-pools providers describe "$WIF_PROVIDER" --quiet \
   --workload-identity-pool "$WIF_POOL" --location global \
   --project "$PROJECT" --format='value(state)' 2>/dev/null || true)
 case "$provider_state" in
   ACTIVE)
-    current=$(gcloud iam workload-identity-pools providers describe "$WIF_PROVIDER" \
+    current=$(gcloud iam workload-identity-pools providers describe "$WIF_PROVIDER" --quiet \
       --workload-identity-pool "$WIF_POOL" --location global \
       --project "$PROJECT" --format='value(attributeCondition)')
     if [[ "$current" == "$ATTRIBUTE_CONDITION" ]]; then
@@ -87,7 +87,7 @@ case "$provider_state" in
 esac
 
 # 3) 배포 서비스 계정
-if gcloud iam service-accounts describe "$DEPLOY_SA" --project "$PROJECT" >/dev/null 2>&1; then
+if gcloud iam service-accounts describe "$DEPLOY_SA" --quiet --project "$PROJECT" >/dev/null 2>&1; then
   log "서비스 계정 $DEPLOY_SA: 이미 있어요"
 else
   log "서비스 계정 $DEPLOY_SA: 만들어요"
@@ -105,7 +105,7 @@ retry gcloud iam service-accounts add-iam-policy-binding "$DEPLOY_SA" \
   --project "$PROJECT" >/dev/null
 
 # 5) Artifact Registry 저장소 하나에만 쓰기
-if ! gcloud artifacts repositories describe "$AR_REPO" --location "$REGION" --project "$PROJECT" >/dev/null 2>&1; then
+if ! gcloud artifacts repositories describe "$AR_REPO" --quiet --location "$REGION" --project "$PROJECT" >/dev/null 2>&1; then
   echo "Artifact Registry 저장소 $AR_REPO가 없어요. 10-artifact-registry.sh를 먼저 실행해요." >&2
   exit 1
 fi

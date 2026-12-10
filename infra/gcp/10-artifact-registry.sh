@@ -15,7 +15,7 @@
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
 
-if gcloud artifacts repositories describe "$AR_REPO" --location "$REGION" --project "$PROJECT" >/dev/null 2>&1; then
+if gcloud artifacts repositories describe "$AR_REPO" --quiet --location "$REGION" --project "$PROJECT" >/dev/null 2>&1; then
   log "저장소 $AR_REPO: 이미 있어요"
 else
   log "저장소 $AR_REPO: 만들어요"

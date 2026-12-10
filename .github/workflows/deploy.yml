@@ -4,6 +4,7 @@ name: Deploy
 # 서버 CI(테스트)와 보안 검사(security.yml)가 통과하면 image.yml이 이미지를 한 번 빌드해 Artifact Registry에 올리고 스캔해요.
 # VM은 빌드하지 않고, 스캔한 그 digest를 받아서 Compose로 띄워요.
 # 손으로 실행할 때 digest를 넣으면 빌드 없이 그 이미지를 배포해요 (이전 이미지로 되돌리기).
+# 되돌릴 수 있는 것은 VM의 infra/app-image.history에 있는 digest, 곧 전에 배포에 성공한 이미지뿐이에요.
 on:
   push:
     branches: [dev]
@@ -18,7 +19,7 @@ on:
   workflow_dispatch:
     inputs:
       digest:
-        description: "되돌릴 이미지의 digest (sha256:...). 비우면 dev를 새로 빌드해 배포해요"
+        description: "되돌릴 이미지의 digest (sha256:...). VM의 app-image.history에 있는 것만 돼요. 비우면 dev를 새로 빌드해 배포해요"
         type: string
         default: ""
 
@@ -36,7 +37,9 @@ env:
   AR_IMAGE: us-central1-docker.pkg.dev/kkulevel/kkulevel/app
 
 jobs:
-  # digest를 넣어 되돌릴 때는 검사와 빌드를 건너뛰어요. 그 이미지는 만들 때 이미 검사했어요
+  # digest를 넣어 되돌릴 때는 검사와 빌드를 건너뛰어요.
+  # Artifact Registry에는 스캔이나 health 확인에서 떨어진 이미지도 남아 있어서, deploy job이 그 digest가
+  # VM의 app-image.history(스캔과 배포에 성공한 이미지만 기록)에 있는지 확인하고 없으면 아무것도 바꾸지 않고 실패해요
   ci:
     if: ${{ !inputs.digest }}
     uses: ./.github/workflows/server-ci.yml
@@ -132,7 +135,7 @@ jobs:
             ConnectTimeout 15
           CONFIG
 
-      # VM에서 돌릴 명령을 스크립트 하나로 만들어요. 다음 단계가 /opt/kkulevel/deploy-vm.sh로 보내요.
+      # VM에서 돌릴 명령을 스크립트 하나로 만들어요. Upload VM script 단계가 /opt/kkulevel/deploy-vm.sh로 보내요.
       # 인자: <명령> <이미지@sha256:...>
       - name: Write VM script
         run: |
@@ -156,6 +159,14 @@ jobs:
           host=${image%%/*}
 
           case "$cmd" in
+            # 되돌릴 이미지가 app-image.history에 있는지(전에 배포에 성공했는지) 확인해요. 아무것도 바꾸지 않아요
+            check-history)
+              cd "$INFRA_DIR"
+              [ -f "$HISTORY" ] || die "$INFRA_DIR/$HISTORY가 없어요. 아직 성공한 배포 기록이 없어서 되돌릴 수 없어요"
+              REF="$ref" awk '$2 == ENVIRON["REF"] { found = 1 } END { exit !found }' "$HISTORY" || die "$HISTORY에 없는 이미지예요. 배포에 성공한 적이 있는 digest만 되돌릴 수 있어요: $ref"
+              echo "$HISTORY에 있는 이미지예요: $ref"
+              ;;
+
             # 표준 입력으로 받은 액세스 토큰으로 로그인해 이미지를 받아요.
             # 토큰은 인자나 환경 변수로 받지 않아서 셸 기록과 프로세스 목록에 남지 않아요.
             # 로그인 정보는 임시 폴더에만 쓰고, 끝나면(실패해도) 로그아웃하고 폴더를 지워요. ~/.docker/config.json은 건드리지 않아요
@@ -221,17 +232,29 @@ jobs:
               ;;
 
             *)
-              die "모르는 명령이에요: $cmd (pull, up, running, record 중 하나)"
+              die "모르는 명령이에요: $cmd (check-history, pull, up, running, record 중 하나)"
               ;;
           esac
           VM_SCRIPT
 
-      # VM에 rsync가 없을 수 있어서 tar로 보내요. Dockerfile과 jar는 보내지 않아요.
-      # infra/.env, infra/app-image.history, secrets/는 VM에만 있고 레포에 없어서 덮어쓰지 않아요 (혹시 생겨도 빼고 보내요)
-      - name: Upload infra and VM script
+      # 스크립트만 먼저 보내요. infra/는 아래 확인이 끝난 뒤에 보내요
+      - name: Upload VM script
         run: |
           chmod 755 "$RUNNER_TEMP/deploy-vm.sh"
-          tar -czf - --exclude=infra/.env --exclude=infra/app-image.history infra -C "$RUNNER_TEMP" deploy-vm.sh \
+          tar -czf - -C "$RUNNER_TEMP" deploy-vm.sh | ssh vm 'tar -xzf - -C /opt/kkulevel'
+
+      # 되돌릴 digest가 전에 배포에 성공한 이미지인지 확인해요. 아니면 infra/도 .env도 바꾸지 않고 여기서 끝나요
+      - name: Check rollback image is in history
+        if: ${{ inputs.digest }}
+        run: |
+          # shellcheck disable=SC2029
+          ssh vm bash /opt/kkulevel/deploy-vm.sh check-history "$IMAGE_REF"
+
+      # VM에 rsync가 없을 수 있어서 tar로 보내요. Dockerfile과 jar는 보내지 않아요.
+      # infra/.env, infra/app-image.history, secrets/는 VM에만 있고 레포에 없어서 덮어쓰지 않아요 (혹시 생겨도 빼고 보내요)
+      - name: Upload infra
+        run: |
+          tar -czf - --exclude=infra/.env --exclude=infra/app-image.history infra \
             | ssh vm 'tar -xzf - -C /opt/kkulevel'
 
       # 토큰은 SSH의 표준 입력으로만 넘겨요. 명령줄 인자에 넣지 않아요.

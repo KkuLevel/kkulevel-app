@@ -1,21 +1,11 @@
 name: Deploy
 
-# dev에 server/·infra/ 변경이 들어오면 VM에 배포해요 (infra/README.md).
+# Actions에서 dev로 손으로 실행할 때만 VM에 배포해요. dev에 병합돼도 자동으로 배포하지 않아요 (infra/README.md).
 # 서버 CI(테스트)와 보안 검사(security.yml)가 통과하면 image.yml이 이미지를 한 번 빌드해 Artifact Registry에 올리고 스캔해요.
 # VM은 빌드하지 않고, 스캔한 그 digest를 받아서 Compose로 띄워요.
 # 손으로 실행할 때 digest를 넣으면 빌드 없이 그 이미지를 배포해요 (이전 이미지로 되돌리기).
 # 되돌릴 수 있는 것은 VM의 infra/app-image.history에 있는 digest, 곧 전에 배포에 성공한 이미지뿐이에요.
 on:
-  push:
-    branches: [dev]
-    paths:
-      - "server/**"
-      - "infra/**"
-      - ".github/workflows/deploy.yml"
-      - ".github/workflows/image.yml"
-      - ".github/workflows/server-ci.yml"
-      - ".github/workflows/security.yml"
-      - ".github/actions/trivy/**"
   workflow_dispatch:
     inputs:
       digest:
@@ -186,8 +176,20 @@ jobs:
 
           # 첫 접속이에요. 키를 만들어 OS Login 프로필에 올리고, deploy로 명령이 도는지 확인해요.
           # oslogin_user는 sa_로 시작하고 run_as는 deploy여야 해요. $는 VM에서 풀어요
-          # shellcheck disable=SC2016
-          "$RUNNER_TEMP/bin/vm-ssh" 'echo "vm-ssh: oslogin_user=${SUDO_USER:-unknown} run_as=$(id -un) cwd=$PWD"'
+          # 키를 올리고 1초 뒤의 첫 접속이 Permission denied (publickey)로 끊기고 다시 돌리면 된 적이 있어서
+          # 첫 접속만 10초 간격으로 세 번까지 해요. 확인만 하는 명령이라 다시 해도 VM에 바뀌는 것이 없어요
+          for attempt in 1 2 3; do
+            # shellcheck disable=SC2016
+            if "$RUNNER_TEMP/bin/vm-ssh" 'echo "vm-ssh: oslogin_user=${SUDO_USER:-unknown} run_as=$(id -un) cwd=$PWD"'; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "::error::VM 첫 접속이 세 번 모두 실패했어요"
+              exit 1
+            fi
+            echo "::warning::VM 첫 접속이 실패해서 10초 뒤 다시 해요 ($attempt/3)"
+            sleep 10
+          done
 
       # VM에서 돌릴 명령을 스크립트 하나로 만들어요. Upload VM script 단계가 /opt/kkulevel/deploy-vm.sh로 보내요.
       # 인자: <명령> <이미지@sha256:...>

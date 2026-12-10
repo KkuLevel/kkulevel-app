@@ -1,4 +1,5 @@
-# 배포 이미지. jar는 GitHub Actions에서 `./gradlew bootJar`로 만들어 VM으로 보내요 (VM에서는 Gradle을 돌리지 않아요).
+# 배포 이미지. image.yml이 `./gradlew bootJar`로 jar를 만들고 같은 job에서 이 파일로 이미지를 빌드해 올려요.
+# VM은 빌드하지 않고 올린 이미지를 digest로 받아요 (infra/README.md "배포").
 # 빌드 컨텍스트: server/ (build/libs/app.jar가 있어야 해요)
 
 # 사진 폴더를 nonroot(65532) 소유로 만들어 두는 단계예요. distroless에는 셸이 없어서 여기서 만들어요.

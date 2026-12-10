@@ -1,6 +1,14 @@
 # 배포 (GCP VM, Docker Compose)
 
-`dev`에 `server/`·`infra/` 변경이 병합되면 GitHub Actions(`.github/workflows/deploy.yml`)가 배포해요. 이미지는 Actions에서 한 번만 빌드하고, VM은 스캔한 그 이미지를 digest로 받아서 실행해요.
+배포는 GitHub Actions의 Deploy(`.github/workflows/deploy.yml`)를 손으로 실행할 때만 해요. `dev`에 병합돼도 자동으로 배포하지 않아요. 이미지는 Actions에서 한 번만 빌드하고, VM은 스캔한 그 이미지를 digest로 받아서 실행해요.
+
+```bash
+# Actions 화면에서 Deploy → Run workflow → 브랜치 dev를 골라도 같아요. digest는 비워 둬요
+gh workflow run deploy.yml --ref dev
+```
+
+- `dev`가 아닌 브랜치로 실행하면 배포 job이 돌지 않아요.
+- 실행한 시점의 `dev` 최신 커밋을 배포해요. 서버나 `infra/` 변경을 병합한 뒤 VM에 반영하려면 병합한 사람이 실행해요.
 
 1. 서버 CI(`server-ci.yml`)와 보안 검사(`security.yml`)가 통과해야 다음으로 가요.
 2. `image.yml`이 `./gradlew bootJar`와 `server/Dockerfile`로 이미지를 빌드해 Artifact Registry(`us-central1-docker.pkg.dev/kkulevel/kkulevel/app`)에 올리고, 올린 digest를 Trivy로 스캔해요. High·Critical이 나오면 배포하지 않아요.
@@ -36,7 +44,7 @@ gh workflow run deploy.yml --ref dev -f digest=sha256:<64자>
 ```
 
 - `app-image.history`에 없는 digest를 넣으면 VM의 파일을 바꾸기 전에 실패해요. `dev`가 아닌 브랜치에서 실행하면 배포 job이 돌지 않아요.
-- Artifact Registry는 30일이 지난 이미지를 지우고 최근 10개만 날짜와 상관없이 남겨요 (`gcp/10-artifact-registry.sh`). 기록에 있어도 이미 지워진 이미지는 받지 못해요.
+- Artifact Registry는 30일이 지난 이미지를 지우고, 최근 10개와 `deployed` 태그가 가리키는 이미지만 날짜와 상관없이 남겨요 (`gcp/10-artifact-registry.sh`). 기록에 있어도 이미 지워진 이미지는 받지 못해요.
 
 Actions를 쓸 수 없으면 VM에 남아 있는 바로 앞 이미지로 직접 되돌려요. 배포는 지금 이미지에 `kkulevel-app:current`, 바로 앞에 성공한 이미지에 `kkulevel-app:previous` 태그를 붙여 두고, 이 둘만 VM에 남겨요.
 
@@ -51,7 +59,7 @@ docker compose up -d app
 
 - 이렇게 직접 되돌리면 `app-image.history`와 Artifact Registry의 `deployed` 태그는 바뀌지 않아요. 매일 이미지 스캔은 되돌리기 전 이미지를 계속 스캔하니, Actions를 쓸 수 있게 되면 같은 digest로 2)를 실행해 맞춰요.
 - `infra/`의 Compose 설정과 DB는 되돌리지 않아요. 이미지만 바꿔요. 그 사이에 마이그레이션이 DB 스키마를 바꿨다면 이전 이미지가 스키마 검증에서 실패해 시작하지 못할 수 있으니 `docker compose logs app`을 확인해요.
-- `dev`에 다음 변경이 병합되면 다시 최신 커밋으로 배포돼요. 되돌린 상태를 유지하려면 문제가 된 커밋을 `dev`에서 revert해요.
+- 다음에 Deploy를 digest 없이 실행하면 다시 `dev`의 최신 커밋이 배포돼요. 그 전에 문제가 된 커밋을 `dev`에서 revert해요.
 
 ```
 인터넷 ──443──▶ proxy (Caddy, IP 인증서) ──edge──▶ app (Spring Boot, distroless, nonroot)
@@ -101,7 +109,7 @@ grep '^APP_IMAGE=' .env            # 지금 배포된 이미지 (이미지@sha25
 
 - **위치:** VM의 `/opt/kkulevel/backups/kkulevel-YYYY-MM-DD.dump` (pg_dump custom 형식). 7일치를 남기고 더 오래된 것은 지워요.
 - **시각:** 컨테이너가 뜰 때 오늘 백업이 없으면 바로 하나 만들고, 그 뒤로는 매일 새벽 4시(한국 시간)가 지나면 하나 만들어요.
-- **남는 범위:** 볼륨이 아니라 VM 폴더라서 `docker compose down -v`를 해도 남아요. VM 디스크가 망가지면 같이 사라지니, 데모 전처럼 중요한 때는 내 PC로 받아 둬요.
+- **남는 범위:** 볼륨이 아니라 VM 폴더라서 `docker compose down -v`를 해도 남아요. VM 디스크가 망가지면 같이 사라지지만, 같은 파일을 버킷에도 올려 둬요 (아래 "버킷에 보관").
 - 백업 폴더를 만들기 전에 배포됐으면 컨테이너가 쓰지 못한다고 로그를 남겨요. 위 "처음 한 번"의 3)을 한 뒤 `docker compose restart db-backup`을 해요.
 
 ```bash
@@ -127,6 +135,42 @@ docker compose start app
 
 - 테이블을 지우고 백업 내용으로 다시 만들어요. 테이블 주인(`kkulevel_app`)과 Flyway 기록(`flyway_schema_history`)도 백업대로 돌아와요.
 - 복원한 백업보다 새 마이그레이션이 있으면, 앱이 시작할 때 Flyway가 다시 적용해요.
+
+### 버킷에 보관
+
+`.github/workflows/backup-upload.yml`이 매일 한국 시간 5시 30분에 그날 dump를 `gs://kkulevel-db-backups/kkulevel-YYYY-MM-DD.dump`로 올려요. VM에 접속하지 못해도 여기서 받을 수 있어요.
+
+- **올리는 방법:** deploy.yml처럼 IAP·OS Login으로 VM에 들어가 `sudo cat`으로 읽은 바이트를 러너 디스크에 쓰지 않고 바로 올려요. `github-deploy`는 이 버킷에 새 객체를 만들 수만 있어서 같은 이름을 덮어쓰지 못해요. 같은 날 두 번째 실행은 "이미 있어요"로 끝나요.
+- **실패하는 때:** VM에 그날 파일이 없거나 비어 있으면 실패해요. 어제 파일을 대신 올리지 않아요. 새벽 4시 전에 손으로 돌릴 때는 Actions의 "Backup upload"에서 날짜를 넣어요.
+- **보관 기간:** 버킷이 30일이 지난 객체를 지워요. VM 폴더는 7일치예요.
+- **버킷을 처음 만들 때:** `infra/gcp/40-backup-bucket.sh`를 한 번 실행해요.
+
+**받기.** 객체를 읽으려면 그 버킷의 `roles/storage.objectViewer`(목록과 읽기)가 필요해요. `github-deploy`에는 읽기 권한이 없어서, 받는 사람 계정에 따로 줘요.
+
+```bash
+gcloud storage ls gs://kkulevel-db-backups/ --project kkulevel
+gcloud storage cp gs://kkulevel-db-backups/kkulevel-2026-12-07.dump . --project kkulevel
+pg_restore --list kkulevel-2026-12-07.dump | head   # 목차가 나오면 읽을 수 있는 파일이에요
+```
+
+**버킷에서 받은 파일로 복원.** 위 "복원"과 같고 파일만 다르게 가져와요. 22번은 IAP로만 열려 있어서 `--tunnel-through-iap`로 옮겨요.
+
+```bash
+# 내 PC에서: VM의 내 홈으로 옮겨요
+gcloud compute scp kkulevel-2026-12-07.dump kku-level:~/ --zone us-central1-f --project kkulevel --tunnel-through-iap
+
+# VM에서: OS Login 계정은 deploy가 아니라서 compose 명령은 deploy로 돌려요.
+# 파일은 내 계정이 읽어 표준 입력으로 넘겨요 (deploy는 내 홈을 읽지 못해요)
+DOCKER='sudo -u deploy -H bash -c'
+$DOCKER 'cd /opt/kkulevel/infra && docker compose exec -T postgres pg_restore --list' < ~/kkulevel-2026-12-07.dump | head   # 목차 확인
+$DOCKER 'cd /opt/kkulevel/infra && docker compose stop app'
+$DOCKER 'cd /opt/kkulevel/infra && docker compose exec -T postgres pg_restore -U postgres -d kkulevel --clean --if-exists' < ~/kkulevel-2026-12-07.dump
+$DOCKER 'cd /opt/kkulevel/infra && docker compose start app'
+rm ~/kkulevel-2026-12-07.dump
+```
+
+- 복원 전에 목차가 나오는지 먼저 봐요. 목차가 나오지 않으면 파일이 깨진 것이니 `stop app`을 하지 않아요.
+- 복원 뒤 확인과 주의는 위 "복원"과 같아요.
 
 ## DB 도구로 보기 (DataGrip)
 

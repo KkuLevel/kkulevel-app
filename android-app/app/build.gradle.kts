@@ -61,7 +61,7 @@ android {
             // 운영 주소는 공개 문서에 적지 않아요. 없으면 release 작업이 checkReleaseConfig에서 멈춰요
             buildConfigField("String", "API_BASE_URL", quoted(apiBaseUrl.orEmpty()))
             buildConfigField("boolean", "USE_FAKE_DATA", "false")
-            // 배포용 서명 키를 만들기 전까지 Flutter 앱처럼 debug 키로 서명해요
+            // 배포용 서명 키를 만들기 전까지 debug 키로 서명해요
             signingConfig = signingConfigs.getByName("debug")
         }
     }

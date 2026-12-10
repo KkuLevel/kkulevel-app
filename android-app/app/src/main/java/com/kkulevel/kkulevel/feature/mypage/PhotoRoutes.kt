@@ -1,5 +1,6 @@
 package com.kkulevel.kkulevel.feature.mypage
 
+import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -63,6 +64,16 @@ internal fun PhotoRoutes(
         }
     }
 
+    suspend fun readPhoto(uri: Uri): PhotoFile = try {
+        PhotoFile(encodeKkuPhoto(context.contentResolver, uri))
+    } catch (failure: IOException) {
+        throw KkuApiException("PHOTO_INVALID_FILE", cause = failure)
+    }
+
+    fun deleteCameraFile(uri: Uri) {
+        if (uri.authority == "${context.packageName}.files") context.contentResolver.delete(uri, null, null)
+    }
+
     when (route) {
         KkuRoute.MyPage -> {
             LaunchedEffect(photos, user?.id) { refresh() }
@@ -93,15 +104,28 @@ internal fun PhotoRoutes(
         )
         is KkuRoute.PhotoSource -> KkuPhotoSource(
             onPicked = { uri ->
-                navigator.open(KkuRoute.PhotoRegister(uri.toString(), route.level, route.slot, route.replaceId, route.returnToResult))
+                if (route.replaceId > 0) {
+                    mutate {
+                        try {
+                            photos.replaceFile(route.replaceId, readPhoto(uri))
+                        } finally {
+                            deleteCameraFile(uri)
+                        }
+                        navigator.back()
+                    }
+                } else {
+                    navigator.open(KkuRoute.PhotoRegister(uri.toString(), route.level, route.slot, returnToResult = route.returnToResult))
+                }
             },
             onClose = navigator::back,
+            replacing = route.replaceId > 0,
+            busy = busy,
+            uploadError = error,
         )
         is KkuRoute.PhotoRegister -> {
             LaunchedEffect(photos, route) { if (grouped.isEmpty()) refresh() }
             val onClose = {
-                val uri = route.uri.toUri()
-                if (uri.authority == "${context.packageName}.files") context.contentResolver.delete(uri, null, null)
+                deleteCameraFile(route.uri.toUri())
                 navigator.back()
             }
             BackHandler(enabled = !busy, onBack = onClose)
@@ -109,13 +133,9 @@ internal fun PhotoRoutes(
                 route, visible, images,
                 onSave = { uri, level, slot, replaceId ->
                     mutate {
-                        val jpeg = try {
-                            PhotoFile(encodeKkuPhoto(context.contentResolver, uri))
-                        } catch (failure: IOException) {
-                            throw KkuApiException("PHOTO_INVALID_FILE", cause = failure)
-                        }
+                        val jpeg = readPhoto(uri)
                         val saved = if (replaceId == null) photos.upload(level, jpeg, slot) else photos.replaceFile(replaceId, jpeg)
-                        if (uri.authority == "${context.packageName}.files") context.contentResolver.delete(uri, null, null)
+                        deleteCameraFile(uri)
                         navigator.finishPhotoRegistration(route, saved.level)
                     }
                 },

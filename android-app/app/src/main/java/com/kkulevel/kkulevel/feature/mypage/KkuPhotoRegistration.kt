@@ -37,6 +37,7 @@ import com.kkulevel.kkulevel.navigation.KkuRoute
 import com.kkulevel.kkulevel.core.designsystem.KkuBottomSheet
 import com.kkulevel.kkulevel.core.designsystem.KkuCenteredTextButton
 import com.kkulevel.kkulevel.core.designsystem.KkuLevelSlider
+import com.kkulevel.kkulevel.core.designsystem.KkuLoadingState
 import com.kkulevel.kkulevel.core.designsystem.KkuNavigationIcon
 import com.kkulevel.kkulevel.core.designsystem.KkuPrimaryButton
 import com.kkulevel.kkulevel.core.designsystem.KkuScreenHeader
@@ -49,7 +50,13 @@ import java.io.File
 import java.io.IOException
 
 @Composable
-fun KkuPhotoSource(onPicked: (Uri) -> Unit, onClose: () -> Unit) {
+fun KkuPhotoSource(
+    onPicked: (Uri) -> Unit,
+    onClose: () -> Unit,
+    replacing: Boolean = false,
+    busy: Boolean = false,
+    uploadError: String? = null,
+) {
     val context = LocalContext.current
     var cameraUri by rememberSaveable { mutableStateOf<String?>(null) }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
@@ -63,8 +70,12 @@ fun KkuPhotoSource(onPicked: (Uri) -> Unit, onClose: () -> Unit) {
             if (saved) onPicked(uri) else context.contentResolver.delete(uri, null, null)
         }
     }
+    if (busy) {
+        KkuLoadingState()
+        return
+    }
     KkuBottomSheet(onDismiss = onClose) {
-        Text("사진 추가", style = KkuText.Heading)
+        Text(if (replacing) "사진 교체" else "사진 추가", style = KkuText.Heading)
         KkuSheetAction(
             "카메라로 촬영",
             onClick = {
@@ -97,7 +108,7 @@ fun KkuPhotoSource(onPicked: (Uri) -> Unit, onClose: () -> Unit) {
             onClick = { album.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
             icon = R.drawable.symbol_photo_library_24,
         )
-        error?.let { Text(it, color = KkuColors.Error) }
+        (error ?: uploadError)?.let { Text(it, color = KkuColors.Error) }
         KkuCenteredTextButton("취소", onClose)
     }
 }

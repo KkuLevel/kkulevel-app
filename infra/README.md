@@ -145,6 +145,15 @@ VM은 OS Login을 써요. 프로젝트나 VM 메타데이터에 SSH 키를 등�
 | `sshProjectViewer` (커스텀 역할) | 프로젝트 | `gcloud compute ssh`가 프로젝트 메타데이터를 읽어요 |
 | `roles/iam.serviceAccountUser` | 서비스 계정 `kkulevel-vm` | 서비스 계정이 붙은 VM에 OS Login으로 들어가요 |
 
+이 VM은 게스트 속성이 꺼져 있어서, gcloud가 처음 접속할 때 호스트 키를 확인하지 않고 받아요. 처음 접속하기 전에 배포가 고정해 둔 키(`deploy.yml`의 `VM_HOST_KEY`)를 gcloud의 known_hosts에 넣어 두면 gcloud가 그 키로 확인해요. 레포 루트에서 실행해요.
+
+```bash
+install -m 700 -d ~/.ssh
+printf 'compute.1672730327042121601 %s\n' "$(grep -o 'ssh-ed25519 [^ ]*' .github/workflows/deploy.yml)" >> ~/.ssh/google_compute_known_hosts
+```
+
+이미 접속한 적이 있으면 `ssh-keygen -lF compute.1672730327042121601 -f ~/.ssh/google_compute_known_hosts`로 본 지문이 `grep -o 'ssh-ed25519 [^ ]*' .github/workflows/deploy.yml | ssh-keygen -lf -`와 같은지 봐요. 다르면 그 줄을 지우고 위 명령을 실행해요.
+
 ```bash
 gcloud compute ssh kku-level --zone us-central1-f --project kkulevel --tunnel-through-iap
 ```
@@ -174,10 +183,10 @@ DataGrip은 IAP 터널을 직접 열지 못해요. 내 PC의 2222번 포트에�
 gcloud compute start-iap-tunnel kku-level 22 --local-host-port=localhost:2222 --zone us-central1-f --project kkulevel
 ```
 
-DataGrip의 SSH 사용자 이름은 내 OS Login 사용자 이름이에요.
+DataGrip의 SSH 사용자 이름은 내 OS Login 사용자 이름이에요. VM에 접속해서 봐요.
 
 ```bash
-gcloud compute os-login describe-profile --project kkulevel --format='value(posixAccounts[0].username)'
+gcloud compute ssh kku-level --zone us-central1-f --project kkulevel --tunnel-through-iap --command whoami
 ```
 
 | 탭 | 항목 | 값 |

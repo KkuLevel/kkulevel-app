@@ -18,7 +18,7 @@
 #                                      받는 쪽: 풀 안에서 attribute.repository_id가 이 저장소인 principalSet만 (풀 전체가 아님)
 #   roles/artifactregistry.writer      대상: Artifact Registry 저장소 kkulevel 하나 (프로젝트 전체가 아님)
 #                                      받는 쪽: github-deploy. push와 pull이 모두 돼요.
-#                                      VM은 배포 job이 넘긴 이 계정의 1시간짜리 토큰으로 docker login 해서 받아요.
+#                                      VM은 배포 job이 넘긴 이 계정의 30분짜리 토큰으로 docker login 해서 받아요.
 #
 # 이미 있는 리소스는 만들지 않아요. 제공자가 있으면 조건 문자열 전체를 비교해, 다르면 update-oidc로 아래 값에 맞춰요.
 # 다시 실행해도 결과가 같아요.

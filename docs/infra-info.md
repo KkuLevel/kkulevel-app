@@ -21,7 +21,7 @@
 | 서비스 계정 | `kkulevel-vm@kkulevel.iam.gserviceaccount.com` (역할: `logging.logWriter`, `monitoring.metricWriter` / 범위: `logging-write`, `monitoring-write`) |
 | Shielded VM | Secure Boot, vTPM, 무결성 모니터링 모두 켜짐 |
 | 스냅샷 일정 | `kkulevel-daily`: 매일 18:00 UTC(03:00 KST), 7일 보관, 원본 디스크를 지우면 보관 정책대로 만료 |
-| SSH 접속 | 메타데이터 SSH 키 방식. OS Login은 꺼져 있어요 |
+| SSH 접속 | OS Login(VM 메타데이터 `enable-oslogin=TRUE`), IAP 터널로만 들어가요. 방법은 [`infra/README.md`](../infra/README.md)의 "VM 접속" |
 | 앱 실행 | Docker Compose (`/opt/kkulevel/infra`). 구성과 운영은 [`infra/README.md`](../infra/README.md) |
 
 ### 방화벽 (VPC `default`)
@@ -30,13 +30,14 @@
 |---|---|---|---|
 | `default-allow-http` | tcp:80 | 0.0.0.0/0 | 태그 `http-server` |
 | `default-allow-https` | tcp:443 | 0.0.0.0/0 | 태그 `https-server` |
-| `default-allow-ssh` | tcp:22 | 0.0.0.0/0 | 전체 |
+| `allow-ssh-from-iap` | tcp:22 | 35.235.240.0/20 (IAP) | 전체 |
 | `default-allow-icmp` | icmp | 0.0.0.0/0 | 전체 |
 | `default-allow-internal` | 전체 | 10.128.0.0/9 | 전체 |
 | ~~`default-allow-rdp`~~ | ~~tcp:3389~~ | | **2026-11-17 삭제** |
+| ~~`default-allow-ssh`~~ | ~~tcp:22~~ | ~~0.0.0.0/0~~ | **2026-12-10 삭제** |
 
 - 5432(Postgres) 등 앱 내부 포트는 열지 않아요. Docker가 publish한 포트는 VM 안의 방화벽을 우회하지만, VPC 방화벽은 VM 바깥에 있어서 그대로 막혀요.
-- `default-allow-ssh`는 GitHub 러너의 IP가 정해져 있지 않아서 아직 `0.0.0.0/0`에 열려 있어요. 배포가 IAP 터널로 바뀐 뒤 IAP 대역(`35.235.240.0/20`)만 남겨요 (#244).
+- 22번은 IAP 대역에만 열려 있어요. 배포 job과 사람 모두 IAP 터널로 들어가요 (#244).
 
 ### GCP 설정 스크립트 (`infra/gcp/`)
 
@@ -50,7 +51,7 @@
 | `30-iap-oslogin-firewall.sh` | IAP·OS Login 역할, IAP 대역 22번 규칙, `default-allow-ssh` 삭제 (단계별 하위 명령) | #244 |
 | `40-backup-bucket.sh` | DB 백업 버킷 (30일 뒤 삭제) | #245 |
 
-2026-12-10 기준으로 아직 아무것도 실행하지 않았어요. 실행하면 위 "현재 구성"과 방화벽 표를 같이 고쳐요.
+2026-12-10에 모두 실행했어요. 스크립트를 고쳐 다시 실행하면 위 "현재 구성"과 방화벽 표를 같이 고쳐요.
 
 ## 2. 결정 사항
 
@@ -67,7 +68,7 @@
 ## 3. 작업 방식
 
 - **GCP 설정**(IP, 방화벽, VM 사양, IAM): 콘솔의 **Cloud Shell**이나 내 PC에서 `gcloud`로 실행해요. 새 설정은 `infra/gcp/` 스크립트로 만들고, PR에서 검토한 뒤 실행해요.
-- **VM 안 작업**: 콘솔의 **SSH**로 들어가서 실행해요.
+- **VM 안 작업**: 내 Google 계정의 OS Login으로 IAP 터널을 거쳐 들어가요. 역할과 명령은 [`infra/README.md`](../infra/README.md)의 "VM 접속"에 있어요.
 - VM 안에서는 `gcloud auth login`을 하지 않아요. VM의 서비스 계정은 범위가 좁아서 VM 안의 `gcloud`로는 GCP 리소스를 다룰 수 없어요. 이건 의도한 거예요.
 
 ## 4. 진행 기록
@@ -118,8 +119,8 @@ gcloud compute instances start "$VM" --zone "$ZONE"
 | 3-4 | Docker 로그 순환 (`/etc/docker/daemon.json`) | 완료 |
 | 3-5 | 스왑 | **건너뜀** (이미 2GB) |
 | 3-6 | `deploy` 사용자, `/opt/kkulevel`(750), `/opt/kkulevel/secrets`(700) | 완료. `deploy`로 `hello-world` 실행 확인 |
-| 3-7 | GitHub Actions 배포 키 등록 | 완료. 키는 Mac이 아니라 **VM에서** 만들었고, 개인 키를 GitHub Secret에 넣은 뒤 VM에서 **두 키 파일 모두 삭제함** |
-| 3-8 | `VM_KNOWN_HOSTS` 값 만들기 | 완료 |
+| 3-7 | GitHub Actions 배포 키 등록 | 완료. 키는 Mac이 아니라 **VM에서** 만들었고, 개인 키를 GitHub Secret에 넣은 뒤 VM에서 **두 키 파일 모두 삭제함**. 2026-12-10 배포가 OS Login으로 바뀌어 이 키는 쓰지 않아요 |
+| 3-8 | `VM_KNOWN_HOSTS` 값 만들기 | 완료. 지금은 VM 호스트 키를 `deploy.yml`의 `VM_HOST_KEY`에 고정해요 |
 | 3-9 | 확인 후 재부팅 | 완료. 재부팅 후 메모리 3.8GiB, 디스크 30GB 중 7GB 사용 |
 
 ```bash
@@ -187,27 +188,31 @@ sudo reboot
 
 - `deploy`는 `docker` 그룹이라 sudo 없이 compose를 실행할 수 있어요. `docker` 그룹은 사실상 root 권한과 같다는 점은 트레이드오프로 받아들여요.
 
-### 4단계: GitHub Secrets — 완료
+### 4단계: GitHub Secrets와 변수 — 완료
 
 레포 → Settings → Secrets and variables → Actions
 
-| 이름 | 값 |
-|---|---|
-| `VM_HOST` | 고정 IP 전체 (문서에는 `34.71.*.*`로 가림. Secret에는 실제 값) |
-| `VM_USER` | `deploy` |
-| `VM_SSH_KEY` | Mac의 `~/.ssh/kkulevel_deploy` 내용 (개인 키). 등록한 뒤 Mac에서 지워도 돼요 |
-| `VM_KNOWN_HOSTS` | 3-8 출력 한 줄 (IP를 가리지 않고 그대로) |
+| 이름 | 종류 | 값 |
+|---|---|---|
+| `VM_HOST` | Secret | 고정 IP 전체 (문서에는 `34.71.*.*`로 가림). 배포 뒤 health 확인에 써요 |
+| `VM_USER` | Secret | `deploy`. 지금 워크플로는 쓰지 않아요 |
+| `GCP_WORKLOAD_IDENTITY_PROVIDER` | 변수 | `infra/gcp/20-wif.sh`가 출력한 제공자 이름 |
+| `GCP_SERVICE_ACCOUNT` | 변수 | `github-deploy@kkulevel.iam.gserviceaccount.com` |
+
+- 배포 키 `VM_SSH_KEY`와 호스트 키 `VM_KNOWN_HOSTS` Secret은 배포가 IAP·OS Login으로 바뀐 뒤(#244) 지웠어요.
 
 ### 5단계: Docker Compose로 배포 — 완료
 
-- 배포 job이 Actions에서 jar를 만들어 VM으로 보내고, VM에서 `docker compose up -d --build`로 proxy(Caddy), app, postgres, db-backup을 띄워요. 호스트 키는 `VM_KNOWN_HOSTS`로 고정해요.
+- Actions가 이미지를 한 번 빌드해 Artifact Registry에 올리고 스캔한 뒤, 그 digest를 VM에 배포해요. VM은 이미지를 받아 `docker compose up -d`로 proxy(Caddy), app, postgres, db-backup을 띄우고 빌드는 하지 않아요. 흐름은 [`infra/README.md`](../infra/README.md)의 "배포"에 있어요.
+- 배포 job은 WIF로 `github-deploy` 토큰을 받고 IAP 터널과 OS Login으로 VM에 들어가요. 호스트 키는 `deploy.yml`의 `VM_HOST_KEY`로 고정해요.
 - `/opt/kkulevel/secrets/`의 비밀값 파일과 `infra/.env`는 VM에만 있어요. 만드는 방법은 [`infra/README.md`](../infra/README.md)의 "처음 한 번 VM에서 할 일"에 있어요.
-- 2026-12-06 `dev` 배포가 성공했어요.
+- 2026-12-06 `dev` 배포가 성공했어요(VM에서 빌드하던 방식). 2026-12-10에 지금 방식으로 바꾼 뒤 배포도 성공했어요.
 
 ## 5. 남은 일
 
 - [ ] 기존 배포 계정(`/home/kkulevel`)과 예전 FastAPI 코드, 예전 CI 키 정리
-- [ ] 이미지를 Actions에서 한 번 빌드해 Artifact Registry에 올리고, VM은 받아서 실행만 하기 (#243). `infra/gcp/`의 `00`, `10`, `20` 스크립트를 이때 실행해요
-- [ ] 배포 SSH를 IAP 터널과 OS Login으로 바꾸고 22번 포트를 IAP 대역에만 열기 (#244). `30-iap-oslogin-firewall.sh`를 이때 실행하고, 끝나면 `VM_SSH_KEY`, `VM_KNOWN_HOSTS` Secret을 지워요
-- [ ] DB 백업 dump를 GCS 버킷에도 올리기 (#245). `40-backup-bucket.sh`를 이때 실행해요
+- [x] 이미지를 Actions에서 한 번 빌드해 Artifact Registry에 올리고, VM은 받아서 실행만 하기 (#243)
+- [x] 배포 SSH를 IAP 터널과 OS Login으로 바꾸고 22번 포트를 IAP 대역에만 열기 (#244)
+- [x] DB 백업 dump를 GCS 버킷에도 올리기 (#245)
+- [ ] `10-artifact-registry.sh`를 다시 실행해 `deployed` 태그 이미지를 남기는 정리 규칙 적용 (#253)
 - [ ] 프로젝트가 끝나면 VM 삭제와 고정 IP `kkulevel-ip` 반납 (고정 IP는 쓰지 않고 잡아만 둬도 요금이 나가요). `infra/gcp/`로 만든 리소스는 각 스크립트 맨 위의 되돌리기 명령으로 지워요

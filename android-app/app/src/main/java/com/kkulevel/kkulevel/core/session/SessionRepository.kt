@@ -40,10 +40,10 @@ class SessionRepository(
         }
     }
 
-    private suspend fun begin(signIn: suspend () -> SignInResult): SignedInDestination {
+    private suspend fun begin(signIn: suspend () -> SignInResult): SessionUser {
         val result = kkuApiCall(signIn)
         store.install(result)
         afterSignIn()
-        return signedInDestination(result.user)
+        return result.user
     }
 }

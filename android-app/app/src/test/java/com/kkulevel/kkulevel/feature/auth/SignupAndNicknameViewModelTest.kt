@@ -1,12 +1,16 @@
 package com.kkulevel.kkulevel.feature.auth
 
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertNull
-import kotlin.test.assertTrue
+import com.kkulevel.kkulevel.MainDispatcherRule
+import org.junit.Rule
+import org.junit.Test
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 
 class SignupViewModelTest {
+    @get:Rule val mainDispatcher = MainDispatcherRule()
+
     private val session = FakeAuthSession()
     private val viewModel = SignupViewModel(session)
     private val state get() = viewModel.state.value
@@ -49,6 +53,8 @@ class SignupViewModelTest {
 }
 
 class NicknameViewModelTest {
+    @get:Rule val mainDispatcher = MainDispatcherRule()
+
     private val session = FakeAuthSession()
     private val viewModel = NicknameViewModel(session, FakeInvite())
     private val state get() = viewModel.state.value

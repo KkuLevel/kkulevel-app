@@ -25,6 +25,15 @@ abstract class SharedStateFeedbackRepository : FeedbackRepository {
     override val pending: StateFlow<List<PendingFeedback>?> = state.asStateFlow()
     private val mutex = Mutex()
 
+    override suspend fun clearAccountState() {
+        mutex.withLock {
+            resetAccountData()
+            state.value = null
+        }
+    }
+
+    protected open fun resetAccountData() = Unit
+
     protected abstract suspend fun fetchPending(): List<PendingFeedback>
 
     protected abstract suspend fun submitFeedback(

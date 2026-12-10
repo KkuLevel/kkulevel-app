@@ -46,6 +46,12 @@ class SessionStore(
         active.value = Session(previous.user.copy(nickname = nickname, isNew = false), previous.token, previous.identity)
     }
 
+    internal suspend fun updateUser(expected: Session, user: SessionUser) = mutex.withLock {
+        if (active.value?.identity == expected.identity) {
+            active.value = Session(user, expected.token, expected.identity)
+        }
+    }
+
     internal suspend fun expire(session: Session) = mutex.withLock {
         if (active.value?.identity === session.identity) clear()
     }

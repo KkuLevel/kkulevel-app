@@ -1,12 +1,14 @@
 package com.kkulevel.kkulevel.feature.onboarding
 
+import com.kkulevel.kkulevel.MainDispatcherRule
+import org.junit.Rule
 import com.kkulevel.kkulevel.feature.auth.ApiFailure
 import com.kkulevel.kkulevel.feature.auth.FakeInvite
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertNull
-import kotlin.test.assertTrue
+import org.junit.Test
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 
 private class FakeData : OnboardingData {
     var fetchFailure: Exception? = null
@@ -33,6 +35,8 @@ private class FakeData : OnboardingData {
 }
 
 class OnboardingTest {
+    @get:Rule val mainDispatcher = MainDispatcherRule()
+
     private val data = FakeData()
     private val store = OnboardingStore(data)
 

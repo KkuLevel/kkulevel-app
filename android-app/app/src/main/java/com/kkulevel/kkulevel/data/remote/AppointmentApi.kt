@@ -8,7 +8,7 @@ import com.kkulevel.kkulevel.data.model.InvitePreview
 import com.kkulevel.kkulevel.data.model.JoinAppointmentRequest
 import com.kkulevel.kkulevel.data.model.SubmitLevelRequest
 import com.kkulevel.kkulevel.data.model.UpdateAppointmentRequest
-import com.kkulevel.kkulevel.stub.StubItemsResponse
+import com.kkulevel.kkulevel.core.network.ApiItems
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.PATCH
@@ -19,7 +19,7 @@ import retrofit2.http.Path
 /** 서버 `AppointmentController`와 경로·메서드가 같아요 */
 interface AppointmentApi {
     @GET("appointments")
-    suspend fun list(): StubItemsResponse<AppointmentSummary>
+    suspend fun list(): ApiItems<AppointmentSummary>
 
     @GET("appointments/{id}")
     suspend fun get(

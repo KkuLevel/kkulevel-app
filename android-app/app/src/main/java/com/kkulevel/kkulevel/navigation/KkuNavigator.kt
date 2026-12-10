@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.StateFlow
 
 class KkuNavigator internal constructor(
     private val controller: NavHostController,
-    private val snackbars: SnackbarHostState,
+    internal val snackbars: SnackbarHostState,
 ) {
     fun open(route: KkuRoute) {
         controller.navigate(route) { launchSingleTop = true }
@@ -81,7 +81,7 @@ class KkuNavigator internal constructor(
             result.savedStateHandle[SAVED_PHOTO_LEVEL] = level
             controller.popBackStack<KkuRoute.Result>(inclusive = false)
         } else {
-            controller.popBackStack<KkuRoute.PhotoSource>(inclusive = true)
+            controller.popBackStack<KkuRoute.MyPage>(inclusive = false)
         }
     }
 

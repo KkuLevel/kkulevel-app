@@ -5,7 +5,11 @@
 #   ./30-iap-oslogin-firewall.sh status                     지금 상태만 보여 줘요 (읽기 전용)
 #   ./30-iap-oslogin-firewall.sh grant [user:이메일 ...]     API, 방화벽 규칙, 역할
 #   ./30-iap-oslogin-firewall.sh enable-oslogin             VM에 OS Login 켜기
-#   ./30-iap-oslogin-firewall.sh close-ssh                  0.0.0.0/0의 22번 규칙 지우기
+#   ./30-iap-oslogin-firewall.sh close-ssh [--yes]          0.0.0.0/0의 22번 규칙 지우기 (--yes가 없으면 출력만)
+#
+# 이 설정으로 접속하는 워크플로가 지킬 것:
+#   gcloud compute ssh에 --zone us-central1-f를 꼭 줘요. 없으면 존을 찾으려고 compute.zones.list 같은 권한을 더 요구해요.
+#   --ssh-key-expire-after(예: 30m)를 줘요. 실행마다 새 키가 서비스 계정의 OS Login 프로필에 쌓이지 않게 해요.
 #
 # ── grant ───────────────────────────────────────────────────────────────
 # 켜는 API: iap.googleapis.com
@@ -46,12 +50,16 @@
 #   gcloud compute instances remove-metadata kku-level --zone us-central1-f --keys enable-oslogin --project kkulevel
 #
 # ── close-ssh ───────────────────────────────────────────────────────────
-# 바꾸는 것: 방화벽 규칙 default-allow-ssh(tcp:22, 0.0.0.0/0) 삭제. 지우기 전에 지금 값과 다시 만드는 명령을 출력해요.
-# allow-ssh-from-iap가 없으면 지우지 않아요. 지우면 GitHub 러너가 22번에 바로 붙을 수 없어서,
-# 배포가 IAP 터널로 성공한 뒤에 실행해요.
+# 바꾸는 것: 방화벽 규칙 default-allow-ssh(tcp:22, 0.0.0.0/0) 삭제.
+# --yes가 없으면 지울 규칙의 값과 되돌리는 명령만 출력하고 끝나요(종료 코드 0, 바꾸는 것 없음).
+# 아래 중 하나라도 맞지 않으면 지우지 않고 종료 코드 1로 끝나요:
+#   allow-ssh-from-iap가 켜져 있고, INGRESS, 소스 35.235.240.0/20, tcp:22, 대상 서비스 계정 kkulevel-vm이다
+#   VM 메타데이터에 enable-oslogin=TRUE가 있다
+#   방화벽 규칙 조회가 성공한다 (권한·네트워크 오류를 "규칙 없음"으로 보지 않아요)
+# 지우면 GitHub 러너가 22번에 바로 붙을 수 없어서, 배포가 IAP 터널로 성공한 뒤에 실행해요.
 # 되돌리기 (2026-12-10에 본 값):
 #   gcloud compute firewall-rules create default-allow-ssh --network default --direction INGRESS --priority 65534 \
-#     --action allow --rules tcp:22 --source-ranges 0.0.0.0/0 --project kkulevel
+#     --action allow --rules tcp:22 --source-ranges 0.0.0.0/0 --description "Allow SSH from anywhere" --project kkulevel
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
 
@@ -67,8 +75,15 @@ instance_metadata() {
     | awk -F'\t' -v key="$1" '$1 == key { print $2 }'
 }
 
+# 규칙이 있으면 0, 없으면 1. 조회 자체가 실패하면(권한, 네트워크) "없음"으로 보지 않고 스크립트를 끝내요
 firewall_exists() {
-  gcloud compute firewall-rules describe "$1" --project "$PROJECT" >/dev/null 2>&1
+  local found
+  if ! found=$(gcloud compute firewall-rules list --project "$PROJECT" \
+      --filter="name=$1" --format='value(name)'); then
+    echo "방화벽 규칙 $1을 조회하지 못했어요. 권한과 네트워크를 확인해요." >&2
+    exit 1
+  fi
+  [[ "$found" == "$1" ]]
 }
 
 cmd_status() {
@@ -180,28 +195,60 @@ cmd_enable_oslogin() {
 }
 
 cmd_close_ssh() {
+  local confirm=${1:-}
+  if [[ -n "$confirm" && "$confirm" != "--yes" ]]; then
+    usage
+  fi
+
+  # 1) IAP 규칙이 기대한 값인지
   if ! firewall_exists "$IAP_SSH_RULE"; then
     echo "$IAP_SSH_RULE 규칙이 없어요. grant를 먼저 실행해요. $OLD_SSH_RULE는 지우지 않았어요." >&2
     exit 1
   fi
+  local iap_vals want_vals
+  iap_vals=$(gcloud compute firewall-rules describe "$IAP_SSH_RULE" --project "$PROJECT" \
+    --format='value(direction,sourceRanges.list(),allowed[].map().firewall_rule().list(),targetServiceAccounts.list(),disabled)')
+  want_vals=$(printf '%s\t%s\t%s\t%s\t%s' INGRESS "$IAP_RANGE" tcp:22 "$VM_SA" False)
+  if [[ "$iap_vals" != "$want_vals" ]]; then
+    echo "$IAP_SSH_RULE 값이 기대와 달라요. $OLD_SSH_RULE는 지우지 않았어요." >&2
+    echo "  기대(방향, 소스, 허용, 대상 서비스 계정, 꺼짐): $want_vals" >&2
+    echo "  지금:                                         $iap_vals" >&2
+    exit 1
+  fi
+  log "$IAP_SSH_RULE: $iap_vals"
+
+  # 2) OS Login이 켜져 있는지
+  local oslogin
+  oslogin=$(instance_metadata enable-oslogin)
+  if [[ "$(printf '%s' "$oslogin" | tr '[:lower:]' '[:upper:]')" != "TRUE" ]]; then
+    echo "VM $VM의 enable-oslogin이 TRUE가 아니에요 (지금: ${oslogin:-없음}). enable-oslogin을 먼저 실행해요. $OLD_SSH_RULE는 지우지 않았어요." >&2
+    exit 1
+  fi
+  log "VM $VM: enable-oslogin=$oslogin"
+
+  # 3) 지울 규칙
   if ! firewall_exists "$OLD_SSH_RULE"; then
     log "방화벽 규칙 $OLD_SSH_RULE: 이미 없어요"
     return
   fi
 
-  log "지우기 전 $OLD_SSH_RULE 값"
+  log "지울 규칙 $OLD_SSH_RULE의 지금 값"
   gcloud compute firewall-rules describe "$OLD_SSH_RULE" --project "$PROJECT"
 
-  local network direction priority sources rules tags
-  IFS=$'\t' read -r network direction priority sources rules tags < <(
-    gcloud compute firewall-rules describe "$OLD_SSH_RULE" --project "$PROJECT" \
-      --format='value(network.basename(),direction,priority,sourceRanges.list(),allowed[].map().firewall_rule().list(),targetTags.list())'
-  )
+  local vals description network direction priority sources rules tags
+  vals=$(gcloud compute firewall-rules describe "$OLD_SSH_RULE" --project "$PROJECT" \
+    --format='value(network.basename(),direction,priority,sourceRanges.list(),allowed[].map().firewall_rule().list(),targetTags.list())')
+  IFS=$'\t' read -r network direction priority sources rules tags <<<"$vals"
+  description=$(gcloud compute firewall-rules describe "$OLD_SSH_RULE" --project "$PROJECT" --format='value(description)')
   log "다시 만들려면:"
-  printf '  gcloud compute firewall-rules create %s --network %s --direction %s --priority %s --action allow --rules %s --source-ranges %s%s --project %s\n' \
+  printf '  gcloud compute firewall-rules create %s --network %s --direction %s --priority %s --action allow --rules %s --source-ranges %s%s --description %q --project %s\n' \
     "$OLD_SSH_RULE" "$network" "$direction" "$priority" "$rules" "$sources" \
-    "${tags:+ --target-tags $tags}" "$PROJECT"
+    "${tags:+ --target-tags $tags}" "$description" "$PROJECT"
 
+  if [[ "$confirm" != "--yes" ]]; then
+    log "--yes가 없어서 지우지 않았어요. 지우려면: $0 close-ssh --yes"
+    return
+  fi
   log "방화벽 규칙 $OLD_SSH_RULE: 지워요"
   gcloud compute firewall-rules delete "$OLD_SSH_RULE" --project "$PROJECT" --quiet
 }
@@ -213,6 +260,6 @@ case "$sub" in
   status) cmd_status ;;
   grant) cmd_grant "$@" ;;
   enable-oslogin) cmd_enable_oslogin ;;
-  close-ssh) cmd_close_ssh ;;
+  close-ssh) cmd_close_ssh "$@" ;;
   *) usage ;;
 esac

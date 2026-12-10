@@ -1,0 +1,16 @@
+# Gradle·Android Studio
+.gradle/
+.kotlin/
+build/
+.idea/
+*.iml
+captures/
+.externalNativeBuild/
+.cxx/
+
+# SDK 경로와 키 값 (README의 "키 넣기")
+local.properties
+
+# 서명 키
+*.keystore
+*.jks

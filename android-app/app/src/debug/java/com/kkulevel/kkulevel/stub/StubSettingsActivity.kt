@@ -2,7 +2,10 @@
 package com.kkulevel.kkulevel.stub
 
 import android.os.Bundle
+import android.graphics.Color
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
@@ -15,9 +18,11 @@ import dagger.hilt.android.AndroidEntryPoint
 class StubSettingsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // 흰 배경에 어두운 상태바 아이콘
+        enableEdgeToEdge(statusBarStyle = SystemBarStyle.light(Color.WHITE, Color.WHITE))
         setContent {
             MaterialTheme {
-                Surface(Modifier.fillMaxSize()) { StubSettingsNavGraph() }
+                Surface(Modifier.fillMaxSize(), color = androidx.compose.ui.graphics.Color.White) { StubSettingsNavGraph() }
             }
         }
     }

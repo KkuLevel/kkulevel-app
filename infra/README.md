@@ -151,17 +151,17 @@ pg_restore --list kkulevel-2026-12-07.dump | head   # 목차가 나오면 읽을
 # 내 PC에서: VM의 내 홈으로 옮겨요
 gcloud compute scp kkulevel-2026-12-07.dump kku-level:~/ --zone us-central1-f --project kkulevel --tunnel-through-iap
 
-# VM에서: 목차를 먼저 확인하고 복원해요
-pg_restore --list ~/kkulevel-2026-12-07.dump | head
-cd /opt/kkulevel/infra
-docker compose stop app
-cat ~/kkulevel-2026-12-07.dump \
-  | docker compose exec -T postgres pg_restore -U postgres -d kkulevel --clean --if-exists
-docker compose start app
+# VM에서: OS Login 계정은 deploy가 아니라서 compose 명령은 deploy로 돌려요.
+# 파일은 내 계정이 읽어 표준 입력으로 넘겨요 (deploy는 내 홈을 읽지 못해요)
+DOCKER='sudo -u deploy -H bash -c'
+$DOCKER 'cd /opt/kkulevel/infra && docker compose exec -T postgres pg_restore --list' < ~/kkulevel-2026-12-07.dump | head   # 목차 확인
+$DOCKER 'cd /opt/kkulevel/infra && docker compose stop app'
+$DOCKER 'cd /opt/kkulevel/infra && docker compose exec -T postgres pg_restore -U postgres -d kkulevel --clean --if-exists' < ~/kkulevel-2026-12-07.dump
+$DOCKER 'cd /opt/kkulevel/infra && docker compose start app'
 rm ~/kkulevel-2026-12-07.dump
 ```
 
-- VM에 `pg_restore`가 없으면 목차 확인은 `docker compose exec -T postgres pg_restore --list < ~/kkulevel-2026-12-07.dump`로 해요.
+- 복원 전에 목차가 나오는지 먼저 봐요. 목차가 나오지 않으면 파일이 깨진 것이니 `stop app`을 하지 않아요.
 - 복원 뒤 확인과 주의는 위 "복원"과 같아요.
 
 ## DB 도구로 보기 (DataGrip)

@@ -1,0 +1,49 @@
+name: Infra CI
+
+# infra/를 고친 PR에서 docker-compose.yml과 Caddyfile의 문법을 검사해요.
+# Server CI는 server/만 보므로 infra/만 고친 PR은 dev 배포에서야 오류가 드러났어요.
+on:
+  pull_request:
+    paths:
+      - "infra/**"
+      - ".github/workflows/infra-ci.yml"
+
+permissions:
+  contents: read
+
+env:
+  # CI에는 VM의 .env와 비밀값이 없어서 가짜 값으로 채워요. compose에 필수 변수(${VAR:?})가 늘면 여기에 한 줄 더해요.
+  PUBLIC_IP: 203.0.113.10
+  KAKAO_CLIENT_IDS: ci-kakao
+  GOOGLE_CLIENT_IDS: ci-google
+  APP_IMAGE: kkulevel-app:ci
+
+jobs:
+  infra-ci:
+    name: infra-ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      # compose의 secrets와 볼륨이 VM 경로를 가리켜요. 빈 파일로 대신해요
+      - name: VM 경로와 빈 비밀값 파일 만들기
+        run: |
+          sudo install -d -o "$(id -u)" -g "$(id -g)" /opt/kkulevel/secrets /opt/kkulevel/backups
+          touch /opt/kkulevel/secrets/postgres_password /opt/kkulevel/secrets/db_app_password /opt/kkulevel/secrets/fcm-service-account.json
+
+      # 가짜 값이 로그에 나오지 않게 결과는 출력하지 않아요
+      - name: docker compose config
+        working-directory: infra
+        run: docker compose config --quiet
+
+      # Caddy 이미지는 compose의 proxy와 같은 것을 써요
+      - name: caddy validate
+        working-directory: infra
+        run: |
+          caddy_image=$(docker compose config --format json | jq -r '.services.proxy.image')
+          echo "Caddy 이미지: $caddy_image"
+          docker run --rm -e PUBLIC_IP -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" "$caddy_image" \
+            caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile

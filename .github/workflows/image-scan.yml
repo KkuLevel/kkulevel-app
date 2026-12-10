@@ -19,7 +19,9 @@ concurrency:
 jobs:
   scan:
     runs-on: ubuntu-latest
-    # Actions 무료 분량(월 2,000분)을 아끼려고 테스트 없이 jar만 만들어요
+    # Actions 무료 분량(월 2,000분)을 아끼려고 테스트 없이 jar만 만들어요.
+    # job이 시간 초과로 끝나면 결과가 cancelled라 Issue를 열지 못해요. 그래서 빌드(4분)와 Trivy(4분)에
+    # 각각 더 짧은 제한을 둬서, 오래 걸리면 job 시간 초과 전에 failure로 끝나게 해요
     timeout-minutes: 10
     permissions:
       contents: read
@@ -37,6 +39,7 @@ jobs:
 
       - name: Build image
         working-directory: server
+        timeout-minutes: 4
         run: |
           ./gradlew bootJar
           docker build -t kkulevel-app:scan .
@@ -47,6 +50,7 @@ jobs:
         with:
           scan-type: image
           target: kkulevel-app:scan
+          timeout: 4m
 
       # 스캔이 실패해도 Issue를 열 수 있게 나온 CVE ID를 넘겨요
       - name: Collect vulnerability IDs
@@ -63,7 +67,8 @@ jobs:
 
   open-issue:
     needs: scan
-    # 스캔이 실패했을 때만, dev에서 돈 매일 실행과 수동 실행에서만 Issue를 열어요
+    # 스캔이 실패했을 때만, dev에서 돈 매일 실행과 수동 실행에서만 Issue를 열어요.
+    # cancelled는 손으로 취소한 실행과 구별할 수 없어서 넣지 않아요
     if: >-
       ${{ always() && needs.scan.result == 'failure'
       && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')

@@ -9,6 +9,10 @@ inputs:
   target:
     description: "image면 이미지 이름, config면 워크스페이스 기준 경로"
     required: true
+  timeout:
+    description: "image 스캔의 Trivy 시간 제한. 부르는 job의 timeout-minutes보다 짧게 둬요"
+    required: false
+    default: 15m
 
 outputs:
   report:
@@ -24,6 +28,7 @@ runs:
         TRIVY_IMAGE: aquasec/trivy:0.67.2@sha256:e2b22eac59c02003d8749f5b8d9bd073b62e30fefaef5b7c8371204e0a4b0c08
         SCAN_TYPE: ${{ inputs.scan-type }}
         TARGET: ${{ inputs.target }}
+        SCAN_TIMEOUT: ${{ inputs.timeout }}
       run: |
         set +e -o pipefail
         report="$RUNNER_TEMP/trivy-$SCAN_TYPE.json"
@@ -35,7 +40,7 @@ runs:
             # 고친 버전이 나온 취약점만 봐요
             scanners=vuln,secret
             docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY_IMAGE" \
-              image "${common[@]}" --timeout 15m --ignore-unfixed -- "$TARGET" > "$report"
+              image "${common[@]}" --timeout "$SCAN_TIMEOUT" --ignore-unfixed -- "$TARGET" > "$report"
             ;;
           config)
             # 컨테이너를 러너 계정으로 돌려서 체크아웃 폴더 소유자 문제를 피해요

@@ -38,6 +38,6 @@ data class PendingFeedbackResponse(
     val status: String,
     @field:Schema(description = "내 결과 레벨(1~5). 레벨을 내지 않아 결과가 없으면 null", example = "4", nullable = true)
     val myLevel: Int?,
-    @field:Schema(description = "나를 뺀 참여자 닉네임. users 테이블이 생기기 전까지 빈 목록이에요")
+    @field:Schema(description = "나를 뺀 참여자 닉네임, 참여한 순서예요. 닉네임을 정하기 전인 사람은 빠져요")
     val otherNicknames: List<String>,
 )

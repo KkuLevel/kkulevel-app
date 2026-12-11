@@ -16,6 +16,7 @@ import com.kkulevel.appointment.dto.InvitePreviewResponse
 import com.kkulevel.appointment.dto.ParticipantResponse
 import com.kkulevel.appointment.dto.PastAppointment
 import com.kkulevel.appointment.dto.UpdateAppointmentRequest
+import com.kkulevel.auth.service.UserService
 import com.kkulevel.common.error.ApiException
 import com.kkulevel.common.error.ErrorCode
 import com.kkulevel.notify.dto.NotificationContent
@@ -42,6 +43,7 @@ class AppointmentService(
     private val participantRepository: AppointmentParticipantRepository,
     private val scaleService: ScaleService,
     private val notifyService: NotifyService,
+    private val userService: UserService,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -283,22 +285,32 @@ class AppointmentService(
         if (mine.isEmpty()) return emptyList()
 
         val myByAppointment = mine.associateBy { it.appointmentId }
-        return appointmentRepository
-            .findAllByIdInAndStatusInAndStartsAtBeforeOrderByStartsAtDescIdDesc(
+        val appointments =
+            appointmentRepository.findAllByIdInAndStatusInAndStartsAtBeforeOrderByStartsAtDescIdDesc(
                 myByAppointment.keys,
                 RESULTED_STATUSES,
                 OffsetDateTime.now(),
-            ).map {
-                PastAppointment(
-                    appointmentId = it.id,
-                    title = it.title,
-                    startsAt = it.startsAt,
-                    status = it.status,
-                    myLevel = myByAppointment.getValue(it.id).resultLevel,
-                    // TODO(api): users 테이블이 생기면 UserService.findNicknames로 나를 뺀 참여자 닉네임을 채워요 (#20)
-                    otherNicknames = emptyList(),
-                )
-            }
+            )
+        if (appointments.isEmpty()) return emptyList()
+
+        // 나를 뺀 참여자를 약속마다 참여한 순서로 모아 두고, 닉네임은 한 번에 받아요 (#162)
+        val othersByAppointment =
+            participantRepository
+                .findAllByAppointmentIdInAndStatus(appointments.map { it.id }, ParticipantStatus.JOINED)
+                .filter { it.userId != userId }
+                .sortedWith(compareBy({ it.joinedAt }, { it.id }))
+                .groupBy { it.appointmentId }
+        val nicknames = userService.findNicknames(othersByAppointment.values.flatten().map { it.userId })
+        return appointments.map {
+            PastAppointment(
+                appointmentId = it.id,
+                title = it.title,
+                startsAt = it.startsAt,
+                status = it.status,
+                myLevel = myByAppointment.getValue(it.id).resultLevel,
+                otherNicknames = othersByAppointment[it.id].orEmpty().mapNotNull { other -> nicknames[other.userId] },
+            )
+        }
     }
 
     /**
@@ -370,6 +382,7 @@ class AppointmentService(
         joined: List<AppointmentParticipant> = findJoined(appointment.id),
     ): AppointmentResponse {
         val me = joined.firstOrNull { it.userId == userId }
+        val nicknames = userService.findNicknames(joined.map { it.userId })
         return AppointmentResponse(
             id = appointment.id,
             title = appointment.title,
@@ -387,6 +400,7 @@ class AppointmentService(
                         isMe = it.userId == userId,
                         isCreator = appointment.isCreatedBy(it.userId),
                         submitted = it.isSubmitted(),
+                        nickname = nicknames[it.userId],
                     )
                 },
         )

@@ -10,7 +10,7 @@
 |---|---|---|
 | 내 PC | [`server/compose.local.yml`](../compose.local.yml) | 아래 "내 PC" |
 | 테스트 | `src/test/kotlin/.../TestcontainersConfiguration.kt` | `./gradlew check`가 알아서 띄워요 |
-| VM | [`infra/docker-compose.yml`](../../infra/docker-compose.yml)의 `postgres` | `dev`에 병합되면 배포 워크플로가 띄워요 |
+| VM | [`infra/docker-compose.yml`](../../infra/docker-compose.yml)의 `postgres` | Actions에서 배포 워크플로를 실행하면 띄워요 |
 
 - 테이블을 SQL로 직접 만들거나 고치지 않아요. 스키마는 마이그레이션으로만 바꿔요 (서버 컨벤션 §6). 직접 고치면 다른 사람 DB, 테스트, VM과 달라져요.
 - DB 이미지나 버전을 바꾸려면 세 파일을 같이 바꾸는 PR을 올려요. VM은 digest까지 고정해서 Dependabot이 올려 줘요.
@@ -78,4 +78,4 @@ docker compose -f compose.local.yml up -d   # PostgreSQL (127.0.0.1:5432, 볼륨
 - 앱은 superuser가 아닌 `kkulevel_app` 계정으로 붙어요. 빈 볼륨으로 처음 뜰 때 [`infra/postgres/init/01-create-app-user.sql`](../../infra/postgres/init/01-create-app-user.sql)이 이 계정과 `kkulevel` DB를 만들어요. 테이블은 앱이 시작할 때 이 계정으로 Flyway가 만들어서, 테이블 주인도 이 계정이에요.
 - 비밀번호는 VM의 `/opt/kkulevel/secrets/` 파일로 받아요 (compose `secrets`). 레포와 이미지에는 들어가지 않아요.
 - 데이터는 이름 있는 볼륨(`pgdata`)에 있어서 컨테이너를 다시 만들어도 남아요. 볼륨을 지우면(`down -v`) 운영 데이터가 모두 사라지니 VM에서는 쓰지 않아요.
-- `dev`에 병합되면 배포 때 새 마이그레이션이 적용돼요. 번호가 더 큰 마이그레이션이 이미 적용됐으면 작은 번호는 적용되지 않고 배포가 실패해요 (위 "테이블과 마이그레이션").
+- `dev`에 병합한 뒤 배포 워크플로를 실행하면 새 마이그레이션이 적용돼요. 번호가 더 큰 마이그레이션이 이미 적용됐으면 작은 번호는 적용되지 않고 배포가 실패해요 (위 "테이블과 마이그레이션").

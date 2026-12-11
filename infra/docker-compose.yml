@@ -1,4 +1,4 @@
-# VM 배포용 Compose (/opt/kkulevel/infra). 실행: docker compose up -d --build
+# VM 배포용 Compose (/opt/kkulevel/infra). 실행: docker compose up -d
 # - 밖으로 여는 포트는 proxy의 80(→ 443 리다이렉트)과 443뿐이에요. app·postgres 포트는 열지 않아요.
 # - 비밀값은 /opt/kkulevel/secrets/의 파일로 받아요 (compose secrets). 레포와 이미지에는 들어가지 않아요.
 # - 공개해도 되는 값(PUBLIC_IP, 소셜 로그인 client id)은 같은 폴더의 .env에 둬요 (infra/env.example 참고).
@@ -27,9 +27,9 @@ services:
     mem_limit: 256m
 
   app:
-    build:
-      context: ../server
-    image: kkulevel-app:latest
+    # VM에서 빌드하지 않아요. Actions가 Artifact Registry에 올리고 스캔한 이미지를 digest로 받아요.
+    # APP_IMAGE(이미지@sha256:...)는 배포가 .env에 써요 (README "배포")
+    image: ${APP_IMAGE:?infra/.env에 APP_IMAGE가 없어요. 배포(deploy.yml)가 써 넣어요}
     restart: unless-stopped
     environment:
       SPRING_PROFILES_ACTIVE: prod

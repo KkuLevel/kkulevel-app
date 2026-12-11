@@ -17,7 +17,6 @@ env:
   GITLEAKS_IMAGE: ghcr.io/gitleaks/gitleaks:v8.30.0@sha256:691af3c7c5a48b16f187ce3446d5f194838f91238f27270ed36eef6359a574d9
   OSV_IMAGE: ghcr.io/google/osv-scanner:v2.3.0@sha256:6421cdd773a54fad5fd991895b4f3840beba55a2f30a8182185919e13979a2c8
   SEMGREP_IMAGE: semgrep/semgrep:1.140.0@sha256:4372a1de903521f9f10f877b6caf15d150d17e1ca592582682c8d02b77cbd4f6
-  TRIVY_IMAGE: aquasec/trivy:0.67.2@sha256:e2b22eac59c02003d8749f5b8d9bd073b62e30fefaef5b7c8371204e0a4b0c08
   ACTIONLINT_IMAGE: rhysd/actionlint:1.7.8@sha256:96d4a8c87dbbfb3bdd324f8fdc285fc3df5261e2decc619a4dd7e8ee52bbfd46
 
 jobs:
@@ -52,7 +51,7 @@ jobs:
       - name: osv-scanner (의존성 취약점)
         if: ${{ !cancelled() }}
         run: |
-          lockfiles=(--lockfile /repo/server/gradle.lockfile --lockfile /repo/app/pubspec.lock)
+          lockfiles=(--lockfile /repo/server/gradle.lockfile --lockfile /repo/android-app/app/gradle.lockfile --lockfile /repo/app/pubspec.lock)
           echo "### osv-scanner" >> "$GITHUB_STEP_SUMMARY"
           docker run --rm --user "$RUN_AS" -v "$PWD:/repo:ro" "$OSV_IMAGE" \
             scan source --format markdown "${lockfiles[@]}" >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
@@ -82,19 +81,13 @@ jobs:
           echo '```' >> "$GITHUB_STEP_SUMMARY"
           exit $status
 
+      # Trivy 버전은 .github/actions/trivy/action.yml에서 정해요
       - name: Trivy config (Dockerfile 등 설정)
         if: ${{ !cancelled() }}
-        run: |
-          set +e -o pipefail
-          {
-            echo "### Trivy config"
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-          docker run --rm --user "$RUN_AS" -e HOME=/tmp -v "$PWD:/repo:ro" -w /repo "$TRIVY_IMAGE" \
-            config --cache-dir /tmp/trivy --quiet --severity HIGH,CRITICAL --exit-code 1 . 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
-          status=$?
-          echo '```' >> "$GITHUB_STEP_SUMMARY"
-          exit $status
+        uses: ./.github/actions/trivy
+        with:
+          scan-type: config
+          target: .
 
       - name: actionlint (워크플로)
         if: ${{ !cancelled() }}

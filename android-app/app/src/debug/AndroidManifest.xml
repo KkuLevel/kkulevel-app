@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- debug 빌드만 http 주소(에뮬레이터의 http://10.0.2.2:8080)로 통신할 수 있게 해요 -->
+    <application android:usesCleartextTraffic="true" />
+</manifest>

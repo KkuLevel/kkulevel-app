@@ -1,0 +1,100 @@
+# kkulevel android-app
+
+꾸레벨 (KkuLevel) Android 앱이에요. Kotlin과 Jetpack Compose로 만들고, `app/`의 Flutter 앱을 대신하게 돼요.
+
+## 준비
+
+- JDK 17 이상. 빌드에는 JDK 17을 쓰는데, 컴퓨터에 17이 없으면 Gradle이 받아 와요.
+- Android SDK. Android Studio를 설치하면 같이 깔려요. 처음 빌드할 때 필요한 플랫폼(Android 37)이 없으면 Android Studio의 SDK Manager에서 받아요.
+- Gradle은 따로 설치하지 않아요. 폴더 안의 `./gradlew`를 써요.
+
+Android Studio에서는 `android-app/` 폴더를 열면 돼요. 터미널에서 빌드한다면 SDK 위치를 `android-app/local.properties`에 적어요. Android Studio로 한 번 열면 이 줄을 자동으로 만들어 줘요.
+
+```properties
+sdk.dir=/Users/<이름>/Library/Android/sdk
+```
+
+## 빌드하고 실행하기
+
+`android-app/` 폴더에서 실행해요.
+
+```sh
+./gradlew assembleDebug                       # app/build/outputs/apk/debug/app-debug.apk
+./gradlew installDebug                        # 켜 둔 에뮬레이터나 연결한 기기에 설치
+```
+
+설치한 뒤 런처에서 "꾸레벨"을 눌러 열어요. Android Studio에서는 `app` 실행 구성을 고르고 Run을 눌러도 돼요.
+
+## 키 넣기
+
+키 3개를 `android-app/local.properties`에 적어요. 이 파일은 커밋되지 않아요(`.gitignore`). 값은 팀 비밀 공유 채널에서 받아요. 키를 어디서 만들었는지는 [`app/docs/social-login.md`](../app/docs/social-login.md)에 있어요.
+
+```properties
+API_BASE_URL=http://10.0.2.2:8080
+KAKAO_NATIVE_APP_KEY=<카카오 네이티브 앱 키>
+GOOGLE_SERVER_CLIENT_ID=<구글 웹 클라이언트 ID>
+```
+
+| 키 | 쓰는 곳 | 없으면 |
+|---|---|---|
+| `API_BASE_URL` | 서버 주소 (`BuildConfig.API_BASE_URL`) | debug는 `http://10.0.2.2:8080`(에뮬레이터에서 내 PC의 서버). release는 빌드가 멈춰요 |
+| `KAKAO_NATIVE_APP_KEY` | 카카오 SDK 초기화, 로그인 뒤 돌아오는 주소 `kakao<키>://oauth` | 빌드는 돼요. 카카오 로그인만 못 써요 (매니페스트에는 `kakaodisabled`) |
+| `GOOGLE_SERVER_CLIENT_ID` | 구글 로그인 ID Token을 받을 서버 클라이언트 ID | 빌드는 돼요. 구글 로그인만 못 써요 (빈 문자열) |
+
+`local.properties` 대신 Gradle 속성(`./gradlew assembleDebug -PAPI_BASE_URL=...`)이나 같은 이름의 환경 변수로 넣어도 돼요. 셋 다 있으면 `local.properties`가 먼저예요.
+
+- debug 빌드는 http 주소로도 통신할 수 있어요. release 빌드는 https만 돼요.
+- debug 빌드는 `BuildConfig.USE_FAKE_DATA`가 `true`라서 서버 없이 가짜 데이터로 화면을 볼 수 있어요 (#191).
+- debug도 패키지 이름이 `com.kkulevel.kkulevel`이에요. Firebase, 구글 OAuth, 카카오에 이 이름으로 등록돼 있어서 바꾸지 않아요.
+
+### release 빌드
+
+운영 서버 주소는 레포에 적지 않아요. release를 빌드하려면 `local.properties`에 `API_BASE_URL=<운영 서버 주소>`를 꼭 넣어요. 없으면 아래 오류로 멈춰요. debug 빌드, `lint`, `testDebugUnitTest`에는 영향이 없어요. `./gradlew build`는 release도 같이 빌드해서 멈춰요.
+
+```text
+release 빌드에는 API_BASE_URL이 필요해요. android-app/local.properties에 API_BASE_URL=<운영 서버 주소>를 넣어 주세요
+```
+
+```sh
+./gradlew assembleRelease
+```
+
+release도 지금은 debug 키로 서명해요. 배포용 서명 키는 나중에 따로 정해요.
+
+## PR 올리기 전에
+
+```sh
+./gradlew lint testDebugUnitTest assembleDebug
+```
+
+`:app:kspDebugKotlin`이 `Number of loaded files in snapshots differs`로 실패하면 `./gradlew clean`을 한 뒤 다시 돌려요.
+
+## 의존성 바꾸기 (lockfile)
+
+라이브러리 버전은 `gradle/libs.versions.toml`에서 관리해요. 앱에 들어가는 의존성(compile·runtime classpath) 버전을 `app/gradle.lockfile`에 고정해 두고, CI의 osv-scanner가 이 파일로 취약점을 찾아요. lint 도구나 KSP 처리기처럼 앱에 들어가지 않는 빌드 도구는 고정하지 않아요. 버전을 바꾸거나 라이브러리를 더하면 lockfile을 다시 만들어서 같이 커밋해요. Dependabot PR에 lockfile이 같이 바뀌지 않았으면 그 브랜치에서 아래 명령을 돌려 커밋해요.
+
+```sh
+./gradlew :app:dependencies --write-locks
+```
+
+## 폴더 구조
+
+코드는 `app/src/main/java/com/kkulevel/kkulevel/` 아래에 있어요.
+
+| 폴더 | 내용 |
+|---|---|
+| `KkuLevelApplication.kt`, `MainActivity.kt` | 앱 시작점 (Hilt) |
+| `core/network/` | Retrofit, OkHttp 설정 (#190) |
+| `core/designsystem/` | 테마, 디자인 토큰 (#188), 공통 컴포넌트 (#192, #194) |
+| `navigation/` | 화면 경로와 NavHost (#189) |
+| `data/` | 저장소와 가짜 데이터 (#191) |
+| `feature/<화면>/` | 화면 하나. 그 화면의 Issue가 맡아요 |
+
+빈 폴더에는 누가 어느 Issue에서 채우는지 적은 `README.md`가 있어요.
+
+새 화면은 `feature/sample/`을 복사해서 시작해요.
+
+- `SampleUiState.kt`: 화면이 그릴 값
+- `SampleViewModel.kt`: `@HiltViewModel`. 상태를 `StateFlow<SampleUiState>`로 내보내요
+- `SampleScreen.kt`: `SampleRoute`가 `hiltViewModel()`로 ViewModel을 받아 `collectAsStateWithLifecycle()`로 상태를 읽고, 상태만 받아 그리는 `SampleScreen`에 넘겨요. `SampleScreen`은 `@Preview`로 바로 볼 수 있어요
+- 테스트: `app/src/test/java/com/kkulevel/kkulevel/feature/sample/SampleViewModelTest.kt`

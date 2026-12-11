@@ -2,8 +2,6 @@ package com.kkulevel.kkulevel.feature.auth
 
 import kotlinx.coroutines.CompletableDeferred
 
-// TODO(#184): 앱 프로젝트에서 ViewModel 테스트를 돌리려면 `kotlinx-coroutines-test`의 MainDispatcherRule이 필요해요
-
 class FakeAuthSession : AuthSession {
     var user = AuthUser(id = 1, nickname = "꾸밈초보", onboarded = true)
     var failure: Exception? = null

@@ -2,9 +2,11 @@ package com.kkulevel.kkulevel.feature.appointment
 
 import com.kkulevel.kkulevel.core.network.KkuApiException
 import com.kkulevel.kkulevel.data.fake.FakeApiException
+import com.kkulevel.kkulevel.data.model.AppointmentStatus
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class AppointmentTextsTest {
@@ -60,5 +62,13 @@ class AppointmentTextsTest {
 
         assertEquals("12.14 (월) 오전 11:30", appointmentSchedule(startsAt, null, seoul))
         assertEquals("12.14 (월) 오전 11:30", appointmentSchedule(startsAt, " ", seoul))
+    }
+
+    @Test
+    fun `입력을 받는 중이 아닌 약속만 참여 불가 안내가 있다`() {
+        assertNull(closedNotice(AppointmentStatus.COLLECTING))
+        assertEquals("결과가 나온 약속이에요", closedNotice(AppointmentStatus.RESULTED))
+        assertEquals("취소된 약속이에요", closedNotice(AppointmentStatus.CANCELLED))
+        assertEquals("끝난 약속이에요", closedNotice(AppointmentStatus.DONE))
     }
 }

@@ -109,6 +109,29 @@ class AppointmentJoinViewModelTest {
     }
 
     @Test
+    fun joiningPreservesInviteOn401() {
+        val repository = CountingInvites(invite(), joinFailure = FakeApiException(401, "UNAUTHORIZED"))
+        val viewModel = viewModel(repository)
+
+        viewModel.lookUp("abc123")
+        viewModel.join()
+
+        assertEquals(listOf("ABC123"), keeper.keptAfterSignOut)
+    }
+
+    @Test
+    fun decliningPreservesInviteOn401WithoutReloading() {
+        val repository = CountingInvites(invite(), declineFailure = FakeApiException(401, "UNAUTHORIZED"))
+        val viewModel = viewModel(repository)
+
+        viewModel.lookUp("abc123")
+        viewModel.decline()
+
+        assertEquals(listOf("ABC123"), keeper.keptAfterSignOut)
+        assertEquals(listOf("ABC123"), repository.lookUps)
+    }
+
+    @Test
     fun `기준 착장이 없으면 안내창을 띄우고 평가하러 갈 때만 코드를 보관한다`() {
         val viewModel = viewModel(FakeAppointmentRepository(Now, hasScale = false))
         viewModel.lookUp("ABC123")
@@ -208,6 +231,7 @@ private class CountingInvites(
     private val delegate: AppointmentRepository? = null,
     private val lookUpFailure: Exception? = null,
     private val joinFailure: Exception? = null,
+    private val declineFailure: Exception? = null,
 ) : AppointmentRepository {
     constructor(delegate: AppointmentRepository) : this(invite(), delegate)
 
@@ -229,6 +253,7 @@ private class CountingInvites(
 
     override suspend fun declineAppointment(id: Long) {
         declines += id
+        declineFailure?.let { throw it }
         delegate?.declineAppointment(id)
     }
 

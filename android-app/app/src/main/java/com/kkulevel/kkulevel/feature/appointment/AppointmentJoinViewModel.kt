@@ -118,6 +118,10 @@ class AppointmentJoinViewModel @Inject constructor(
                     val joined = appointments.joinAppointment(current.code)
                     state.update { it.copy(destination = JoinDestination.Joined(joined.id)) }
                 }) { failure ->
+                    if (isUnauthorized(failure)) {
+                        inviteCodes.keepAfterSignOut(current.code)
+                        return@screenRequest
+                    }
                     when (errorCode(failure)) {
                         "SCALE_REQUIRED" -> state.update { it.copy(needsScale = true) }
                         // 그새 결과가 나오거나 취소됐으면 미리보기를 다시 불러 안내를 바꿔요
@@ -146,8 +150,12 @@ class AppointmentJoinViewModel @Inject constructor(
                     appointments.declineAppointment(preview.id)
                     state.update { it.copy(destination = JoinDestination.Declined) }
                 }) { failure ->
-                    state.update { it.copy(message = appointmentErrorText(failure)) }
-                    reloadPreview(current.code)
+                    if (isUnauthorized(failure)) {
+                        inviteCodes.keepAfterSignOut(current.code)
+                    } else {
+                        state.update { it.copy(message = appointmentErrorText(failure)) }
+                        reloadPreview(current.code)
+                    }
                 }
             } finally {
                 state.update { it.copy(work = null) }

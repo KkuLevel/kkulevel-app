@@ -101,39 +101,47 @@ internal fun HomeScreen(
                 HomeAppointments.Loading -> KkuLoadingState()
                 is HomeAppointments.Error ->
                     KkuErrorState(appointments.message, onRetry, Modifier.align(Alignment.Center))
-                is HomeAppointments.Loaded -> if (appointments.isEmpty) {
-                    HomeEmpty(state.banner, onOpen)
-                } else {
+                is HomeAppointments.Loaded -> {
                     PullToRefreshBox(state.refreshing, onRefresh, Modifier.fillMaxSize()) {
                         LazyColumn(
                             Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(
-                                start = KkuSpacing.Screen,
-                                top = KkuSpacing.Lg,
-                                end = KkuSpacing.Screen,
-                                // [+]에 마지막 카드가 가리지 않게
-                                bottom = 96.dp,
-                            ),
+                            contentPadding = if (appointments.isEmpty) {
+                                PaddingValues(0.dp)
+                            } else {
+                                PaddingValues(
+                                    start = KkuSpacing.Screen,
+                                    top = KkuSpacing.Lg,
+                                    end = KkuSpacing.Screen,
+                                    // [+]에 마지막 카드가 가리지 않게
+                                    bottom = 96.dp,
+                                )
+                            },
                             verticalArrangement = Arrangement.spacedBy(KkuSpacing.Md),
                         ) {
-                            val sections = listOf("다가오는 약속" to appointments.upcoming, "지난 약속" to appointments.past)
-                                .filter { it.second.isNotEmpty() }
-                            sections.forEachIndexed { index, (title, cards) ->
-                                section(title, cards, state.banner.takeIf { index == 0 }, first = index == 0, onOpen)
+                            if (appointments.isEmpty) {
+                                item { Box(Modifier.fillParentMaxSize()) { HomeEmpty(state.banner, onOpen) } }
+                            } else {
+                                val sections = listOf("다가오는 약속" to appointments.upcoming, "지난 약속" to appointments.past)
+                                    .filter { it.second.isNotEmpty() }
+                                sections.forEachIndexed { index, (title, cards) ->
+                                    section(title, cards, state.banner.takeIf { index == 0 }, first = index == 0, onOpen)
+                                }
                             }
                         }
                     }
-                    FloatingActionButton(
-                        onClick = { choosingStart = true },
-                        modifier = Modifier.align(Alignment.BottomEnd)
-                            .padding(end = KkuSpacing.Screen, bottom = KkuSpacing.Xl)
-                            .size(KkuSize.Fab),
-                        shape = CircleShape,
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                        elevation = FloatingActionButtonDefaults.elevation(KkuSize.FabElevation),
-                    ) {
-                        Icon(painterResource(R.drawable.symbol_add_24), contentDescription = "약속 추가")
+                    if (!appointments.isEmpty) {
+                        FloatingActionButton(
+                            onClick = { choosingStart = true },
+                            modifier = Modifier.align(Alignment.BottomEnd)
+                                .padding(end = KkuSpacing.Screen, bottom = KkuSpacing.Xl)
+                                .size(KkuSize.Fab),
+                            shape = CircleShape,
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                            elevation = FloatingActionButtonDefaults.elevation(KkuSize.FabElevation),
+                        ) {
+                            Icon(painterResource(R.drawable.symbol_add_24), contentDescription = "약속 추가")
+                        }
                     }
                 }
             }

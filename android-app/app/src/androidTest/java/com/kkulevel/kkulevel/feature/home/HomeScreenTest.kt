@@ -4,7 +4,10 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.kkulevel.kkulevel.core.designsystem.KkuAppointmentStatus
 import com.kkulevel.kkulevel.core.designsystem.KkuTheme
@@ -78,6 +81,20 @@ class HomeScreenTest {
         compose.onNodeWithText("초대 코드로 입장").performClick()
 
         assertEquals(listOf(KkuRoute.AppointmentCreate, KkuRoute.AppointmentJoin()), opened)
+    }
+
+    @Test
+    fun emptyAccountCanPullToRefresh() {
+        var refreshes = 0
+        compose.setContent {
+            KkuTheme {
+                HomeScreen(HomeUiState(HomeAppointments.Loaded(emptyList(), emptyList())), {}, {}, { refreshes++ })
+            }
+        }
+
+        compose.onRoot().performTouchInput { swipeDown(startY = height * 0.2f, endY = height * 0.8f) }
+
+        compose.runOnIdle { assertEquals(1, refreshes) }
     }
 
     @Test

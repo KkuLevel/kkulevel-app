@@ -315,4 +315,4 @@ fun findNicknames(userIds: Collection<Long>): Map<Long, String>
 | 2026-11-29 | #82·#86·#100 dev 반영(#126): close 호출, SCALE_REQUIRED, `max(starts_at, resulted_at)` 범위로 갱신 | 최서준 |
 | 2026-12-01 | #17 확정 반영: SCALE_REQUIRED 차단이 정책서 C-9~C-11로 확정됐다고 표시 | 최서준 |
 | 2026-12-01 | §7 `UserService.findNicknames` 구현: 닉네임 없는 사용자는 빠지고 탈퇴한 사용자는 들어감 | 김준엽 |
-| 2026-12-01 | §5 `other_nicknames`, §7 참여자 목록 닉네임 연결 (#162) | 최서준 |
+| 2026-12-10 | §5 `other_nicknames`, §7 참여자 목록 닉네임 연결 (#162) | 최서준 |

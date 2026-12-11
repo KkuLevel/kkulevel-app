@@ -6,8 +6,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -64,8 +66,9 @@ class AppointmentCreateScreenTest {
         }
 
         compose.onNodeWithContentDescription("날짜 선택 안 함", substring = true).performClick()
-        compose.onNodeWithText("날짜 선택").assertIsDisplayed()
-        compose.onNodeWithText("취소").performClick()
+        val picker = hasAnyAncestor(isDialog())
+        compose.onNode(hasText("날짜 선택") and picker).assertIsDisplayed()
+        compose.onNode(hasText("취소") and picker).performClick()
 
         assertEquals(null, state.form.date)
     }

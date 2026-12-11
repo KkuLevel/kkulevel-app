@@ -1,0 +1,117 @@
+package com.kkulevel.kkulevel.navigation
+
+import androidx.compose.material3.SnackbarHostState
+import androidx.navigation.NavHostController
+import androidx.navigation.NavOptionsBuilder
+import androidx.navigation.NavDestination.Companion.hasRoute
+import java.io.IOException
+import kotlinx.coroutines.flow.StateFlow
+
+class KkuNavigator internal constructor(
+    private val controller: NavHostController,
+    internal val snackbars: SnackbarHostState,
+    private val shouldAskForNotifications: suspend () -> Boolean,
+) {
+    fun open(route: KkuRoute) {
+        controller.navigate(route) { launchSingleTop = true }
+    }
+
+    fun back() {
+        controller.popBackStack()
+    }
+
+    fun openHome() {
+        controller.navigate(HomeGraph) {
+            popUpTo(controller.graph.id) { inclusive = true }
+        }
+    }
+
+    fun returnToLogin() {
+        controller.clearBackStack<HomeGraph>()
+        controller.clearBackStack<MyPageGraph>()
+        controller.clearBackStack<KkuRoute.Home>()
+        controller.clearBackStack<KkuRoute.MyPage>()
+        controller.navigate(KkuRoute.Login) {
+            popUpTo(controller.graph.id) { inclusive = true }
+        }
+    }
+
+    fun selectTab(tab: KkuTab, resetIfCurrent: Boolean = true) {
+        val insideTab = controller.currentDestination?.hierarchyHasTab(tab) == true
+        if (insideTab) {
+            if (resetIfCurrent) {
+                when (tab) {
+                    KkuTab.Home -> controller.popBackStack<KkuRoute.Home>(inclusive = false)
+                    KkuTab.MyPage -> controller.popBackStack<KkuRoute.MyPage>(inclusive = false)
+                }
+            }
+            return
+        }
+        val options: NavOptionsBuilder.() -> Unit = {
+            popUpTo<KkuRoute.Home> { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
+        when (tab) {
+            KkuTab.Home -> controller.navigate(HomeGraph, options)
+            KkuTab.MyPage -> controller.navigate(MyPageGraph, options)
+        }
+    }
+
+    suspend fun afterAppointmentEntry(id: Long, entry: AppointmentEntry) {
+        val showNotificationPermission = try {
+            shouldAskForNotifications()
+        } catch (_: IOException) {
+            false
+        }
+        afterAppointmentEntry(id, entry, showNotificationPermission)
+    }
+
+    fun afterAppointmentEntry(id: Long, entry: AppointmentEntry, showNotificationPermission: Boolean) {
+        val destination = appointmentDestination(id, entry, showNotificationPermission)
+        controller.navigate(destination) {
+            when (entry) {
+                AppointmentEntry.Created -> popUpTo<KkuRoute.AppointmentCreate> { inclusive = true }
+                AppointmentEntry.Joined -> popUpTo<KkuRoute.AppointmentJoin> { inclusive = true }
+            }
+            launchSingleTop = true
+        }
+    }
+
+    fun finishPhotoRegistration(route: KkuRoute.PhotoRegister, level: Int) {
+        require(level in 1..5)
+        if (route.returnToResult) {
+            val result = controller.getBackStackEntry<KkuRoute.Result>()
+            result.savedStateHandle[SAVED_PHOTO_LEVEL] = level
+            controller.popBackStack<KkuRoute.Result>(inclusive = false)
+        } else {
+            controller.popBackStack<KkuRoute.MyPage>(inclusive = false)
+        }
+    }
+
+    fun savedPhotoLevel(): StateFlow<Int?> = controller.getBackStackEntry<KkuRoute.Result>()
+        .savedStateHandle.getStateFlow(SAVED_PHOTO_LEVEL, null)
+
+    fun consumeSavedPhotoLevel() {
+        controller.getBackStackEntry<KkuRoute.Result>().savedStateHandle.set<Int?>(SAVED_PHOTO_LEVEL, null)
+    }
+
+    suspend fun showMessage(message: String, actionLabel: String? = null) =
+        snackbars.showSnackbar(message, actionLabel = actionLabel)
+
+    private companion object {
+        const val SAVED_PHOTO_LEVEL = "saved_photo_level"
+    }
+}
+
+internal fun androidx.navigation.NavDestination.hierarchyHasTab(tab: KkuTab): Boolean {
+    var node: androidx.navigation.NavDestination? = this
+    while (node != null) {
+        when (tab) {
+            KkuTab.Home -> if (node.hasRoute<HomeGraph>()) return true
+            KkuTab.MyPage -> if (node.hasRoute<MyPageGraph>()) return true
+        }
+        node = node.parent
+    }
+    return false
+}

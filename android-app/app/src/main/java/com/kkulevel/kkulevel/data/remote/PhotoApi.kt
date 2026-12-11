@@ -2,7 +2,7 @@ package com.kkulevel.kkulevel.data.remote
 
 import com.kkulevel.kkulevel.data.model.LevelPhoto
 import com.kkulevel.kkulevel.data.model.UpdatePhotoRequest
-import com.kkulevel.kkulevel.stub.StubItemsResponse
+import com.kkulevel.kkulevel.core.network.ApiItems
 import okhttp3.MultipartBody
 import retrofit2.http.Body
 import retrofit2.http.DELETE
@@ -20,7 +20,7 @@ interface PhotoApi {
     @GET("photos")
     suspend fun list(
         @Query("level") level: Int?,
-    ): StubItemsResponse<LevelPhoto>
+    ): ApiItems<LevelPhoto>
 
     /** [slot]이 null이면 필드를 보내지 않아요 */
     @Multipart

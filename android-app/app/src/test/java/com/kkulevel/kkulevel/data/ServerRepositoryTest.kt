@@ -14,7 +14,7 @@ import com.kkulevel.kkulevel.data.server.ServerAppointmentRepository
 import com.kkulevel.kkulevel.data.server.ServerFeedbackRepository
 import com.kkulevel.kkulevel.data.server.ServerOnboardingRepository
 import com.kkulevel.kkulevel.data.server.ServerPhotoRepository
-import com.kkulevel.kkulevel.stub.StubJson
+import com.kkulevel.kkulevel.core.network.KkuNetworkJson
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -80,7 +80,7 @@ class ServerRepositoryTest {
                 .Builder()
                 .baseUrl(server.url("/"))
                 .client(OkHttpClient.Builder().addInterceptor(failing).build())
-                .addConverterFactory(StubJson.asConverterFactory("application/json".toMediaType()))
+                .addConverterFactory(KkuNetworkJson.asConverterFactory("application/json".toMediaType()))
                 .build()
     }
 
@@ -103,7 +103,7 @@ class ServerRepositoryTest {
 
     private fun next(): RecordedRequest = server.takeRequest()
 
-    private fun RecordedRequest.bodyJson(): JsonObject = StubJson.parseToJsonElement(body!!.utf8()).jsonObject
+    private fun RecordedRequest.bodyJson(): JsonObject = KkuNetworkJson.parseToJsonElement(body!!.utf8()).jsonObject
 
     private fun appointments() = ServerAppointmentRepository(retrofit.create(AppointmentApi::class.java), retryWait = { waits += it })
 

@@ -153,7 +153,8 @@ class FeedbackControllerTest(
             jsonPath("$.items[0].starts_at") { value(now.minusDays(1).toString()) }
             jsonPath("$.items[0].status") { value("resulted") }
             jsonPath("$.items[0].my_level") { value(4) }
-            jsonPath("$.items[0].other_nicknames.length()") { value(0) }
+            jsonPath("$.items[0].other_nicknames.length()") { value(1) }
+            jsonPath("$.items[0].other_nicknames[0]") { value("테스트$FRIEND") }
             jsonPath("$.items[1].appointment_id") { value(dinner) }
             jsonPath("$.items[1].status") { value("done") }
             jsonPath("$.items[1].my_level") { value(null) }

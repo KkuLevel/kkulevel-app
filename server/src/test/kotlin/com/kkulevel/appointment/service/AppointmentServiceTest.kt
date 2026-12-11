@@ -51,8 +51,22 @@ class AppointmentServiceTest(
         val past = appointmentService.findPastAppointments(ME).map { it.copy(startsAt = it.startsAt.withOffsetSameInstant(SEOUL)) }
 
         assertThat(past).containsExactly(
-            PastAppointment(brunch.id, "성수 브런치", brunch.startsAt, AppointmentStatus.RESULTED, myLevel = 4, otherNicknames = emptyList()),
-            PastAppointment(dinner.id, "을지로 저녁", dinner.startsAt, AppointmentStatus.DONE, myLevel = 3, otherNicknames = emptyList()),
+            PastAppointment(
+                brunch.id,
+                "성수 브런치",
+                brunch.startsAt,
+                AppointmentStatus.RESULTED,
+                myLevel = 4,
+                otherNicknames = listOf("테스트$FRIEND"),
+            ),
+            PastAppointment(
+                dinner.id,
+                "을지로 저녁",
+                dinner.startsAt,
+                AppointmentStatus.DONE,
+                myLevel = 3,
+                otherNicknames = listOf("테스트$FRIEND"),
+            ),
         )
     }
 
@@ -65,6 +79,19 @@ class AppointmentServiceTest(
 
         assertThat(past.appointmentId).isEqualTo(walk.id)
         assertThat(past.myLevel).isNull()
+    }
+
+    @Test
+    fun `other_nicknames는 나를 뺀 참여 중인 사람을 참여한 순서로 담고 닉네임이 없거나 거절한 사람은 뺀다`() {
+        val noNickname = userWithoutNickname()
+        save(
+            "동네 산책",
+            OffsetDateTime.now(SEOUL).minusDays(1),
+            joined = mapOf(STRANGER to 3, ME to 2, noNickname to 4, FRIEND to 1),
+            declined = listOf(DECLINER),
+        )
+
+        assertThat(appointmentService.findPastAppointments(ME).single().otherNicknames).containsExactly("테스트$STRANGER", "테스트$FRIEND")
     }
 
     @Test
@@ -137,6 +164,16 @@ class AppointmentServiceTest(
         assertThat(appointmentService.findFeedbackTargets(STARTED_BEFORE, STARTED_AFTER)).isEmpty()
     }
 
+    /** 소셜로 가입하고 닉네임(01-C)을 정하기 전인 사용자 */
+    private fun userWithoutNickname(): Long =
+        checkNotNull(
+            jdbcTemplate.queryForObject(
+                "INSERT INTO users (login_type, provider_sub, created_at) VALUES ('kakao', ?, now()) RETURNING id",
+                Long::class.java,
+                "no-nickname-${java.util.UUID.randomUUID()}",
+            ),
+        )
+
     /**
      * 약속을 바로 저장해요. [joined]는 참여 중인 사람과 결과 레벨(내지 않았으면 null)이에요.
      * 결과 계산이 아직 없어서, 레벨을 낸 사람은 선택 레벨을 결과 레벨과 같은 값으로 넣어요. 다르게 넣을 사람만 [selected]에 적어요.
@@ -187,6 +224,7 @@ class AppointmentServiceTest(
         private const val ME = 1L
         private const val FRIEND = 2L
         private const val STRANGER = 3L
+        private const val DECLINER = 4L
         private val SEOUL = ZoneOffset.ofHours(9)
         private val STARTED_BEFORE = OffsetDateTime.of(2026, 11, 27, 0, 0, 0, 0, SEOUL)
 

@@ -25,6 +25,15 @@ abstract class SharedStatePhotoRepository : PhotoRepository {
     override val photosByLevel: StateFlow<Map<Int, List<LevelPhoto>>> = state.asStateFlow()
     private val mutex = Mutex()
 
+    override suspend fun clearAccountState() {
+        mutex.withLock {
+            resetAccountData()
+            state.value = emptyMap()
+        }
+    }
+
+    protected open fun resetAccountData() = Unit
+
     protected abstract suspend fun fetchPhotos(level: Int?): List<LevelPhoto>
 
     protected abstract suspend fun uploadPhoto(

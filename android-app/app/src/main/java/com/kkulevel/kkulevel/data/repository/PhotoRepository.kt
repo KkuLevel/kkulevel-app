@@ -11,6 +11,8 @@ import kotlinx.coroutines.flow.StateFlow
  * 바뀐 레벨만 서버에서 다시 불러와 [photosByLevel]에 반영해요 (08-C·08-D 저장 → 05·06, 마이페이지).
  */
 interface PhotoRepository {
+    suspend fun clearAccountState()
+
     /** 레벨(1~5) → 그 레벨의 사진 (칸 순서). 아직 불러오지 않은 레벨은 키가 없어요. */
     val photosByLevel: StateFlow<Map<Int, List<LevelPhoto>>>
 

@@ -97,7 +97,7 @@ class AppointmentApiDocsTest(
                 "JoinAppointmentRequest" to emptySet(),
                 "SubmitLevelRequest" to emptySet(),
                 "AppointmentResponse" to setOf("place", "my_level"),
-                "ParticipantResponse" to emptySet(),
+                "ParticipantResponse" to setOf("nickname"),
                 "AppointmentSummaryResponse" to setOf("place"),
                 "InvitePreviewResponse" to setOf("place", "my_status"),
                 "AppointmentResultResponse" to setOf("result_level"),

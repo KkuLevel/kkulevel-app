@@ -16,7 +16,7 @@ data class PastAppointment(
     val status: AppointmentStatus,
     /** 내 결과 레벨(1~5). 07-B의 "나는 Lv N으로 감"이에요. 레벨을 내지 않아 결과가 없으면 null */
     val myLevel: Int?,
-    /** 나를 뺀 참여자 닉네임. users 테이블이 생기기 전까지는 빈 목록이에요 */
+    /** 나를 뺀 참여 중인 사람의 닉네임, 참여한 순서예요. 닉네임을 정하기 전인 사람은 빠져요 (#162) */
     val otherNicknames: List<String>,
 )
 

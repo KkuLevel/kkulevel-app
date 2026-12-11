@@ -38,6 +38,23 @@ updates:
       app-minor-patch:
         update-types: [minor, patch]
 
+  - package-ecosystem: gradle
+    directory: /android-app
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Asia/Seoul
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    open-pull-requests-limit: 5
+    labels: [dependencies, app]
+    commit-message:
+      prefix: chore(app)
+    groups:
+      android-app-minor-patch:
+        update-types: [minor, patch]
+
   - package-ecosystem: github-actions
     directory: /
     schedule:

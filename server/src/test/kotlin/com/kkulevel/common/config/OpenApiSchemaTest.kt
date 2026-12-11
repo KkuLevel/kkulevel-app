@@ -77,7 +77,7 @@ class OpenApiSchemaTest(
 
     @Test
     fun `참여자 Boolean 필드 이름도 실제 직렬화와 같다`() {
-        val json = objectMapper.readValue(objectMapper.writeValueAsString(ParticipantResponse(true, false, true)), Map::class.java)
+        val json = objectMapper.readValue(objectMapper.writeValueAsString(ParticipantResponse(true, false, true, "민지")), Map::class.java)
         val schema = schemas()["ParticipantResponse"] as Map<*, *>
         val properties = schema["properties"] as Map<*, *>
 

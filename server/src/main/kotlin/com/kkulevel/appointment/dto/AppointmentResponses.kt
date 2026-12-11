@@ -39,8 +39,8 @@ data class AppointmentResponse(
     val participants: List<ParticipantResponse>,
 )
 
-/** 참여자 현황 (05). 레벨 값은 없고 제출했는지만 있어요. */
-@Schema(description = "참여자 한 명의 현황 (05). 레벨 값은 없고 제출 여부만 있어요")
+/** 참여자 현황 (05, 05-B, 10). 레벨 값은 없고 닉네임과 제출했는지만 있어요 (A-8). */
+@Schema(description = "참여자 한 명의 현황 (05, 05-B, 10). 레벨 값은 없고 닉네임과 제출 여부만 있어요")
 data class ParticipantResponse(
     @field:Schema(description = "나인지")
     val isMe: Boolean,
@@ -48,6 +48,8 @@ data class ParticipantResponse(
     val isCreator: Boolean,
     @field:Schema(description = "레벨을 냈는지")
     val submitted: Boolean,
+    @field:Schema(description = "닉네임. 닉네임을 정하기 전인 사용자(소셜 가입 뒤 01-C 전)면 null", nullable = true, example = "민지")
+    val nickname: String?,
 )
 
 /** `GET /appointments`의 한 줄 (03 홈 카드). */

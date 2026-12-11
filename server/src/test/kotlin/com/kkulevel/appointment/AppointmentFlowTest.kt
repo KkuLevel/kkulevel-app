@@ -85,12 +85,14 @@ class AppointmentFlowTest(
             jsonPath("$.error.code") { value("APPOINTMENT_NOT_RESULTED") }
         }
 
-        // 10 상세에서 다른 사람은 냈는지만 보이고 레벨은 안 보여요 (A-8)
+        // 10 상세에서 다른 사람은 닉네임과 냈는지만 보이고 레벨은 안 보여요 (A-8)
         val participants = json(detail(generous, id))["participants"].toList()
         val keys: Set<String> = participants.flatMap { it.propertyNames() }.toSet()
         val submitted: List<Boolean> = participants.map { it["submitted"].asBoolean() }
-        assertThat(keys).containsExactlyInAnyOrder("is_me", "is_creator", "submitted")
-        assertThat(submitted).containsExactlyInAnyOrder(true, true, false)
+        val nicknames: List<String> = participants.map { it["nickname"].asString() }
+        assertThat(keys).containsExactlyInAnyOrder("is_me", "is_creator", "submitted", "nickname")
+        assertThat(submitted).containsExactly(true, true, false)
+        assertThat(nicknames).containsExactly("엄격한친구", "기준대로", "후한친구")
 
         submit(generous, id, level = 3).andExpect { jsonPath("$.status") { value("resulted") } }
 

@@ -91,7 +91,7 @@ Issue #5에서 정한 규칙이다. private repo + 무료 플랜이라 브랜치
 
 - 예: `feature/12-scale-fit-api`, `feature/15-app-login`
 - Issue 없이 브랜치를 만들지 않는다.
-- `dev`에 push되면 VM에 배포한다. `main`은 데모에 쓸 버전만 담는다.
+- `dev`에 병합돼도 자동으로 배포하지 않는다. VM 배포는 Actions의 Deploy를 `dev`로 실행해서 한다 ([`infra/README.md`](infra/README.md)). `main`은 데모에 쓸 버전만 담는다.
 - 데모(12/08) 전 `release/1.0`을 12/05에 만들고, 그 뒤로는 버그 수정만 넣는다.
 
 영역은 아래 중 하나를 쓴다. 브랜치 이름, 커밋 메시지, Issue 제목에 같은 이름을 쓴다.

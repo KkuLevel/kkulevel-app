@@ -1,17 +1,17 @@
 name: Deploy
 
-# dev에 server/·infra/ 변경이 들어오면 VM에 배포해요 (infra/README.md).
-# 서버 CI(테스트·이미지 스캔)와 보안 검사(security.yml)가 통과해야 배포해요. jar는 여기서 만들고, VM은 jar를 이미지에 넣어 Compose로 띄우기만 해요.
+# Actions에서 dev로 손으로 실행할 때만 VM에 배포해요. dev에 병합돼도 자동으로 배포하지 않아요 (infra/README.md).
+# 서버 CI(테스트)와 보안 검사(security.yml)가 통과하면 image.yml이 이미지를 한 번 빌드해 Artifact Registry에 올리고 스캔해요.
+# VM은 빌드하지 않고, 스캔한 그 digest를 받아서 Compose로 띄워요.
+# 손으로 실행할 때 digest를 넣으면 빌드 없이 그 이미지를 배포해요 (이전 이미지로 되돌리기).
+# 되돌릴 수 있는 것은 VM의 infra/app-image.history에 있는 digest, 곧 전에 배포에 성공한 이미지뿐이에요.
 on:
-  push:
-    branches: [dev]
-    paths:
-      - "server/**"
-      - "infra/**"
-      - ".github/workflows/deploy.yml"
-      - ".github/workflows/server-ci.yml"
-      - ".github/workflows/security.yml"
   workflow_dispatch:
+    inputs:
+      digest:
+        description: "되돌릴 이미지의 digest (sha256:...). VM의 app-image.history에 있는 것만 돼요. 비우면 dev를 새로 빌드해 배포해요"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -21,77 +21,339 @@ concurrency:
   group: deploy
   cancel-in-progress: false
 
+env:
+  AR_HOST: us-central1-docker.pkg.dev
+  # infra/gcp/env.sh의 IMAGE와 같은 값이에요
+  AR_IMAGE: us-central1-docker.pkg.dev/kkulevel/kkulevel/app
+
 jobs:
+  # digest를 넣어 되돌릴 때는 검사와 빌드를 건너뛰어요.
+  # Artifact Registry에는 스캔이나 health 확인에서 떨어진 이미지도 남아 있어서, deploy job이 그 digest가
+  # VM의 app-image.history(스캔과 배포에 성공한 이미지만 기록)에 있는지 확인하고 없으면 아무것도 바꾸지 않고 실패해요
   ci:
+    if: ${{ !inputs.digest }}
     uses: ./.github/workflows/server-ci.yml
 
   security:
+    if: ${{ !inputs.digest }}
     uses: ./.github/workflows/security.yml
 
-  deploy:
+  # 검사를 통과한 커밋만 이미지로 만들어 올려요
+  image:
     needs: [ci, security]
+    if: ${{ !inputs.digest }}
+    permissions:
+      contents: read
+      # image.yml이 Workload Identity Federation 토큰을 받아요
+      id-token: write
+    uses: ./.github/workflows/image.yml
+
+  deploy:
+    needs: [image]
+    # dev에서 시작한 실행만 배포해요. 다른 브랜치에서 손으로 실행하면 VM에 닿기 전에 건너뛰어요.
+    # image가 성공했거나(새 배포), digest를 받았을 때(되돌리기)만 돌아요
+    if: ${{ !cancelled() && github.ref == 'refs/heads/dev' && (inputs.digest || needs.image.result == 'success') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
+      # VM 접속(IAP·OS Login)과 VM의 이미지 받기에 쓸 액세스 토큰을 Workload Identity Federation으로 받아요
+      id-token: write
     env:
+      # 밖에서 HTTPS로 닿는지 확인할 때만 써요. VM 접속은 아래 VM 이름으로 IAP 터널을 거쳐요
       VM_HOST: ${{ secrets.VM_HOST }}
-      VM_USER: ${{ secrets.VM_USER }}
+      # VM에 접속할 때 gcloud가 쓰는 계정이에요 (OS Login 프로필의 주인)
+      GCP_SERVICE_ACCOUNT: ${{ vars.GCP_SERVICE_ACCOUNT }}
+      # infra/gcp/env.sh의 PROJECT, ZONE, VM과 같은 값이에요
+      GCP_PROJECT: kkulevel
+      VM_ZONE: us-central1-f
+      VM_NAME: kku-level
+      # VM의 인스턴스 id와 SSH 호스트 키(ed25519 공개 키)예요. 접속할 때 이 키가 아니면 끊어요.
+      # VM을 다시 만들면 둘 다 바뀌어서 배포가 Set up SSH 단계에서 멈춰요. 그때 새 값으로 바꿔요:
+      #   id:  gcloud compute instances describe kku-level --zone us-central1-f --project kkulevel --format='value(id)'
+      #   키:  VM 안에서 cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub
+      VM_INSTANCE_ID: "1672730327042121601"
+      VM_HOST_KEY: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIL/tYSZTOSv6JzzlsndLi2Fit0IVwcruwF683LiB+PpP
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+
+      # 배포할 이미지 참조(이미지@sha256:...)를 정해요. 뒤 단계는 모두 IMAGE_REF를 써요
+      - name: Resolve image
+        env:
+          INPUT_DIGEST: ${{ inputs.digest }}
+          BUILT_REF: ${{ needs.image.outputs.ref }}
+        run: |
+          set -euo pipefail
+          if [ -n "$INPUT_DIGEST" ]; then
+            # 전체 참조를 붙여 넣어도 받아요
+            ref="$AR_IMAGE@${INPUT_DIGEST#"$AR_IMAGE@"}"
+          else
+            ref="$BUILT_REF"
+          fi
+          digest=${ref#*@}
+          if [[ "$ref" != "$AR_IMAGE@"* ]] || ! [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error::배포할 이미지 참조가 $AR_IMAGE@sha256:... 꼴이 아니에요: $ref"
+            exit 1
+          fi
+          echo "배포할 이미지: $ref"
+          echo "IMAGE_REF=$ref" >> "$GITHUB_ENV"
+
+      # 서비스 계정 키 없이 Workload Identity Federation으로 인증해요 (infra/gcp/20-wif.sh).
+      # 여기서 받은 액세스 토큰(30분, job 시간 제한 20분보다 길어요)을 두 곳에 써요.
+      # - gcloud가 이 토큰으로 IAP 터널과 OS Login을 거쳐 VM에 접속해요 (Set up SSH 단계).
+      # - VM의 서비스 계정은 Artifact Registry를 읽을 수 없어서, VM이 이 토큰으로 이미지를 받아요.
+      # VM의 파일을 바꾸기 전에 인증해요. 제공자가 토큰을 거절하면(dev가 아닌 실행 등) VM은 그대로예요.
+      # 액세스 토큰은 action이 setSecret으로 가려서 로그에 ***로 나와요.
+      # WIF 자격 증명 파일은 만들지 않아요. gcloud가 그 파일을 외부 계정으로 보고 OS Login 인증서 서명 방식으로
+      # 접속하려 해서, 서비스 계정 github-deploy로 보이는 이 액세스 토큰을 gcloud에 넘겨요
+      - name: Authenticate to Google Cloud
+        id: auth
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         with:
-          distribution: temurin
-          java-version: "21"
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_lifetime: 1800s
+          create_credentials_file: false
+          export_environment_variables: false
 
-      - name: Build jar
-        working-directory: server
-        run: ./gradlew bootJar
-
-      # 호스트 키는 secret(VM_KNOWN_HOSTS)으로 고정해요. 처음 보는 키는 받지 않아요 (accept-new 안 씀)
+      # VM에 접속하는 방법은 이 단계에서만 정해요. 뒤 단계는 모두 `vm-ssh <명령>`으로 VM에서 명령을 실행해요.
+      # vm-ssh는 `gcloud compute ssh --tunnel-through-iap`로 붙어서 `sudo -n -H -u deploy -- bash -c '<명령>'`을 실행해요.
+      # - 경로: IAP 터널이라 22번 포트가 IAP 대역(35.235.240.0/20)에만 열려 있어도 돼요 (infra/gcp/30-iap-oslogin-firewall.sh).
+      # - 계정: OS Login으로 github-deploy 서비스 계정의 사용자(sa_숫자)로 들어가요. /opt/kkulevel이 deploy 소유(750)라
+      #   명령은 sudo -u deploy로 실행해요(roles/compute.osAdminLogin이라 비밀번호를 묻지 않아요). tar로 푼 파일도 deploy 소유예요.
+      #   sudo가 환경 변수를 비우지만 deploy-vm.sh는 쓰는 값(INFRA_DIR, DOCKER_CONFIG)을 스크립트 안에서 정해요.
+      # - SSH 키: 아래 첫 접속에서 gcloud가 ~/.ssh/google_compute_engine을 한 번 만들고, 뒤 단계는 같은 키를 써요.
+      #   서비스 계정의 OS Login 프로필에는 30분 뒤 만료로 올리고(--ssh-key-expire-after), 마지막 단계에서 지워요.
+      # - 호스트 키: job의 VM_HOST_KEY로 고정하고 --strict-host-key-checking=yes로 확인해요. 처음 보는 키는 받지 않아요.
+      #   gcloud는 VM의 게스트 속성에 올라온 호스트 키를 쓰는데 이 VM은 게스트 속성이 꺼져 있어요. 그대로 두면 확인할 키가 없어요.
+      #   IAP 터널은 Google이 인증한 경로로 이 인스턴스에 붙지만, 키까지 확인해서 VM이 바뀌면 명령을 보내기 전에 멈춰요.
+      # - 표준 입력(tar, 토큰)과 원격 명령의 종료 코드는 gcloud, ssh, sudo를 거쳐 그대로 넘어가요.
+      #   토큰은 표준 입력으로만 넘겨서 명령줄(VM의 sudo 로그)에 남지 않아요.
       - name: Set up SSH
         env:
-          VM_SSH_KEY: ${{ secrets.VM_SSH_KEY }}
-          VM_KNOWN_HOSTS: ${{ secrets.VM_KNOWN_HOSTS }}
+          GCP_TOKEN: ${{ steps.auth.outputs.access_token }}
         run: |
-          install -m 700 -d ~/.ssh
-          printf '%s\n' "$VM_SSH_KEY" > ~/.ssh/id_deploy
-          chmod 600 ~/.ssh/id_deploy
-          printf '%s\n' "$VM_KNOWN_HOSTS" > ~/.ssh/known_hosts
-          cat > ~/.ssh/config <<CONFIG
-          Host vm
-            HostName $VM_HOST
-            User $VM_USER
-            IdentityFile ~/.ssh/id_deploy
-            IdentitiesOnly yes
-            StrictHostKeyChecking yes
-            UserKnownHostsFile ~/.ssh/known_hosts
-            ConnectTimeout 15
-          CONFIG
+          set -euo pipefail
+          echo "::add-mask::$GCP_TOKEN"
+          gcloud --version
 
-      # VM에 rsync가 없을 수 있어서 tar로 보내요. infra/.env와 secrets/는 VM에만 있고 레포에 없어서 덮어쓰지 않아요
-      - name: Upload jar, Dockerfile, infra
+          # gcloud는 이 파일의 액세스 토큰으로 github-deploy가 되어 API를 불러요. 마지막 단계에서 지워요
+          (umask 077 && printf '%s' "$GCP_TOKEN" > "$RUNNER_TEMP/gcloud-token")
+
+          install -m 700 -d ~/.ssh
+          # gcloud가 호스트 키를 찾는 파일과 이름(compute.<인스턴스 id>)이에요
+          printf 'compute.%s %s\n' "$VM_INSTANCE_ID" "$VM_HOST_KEY" > ~/.ssh/google_compute_known_hosts
+
+          install -m 700 -d "$RUNNER_TEMP/bin"
+          cat > "$RUNNER_TEMP/bin/vm-ssh" <<'VM_SSH'
+          #!/usr/bin/env bash
+          # vm-ssh <명령...>: VM에서 deploy 계정으로 <명령>을 실행해요. deploy.yml의 Set up SSH 단계가 만들어요.
+          # 인자는 ssh처럼 공백으로 이어 붙여 VM의 bash가 해석해요. 표준 입력·출력과 종료 코드는 그대로 넘겨요.
+          set -euo pipefail
+          if [ "$#" -eq 0 ]; then
+            echo "vm-ssh: 실행할 명령이 없어요" >&2
+            exit 2
+          fi
+          # deploy의 홈에서 시작해요 (전에 deploy로 바로 접속했을 때와 같은 곳)
+          remote=$(printf '%q' "cd && $*")
+          export CLOUDSDK_AUTH_ACCESS_TOKEN_FILE="$RUNNER_TEMP/gcloud-token"
+          export CLOUDSDK_CORE_ACCOUNT="$GCP_SERVICE_ACCOUNT"
+          export CLOUDSDK_CORE_DISABLE_PROMPTS=1
+          # --verbosity=error는 IAP 터널의 NumPy·대역폭 경고를 숨겨요. 오류는 그대로 나와요
+          exec gcloud compute ssh "$VM_NAME" --zone "$VM_ZONE" --project "$GCP_PROJECT" \
+            --tunnel-through-iap \
+            --ssh-key-expire-after=30m \
+            --strict-host-key-checking=yes \
+            --ssh-flag=-oConnectTimeout=30 \
+            --verbosity=error \
+            --command "sudo -n -H -u deploy -- bash -c $remote"
+          VM_SSH
+          chmod 755 "$RUNNER_TEMP/bin/vm-ssh"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+          # 첫 접속이에요. 키를 만들어 OS Login 프로필에 올리고, deploy로 명령이 도는지 확인해요.
+          # oslogin_user는 sa_로 시작하고 run_as는 deploy여야 해요. $는 VM에서 풀어요
+          # 키를 올리고 1초 뒤의 첫 접속이 Permission denied (publickey)로 끊기고 다시 돌리면 된 적이 있어서
+          # 첫 접속만 10초 간격으로 세 번까지 해요. 확인만 하는 명령이라 다시 해도 VM에 바뀌는 것이 없어요
+          for attempt in 1 2 3; do
+            # shellcheck disable=SC2016
+            if "$RUNNER_TEMP/bin/vm-ssh" 'echo "vm-ssh: oslogin_user=${SUDO_USER:-unknown} run_as=$(id -un) cwd=$PWD"'; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "::error::VM 첫 접속이 세 번 모두 실패했어요"
+              exit 1
+            fi
+            echo "::warning::VM 첫 접속이 실패해서 10초 뒤 다시 해요 ($attempt/3)"
+            sleep 10
+          done
+
+      # VM에서 돌릴 명령을 스크립트 하나로 만들어요. Upload VM script 단계가 /opt/kkulevel/deploy-vm.sh로 보내요.
+      # 인자: <명령> <이미지@sha256:...>
+      - name: Write VM script
         run: |
-          tar -czf - server/Dockerfile server/.dockerignore server/build/libs/app.jar infra \
-            | ssh vm 'tar -xzf - -C /opt/kkulevel'
+          cat > "$RUNNER_TEMP/deploy-vm.sh" <<'VM_SCRIPT'
+          #!/usr/bin/env bash
+          # deploy.yml이 배포할 때마다 보내는 스크립트예요. 고칠 때는 .github/workflows/deploy.yml에서 고쳐요.
+          set -euo pipefail
+
+          INFRA_DIR=${INFRA_DIR:-/opt/kkulevel/infra}
+          HISTORY=app-image.history
+          # 지금 이미지와 바로 앞에 성공한 이미지에 붙이는 로컬 태그예요. 태그가 있으면 docker image prune이 지우지 않아요
+          CURRENT_TAG=kkulevel-app:current
+          PREVIOUS_TAG=kkulevel-app:previous
+
+          die() {
+            echo "deploy-vm: $*" >&2
+            exit 1
+          }
+
+          cmd=${1:-}
+          ref=${2:-}
+          [[ "$ref" =~ ^[a-z0-9.-]+(/[a-z0-9._-]+)+@sha256:[0-9a-f]{64}$ ]] || die "이미지 참조가 이미지@sha256:... 꼴이 아니에요: $ref"
+          image=${ref%@*}
+          host=${image%%/*}
+
+          case "$cmd" in
+            # 되돌릴 이미지가 app-image.history에 있는지(전에 배포에 성공했는지) 확인해요. 아무것도 바꾸지 않아요
+            check-history)
+              cd "$INFRA_DIR"
+              [ -f "$HISTORY" ] || die "$INFRA_DIR/$HISTORY가 없어요. 아직 성공한 배포 기록이 없어서 되돌릴 수 없어요"
+              REF="$ref" awk '$2 == ENVIRON["REF"] { found = 1 } END { exit !found }' "$HISTORY" || die "$HISTORY에 없는 이미지예요. 배포에 성공한 적이 있는 digest만 되돌릴 수 있어요: $ref"
+              echo "$HISTORY에 있는 이미지예요: $ref"
+              ;;
+
+            # 표준 입력으로 받은 액세스 토큰으로 로그인해 이미지를 받아요.
+            # 토큰은 인자나 환경 변수로 받지 않아서 셸 기록과 프로세스 목록에 남지 않아요.
+            # 로그인 정보는 임시 폴더에만 쓰고, 끝나면(실패해도) 로그아웃하고 폴더를 지워요. ~/.docker/config.json은 건드리지 않아요
+            pull)
+              cfg=$(mktemp -d)
+              chmod 700 "$cfg"
+              cleanup() {
+                docker --config "$cfg" logout "https://$host" > /dev/null 2>&1 || true
+                rm -rf "$cfg"
+              }
+              trap cleanup EXIT
+              trap 'exit 129' HUP
+              trap 'exit 130' INT
+              trap 'exit 143' TERM
+              export DOCKER_CONFIG="$cfg"
+              docker login -u oauth2accesstoken --password-stdin "https://$host"
+              docker pull "$ref" < /dev/null
+              ;;
+
+            # .env의 APP_IMAGE 줄만 이 이미지로 바꾸고 컨테이너를 띄워요. 다른 줄은 그대로 둬요.
+            # 같은 폴더에 임시 파일을 만들어 mv로 바꿔서, 중간에 끊겨도 .env가 반쯤 쓰인 채로 남지 않아요
+            up)
+              cd "$INFRA_DIR"
+              [ -f .env ] || die "$INFRA_DIR/.env가 없어요. infra/README.md의 '처음 한 번 VM에서 할 일'을 먼저 해 주세요"
+              tmp=$(mktemp .env.XXXXXX)
+              trap 'rm -f "$tmp"' EXIT
+              APP_IMAGE_LINE="APP_IMAGE=$ref" awk '
+                /^APP_IMAGE=/ { if (!done) { print ENVIRON["APP_IMAGE_LINE"]; done = 1 } next }
+                { print }
+                END { if (!done) print ENVIRON["APP_IMAGE_LINE"] }
+              ' .env > "$tmp"
+              chmod --reference=.env "$tmp"
+              mv -f "$tmp" .env
+              docker compose up -d --remove-orphans
+              ;;
+
+            # app 컨테이너가 실제로 쓰는 이미지의 digest를 출력해요. deploy.yml이 push한 digest와 비교해요
+            running)
+              cd "$INFRA_DIR"
+              cid=$(docker compose ps -q app | head -n 1)
+              [ -n "$cid" ] || die "app 컨테이너가 없어요"
+              image_id=$(docker inspect --format '{{.Image}}' "$cid")
+              echo "container=$cid"
+              echo "state=$(docker inspect --format '{{.State.Status}}' "$cid")"
+              echo "configured=$(docker inspect --format '{{.Config.Image}}' "$cid")"
+              echo "image_id=$image_id"
+              docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$image_id" | sed -n 's/^\(..*\)$/digest=\1/p'
+              ;;
+
+            # 배포에 성공한 이미지를 기록하고, 이 저장소의 이미지는 지금 것과 바로 앞에 성공한 것만 남겨요.
+            # 남길 두 이미지에는 로컬 태그를 붙여요. Docker의 이미지 저장소 종류에 따라 digest만 붙은 이미지를
+            # prune이 지울 수 있어서, 태그로 직전 이미지가 VM에 남게 해요 (README "이전 이미지로 되돌리기")
+            record)
+              cd "$INFRA_DIR"
+              printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$ref" >> "$HISTORY"
+              prev=$(awk '{ print $2 }' "$HISTORY" | grep -vxF "$ref" | tail -n 1 || true)
+              docker image tag "$ref" "$CURRENT_TAG"
+              if [ -n "$prev" ] && docker image tag "$prev" "$PREVIOUS_TAG" 2> /dev/null; then
+                echo "이전 이미지: $prev ($PREVIOUS_TAG)"
+              else
+                # 직전 이미지가 VM에 없으면 옛 태그가 다른 이미지를 가리키지 않게 지워요
+                docker image rm "$PREVIOUS_TAG" > /dev/null 2>&1 || true
+                echo "이전 이미지: VM에 없음"
+                prev=""
+              fi
+              echo "지금 이미지: $ref ($CURRENT_TAG)"
+              docker image ls --digests --format '{{.Repository}}@{{.Digest}}' "$image" | sort -u | while read -r old; do
+                if [ "$old" != "$ref" ] && [ "$old" != "$prev" ]; then
+                  docker image rm "$old" > /dev/null 2>&1 && echo "지운 이미지: $old" || true
+                fi
+              done
+              docker image prune -f
+              ;;
+
+            *)
+              die "모르는 명령이에요: $cmd (check-history, pull, up, running, record 중 하나)"
+              ;;
+          esac
+          VM_SCRIPT
+
+      # 스크립트만 먼저 보내요. infra/는 아래 확인이 끝난 뒤에 보내요
+      - name: Upload VM script
+        run: |
+          chmod 755 "$RUNNER_TEMP/deploy-vm.sh"
+          tar -czf - -C "$RUNNER_TEMP" deploy-vm.sh | vm-ssh 'tar -xzf - -C /opt/kkulevel'
+
+      # 되돌릴 digest가 전에 배포에 성공한 이미지인지 확인해요. 아니면 infra/도 .env도 바꾸지 않고 여기서 끝나요
+      - name: Check rollback image is in history
+        if: ${{ inputs.digest }}
+        run: |
+          vm-ssh bash /opt/kkulevel/deploy-vm.sh check-history "$IMAGE_REF"
+
+      # VM에 rsync가 없을 수 있어서 tar로 보내요. Dockerfile과 jar는 보내지 않아요.
+      # infra/.env, infra/app-image.history, secrets/는 VM에만 있고 레포에 없어서 덮어쓰지 않아요 (혹시 생겨도 빼고 보내요)
+      - name: Upload infra
+        run: |
+          tar -czf - --exclude=infra/.env --exclude=infra/app-image.history infra \
+            | vm-ssh 'tar -xzf - -C /opt/kkulevel'
+
+      # 토큰은 vm-ssh의 표준 입력으로만 넘겨요. 명령줄 인자에 넣지 않아요.
+      # IMAGE_REF는 러너에서 값으로 풀어서 넘겨요. Resolve image 단계가 꼴을 확인한 값이에요
+      - name: Pull image on VM
+        env:
+          GCP_TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: |
+          echo "::add-mask::$GCP_TOKEN"
+          printf '%s' "$GCP_TOKEN" | vm-ssh bash /opt/kkulevel/deploy-vm.sh pull "$IMAGE_REF"
 
       - name: Start containers
         run: |
-          ssh vm 'cd /opt/kkulevel/infra && docker compose up -d --build --remove-orphans'
+          vm-ssh bash /opt/kkulevel/deploy-vm.sh up "$IMAGE_REF"
 
       # app 이미지(distroless)에는 curl이 없어서 proxy 컨테이너에서 app의 health를 확인해요
+      # 접속마다 gcloud가 IAP 터널을 새로 열어서 몇 초씩 걸려요. 횟수가 아니라 200초를 기준으로 기다려요.
+      # 접속 한 번이 IAP에서 멈춰도 job 제한(20분)까지 끌려가지 않게 vm-ssh마다 시간 제한을 둬요.
+      # timeout은 gcloud와 그 아래 ssh, IAP 터널 프로세스를 함께 끝내요
       - name: Wait for app health
         run: |
-          for _ in $(seq 1 40); do
-            if ssh vm 'cd /opt/kkulevel/infra && docker compose exec -T proxy wget -qO- http://app:8080/actuator/health' | grep -q '"UP"'; then
+          deadline=$((SECONDS + 200))
+          while [ "$SECONDS" -lt "$deadline" ]; do
+            if timeout -k 5 30 vm-ssh 'cd /opt/kkulevel/infra && docker compose exec -T proxy wget -qO- http://app:8080/actuator/health' | grep -q '"UP"'; then
               echo "app is UP"
               exit 0
             fi
             sleep 5
           done
           echo "::error::app이 200초 안에 UP이 되지 않았어요"
-          ssh vm 'cd /opt/kkulevel/infra && docker compose ps && docker compose logs --tail 80 app'
+          timeout -k 5 60 vm-ssh 'cd /opt/kkulevel/infra && docker compose ps && docker compose logs --tail 80 app'
           exit 1
 
       # 밖에서 HTTPS(인증서 검증 포함)로 닿는지 확인해요. 처음 배포 때는 인증서 발급에 시간이 걸릴 수 있어요
@@ -105,13 +367,63 @@ jobs:
             sleep 5
           done
           echo "::error::https://VM_HOST/actuator/health에 닿지 않아요"
-          ssh vm 'cd /opt/kkulevel/infra && docker compose logs --tail 80 proxy'
+          timeout -k 5 60 vm-ssh 'cd /opt/kkulevel/infra && docker compose logs --tail 80 proxy'
           exit 1
 
-      - name: Remove old images
-        if: success()
-        run: ssh vm 'docker image prune -f'
+      # push한(스캔한) digest와 VM에서 도는 app 컨테이너의 이미지 digest를 나란히 출력하고, 다르면 실패해요
+      - name: Compare pushed and running digests
+        run: |
+          set -euo pipefail
+          out=$(vm-ssh bash /opt/kkulevel/deploy-vm.sh running "$IMAGE_REF")
+          printf '%s\n' "$out"
+          state=$(sed -n 's/^state=//p' <<< "$out")
+          running=$(sed -n 's/^digest=//p' <<< "$out" | grep -F "$AR_IMAGE@" || true)
+          echo "배포할 이미지(push한 digest):   $IMAGE_REF"
+          echo "VM의 app 컨테이너 이미지 digest: ${running:-없음}"
+          if [ "$state" != running ] || ! grep -qxF "$IMAGE_REF" <<< "$running"; then
+            echo "::error::VM에서 도는 app 컨테이너의 이미지가 배포할 digest와 달라요 (컨테이너 상태: ${state:-알 수 없음})"
+            exit 1
+          fi
+          echo "digest가 같아요"
+          {
+            echo "### 배포한 이미지"
+            echo "- 배포할 이미지(push한 digest): \`$IMAGE_REF\`"
+            echo "- VM의 app 컨테이너 이미지 digest: \`$running\`"
+          } >> "$GITHUB_STEP_SUMMARY"
 
+      # 성공한 배포만 VM의 infra/app-image.history에 남겨요 (되돌릴 때 여기서 이전 digest를 찾아요)
+      - name: Record image and remove old images
+        run: |
+          vm-ssh bash /opt/kkulevel/deploy-vm.sh record "$IMAGE_REF"
+
+      # 지금 배포된 digest에 deployed 태그를 옮겨요. image-scan.yml이 매일 이 태그의 이미지를 스캔해요.
+      # 이미지를 받지 않고 레지스트리에서 매니페스트를 그대로 복사해요 (--prefer-index=false). 옮긴 뒤 digest가 같은지 확인해요
+      - name: Move deployed tag
+        env:
+          GCP_TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: |
+          set -euo pipefail
+          echo "::add-mask::$GCP_TOKEN"
+          printf '%s' "$GCP_TOKEN" | docker login -u oauth2accesstoken --password-stdin "https://$AR_HOST"
+          trap 'docker logout "https://$AR_HOST" > /dev/null' EXIT
+          docker buildx imagetools create --prefer-index=false --tag "$AR_IMAGE:deployed" "$IMAGE_REF"
+          tagged=$(docker buildx imagetools inspect "$AR_IMAGE:deployed" --format '{{json .Manifest}}' | jq -r '.digest')
+          echo "deployed 태그의 digest: $tagged"
+          if [ "$tagged" != "${IMAGE_REF#*@}" ]; then
+            echo "::error::deployed 태그가 배포한 digest를 가리키지 않아요"
+            exit 1
+          fi
+
+      # 이 job이 서비스 계정의 OS Login 프로필에 올린 키를 지우고, 러너의 키와 토큰 파일을 지워요.
+      # 프로필에서 지우지 못해도 키는 30분 뒤 만료돼요
       - name: Remove SSH key
         if: always()
-        run: rm -rf ~/.ssh
+        run: |
+          if [ -f ~/.ssh/google_compute_engine.pub ] && [ -s "$RUNNER_TEMP/gcloud-token" ]; then
+            CLOUDSDK_AUTH_ACCESS_TOKEN_FILE="$RUNNER_TEMP/gcloud-token" \
+            CLOUDSDK_CORE_ACCOUNT="$GCP_SERVICE_ACCOUNT" \
+            CLOUDSDK_CORE_DISABLE_PROMPTS=1 \
+              gcloud compute os-login ssh-keys remove --key-file ~/.ssh/google_compute_engine.pub --verbosity=error \
+              || echo "::warning::OS Login 프로필에서 SSH 키를 지우지 못했어요. 30분 뒤 만료돼요"
+          fi
+          rm -rf ~/.ssh "${RUNNER_TEMP:?}/gcloud-token" "${RUNNER_TEMP:?}/bin"

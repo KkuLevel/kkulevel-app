@@ -58,6 +58,7 @@ class AppointmentControllerTest(
             jsonPath("$.participants[0].is_me") { value(true) }
             jsonPath("$.participants[0].is_creator") { value(true) }
             jsonPath("$.participants[0].submitted") { value(false) }
+            jsonPath("$.participants[0].nickname") { value("테스트$CREATOR") }
         }
     }
 
@@ -153,6 +154,9 @@ class AppointmentControllerTest(
             jsonPath("$.participant_count") { value(2) }
             jsonPath("$.participants[1].is_me") { value(true) }
             jsonPath("$.participants[1].is_creator") { value(false) }
+            // 참여한 순서라 만든 사람이 먼저예요
+            jsonPath("$.participants[0].nickname") { value("테스트$CREATOR") }
+            jsonPath("$.participants[1].nickname") { value("테스트$FRIEND") }
         }
         get(FRIEND, "/appointments/invites/$code").andExpect { jsonPath("$.my_status") { value("joined") } }
     }

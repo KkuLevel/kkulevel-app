@@ -2,6 +2,7 @@ package com.kkulevel.kkulevel.feature.appointment
 
 import com.kkulevel.kkulevel.core.network.KkuApiException
 import com.kkulevel.kkulevel.data.fake.FakeApiException
+import com.kkulevel.kkulevel.data.model.AppointmentParticipant
 import com.kkulevel.kkulevel.data.model.AppointmentStatus
 import java.time.OffsetDateTime
 import java.time.ZoneId
@@ -70,5 +71,26 @@ class AppointmentTextsTest {
         assertEquals("결과가 나온 약속이에요", closedNotice(AppointmentStatus.RESULTED))
         assertEquals("취소된 약속이에요", closedNotice(AppointmentStatus.CANCELLED))
         assertEquals("끝난 약속이에요", closedNotice(AppointmentStatus.DONE))
+    }
+
+    @Test
+    fun `레벨 구간 문구는 서버 시드와 같다`() {
+        assertEquals(
+            listOf("집 앞 편의점", "동네 카페", "친구랑 저녁 약속", "데이트·소개팅", "꾸꾸꾸꾸꾸"),
+            (1..5).map(::levelLabel),
+        )
+    }
+
+    @Test
+    fun `참여자 이름은 나와 닉네임을 쓰고 닉네임이 없으면 순서로 부른다`() {
+        val participants = listOf(
+            AppointmentParticipant(isMe = false, isCreator = true, submitted = true, nickname = null),
+            AppointmentParticipant(isMe = false, isCreator = false, submitted = true, nickname = "서연"),
+            AppointmentParticipant(isMe = true, isCreator = false, submitted = false, nickname = "내닉네임"),
+            AppointmentParticipant(isMe = false, isCreator = false, submitted = false, nickname = " "),
+            AppointmentParticipant(isMe = false, isCreator = false, submitted = false, nickname = null),
+        )
+
+        assertEquals(listOf("만든 사람", "서연", "나", "참여자 2", "참여자 3"), participantNames(participants))
     }
 }

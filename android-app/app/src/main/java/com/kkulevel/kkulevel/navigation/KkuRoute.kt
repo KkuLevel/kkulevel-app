@@ -24,6 +24,10 @@ sealed interface KkuRoute {
     @Serializable data object Friends : KkuRoute
     @Serializable data object MyPage : KkuRoute
     @Serializable data object Settings : KkuRoute
+    @Serializable data object ChangeEmail : KkuRoute
+    @Serializable data object ChangePassword : KkuRoute
+    @Serializable data object Terms : KkuRoute
+    @Serializable data object Privacy : KkuRoute
     @Serializable data class PhotoManage(val photoId: Long) : KkuRoute
     @Serializable data class PhotoSource(
         val level: Int,

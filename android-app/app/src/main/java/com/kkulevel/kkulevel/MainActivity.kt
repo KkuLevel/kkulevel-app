@@ -138,7 +138,8 @@ class MainActivity : ComponentActivity() {
                         KkuRoute.MyPage, is KkuRoute.PhotoManage, is KkuRoute.PhotoSource, is KkuRoute.PhotoRegister ->
                             PhotoRoutes(route, session?.user, photos, account, images, navigator, modifier)
 
-                        KkuRoute.Notifications, KkuRoute.Friends, KkuRoute.Settings ->
+                        KkuRoute.Notifications, KkuRoute.Friends, KkuRoute.Settings,
+                        KkuRoute.ChangeEmail, KkuRoute.ChangePassword, KkuRoute.Terms, KkuRoute.Privacy ->
                             ExtensionRoutes(route, navigator, Modifier.consumeWindowInsets(padding).then(modifier))
 
                         else -> KkuRoutePlaceholder(route, navigator::back, modifier)

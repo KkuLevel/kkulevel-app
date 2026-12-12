@@ -42,7 +42,12 @@ class SettingsViewModelTest {
             val state = vm.uiState.value
             assertFalse(state.isLoading)
             assertEquals(
-                listOf(NotificationKey.SUBMITTED, NotificationKey.RESULT, NotificationKey.FEEDBACK_REQUEST),
+                listOf(
+                    NotificationKey.SUBMITTED,
+                    NotificationKey.RESULT,
+                    NotificationKey.FEEDBACK_REQUEST,
+                    NotificationKey.FRIEND_REQUEST,
+                ),
                 NotificationKey.entries,
             )
             assertEquals(NotificationSettings(), state.notifications)
@@ -127,6 +132,49 @@ class SettingsViewModelTest {
         }
 
     @Test
+    fun `친구 요청 토글도 친구 요청 키만 저장한다`() =
+        runTest {
+            val calls = mutableListOf<NotificationSettingsPatch>()
+            val base = FakeSettingsRepository()
+            val repo =
+                object : SettingsRepository by base {
+                    override suspend fun updateNotificationSettings(patch: NotificationSettingsPatch): NotificationSettings {
+                        calls += patch
+                        return base.updateNotificationSettings(patch)
+                    }
+                }
+            val vm = SettingsViewModel(repo)
+            advanceUntilIdle()
+
+            vm.onToggle(NotificationKey.FRIEND_REQUEST, false)
+            assertFalse(vm.uiState.value.notifications.friendRequest)
+            assertTrue(NotificationKey.FRIEND_REQUEST in vm.uiState.value.pendingKeys)
+
+            advanceUntilIdle()
+            assertEquals(listOf(NotificationSettingsPatch(friendRequest = false)), calls)
+            assertTrue(vm.uiState.value.pendingKeys.isEmpty())
+            assertEquals(NotificationSettings(friendRequest = false), base.getNotificationSettings())
+            assertEquals(NotificationSettings(friendRequest = false), vm.uiState.value.notifications)
+        }
+
+    @Test
+    fun `친구 요청 토글이 실패하면 그 토글만 되돌리고 메시지를 띄운다`() =
+        runTest {
+            val repo = FakeSettingsRepository(initial = NotificationSettings(result = false, friendRequest = false))
+            val vm = SettingsViewModel(repo)
+            advanceUntilIdle()
+            repo.shouldFail = true
+
+            vm.onToggle(NotificationKey.FRIEND_REQUEST, true)
+            assertTrue(vm.uiState.value.notifications.friendRequest)
+            advanceUntilIdle()
+
+            assertEquals(NotificationSettings(result = false, friendRequest = false), vm.uiState.value.notifications)
+            assertEquals(SettingsMessage.TOGGLE_FAILED, vm.uiState.value.message)
+            assertTrue(vm.uiState.value.pendingKeys.isEmpty())
+        }
+
+    @Test
     fun `요청 중인 토글의 탭은 무시하고 다른 토글은 받는다`() =
         runTest {
             val gate = CompletableDeferred<Unit>()
@@ -184,6 +232,7 @@ class SettingsViewModelTest {
                 NotificationKey.SUBMITTED to """{"submitted":false}""",
                 NotificationKey.RESULT to """{"result":false}""",
                 NotificationKey.FEEDBACK_REQUEST to """{"feedback_request":false}""",
+                NotificationKey.FRIEND_REQUEST to """{"friend_request":false}""",
             )
         NotificationKey.entries.forEach {
             assertEquals(expected[it], Json.encodeToString(NotificationSettingsPatch.of(it, false)))
@@ -193,11 +242,11 @@ class SettingsViewModelTest {
     @Test
     fun `모델에는 서버에 없는 초대와 마케팅 키가 없다`() {
         assertEquals(
-            setOf("SUBMITTED", "RESULT", "FEEDBACK_REQUEST"),
+            setOf("SUBMITTED", "RESULT", "FEEDBACK_REQUEST", "FRIEND_REQUEST"),
             NotificationKey.entries.map { it.name }.toSet(),
         )
         val json = Json { encodeDefaults = true }.encodeToString(NotificationSettings())
-        assertEquals("""{"submitted":true,"result":true,"feedback_request":true}""", json)
+        assertEquals("""{"submitted":true,"result":true,"feedback_request":true,"friend_request":true}""", json)
     }
 
     @Test
@@ -210,8 +259,18 @@ class SettingsViewModelTest {
     fun `응답 JSON을 모델로 읽는다`() {
         val parsed =
             Json.decodeFromString<NotificationSettings>(
-                """{"submitted":true,"result":true,"feedback_request":true}""",
+                """{"submitted":true,"result":true,"feedback_request":true,"friend_request":true}""",
             )
         assertEquals(NotificationSettings(), parsed)
+    }
+
+    @Test
+    fun `friend_request가 없는 응답은 친구 요청을 켠 것으로 읽는다`() {
+        val parsed =
+            Json.decodeFromString<NotificationSettings>(
+                """{"submitted":false,"result":true,"feedback_request":true}""",
+            )
+        assertTrue(parsed.friendRequest)
+        assertEquals(NotificationSettings(submitted = false), parsed)
     }
 }

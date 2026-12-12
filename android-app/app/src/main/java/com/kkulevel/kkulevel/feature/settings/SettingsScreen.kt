@@ -174,6 +174,7 @@ private fun NotificationKey.labelRes(): Int =
         NotificationKey.SUBMITTED -> R.string.settings_notification_submitted
         NotificationKey.RESULT -> R.string.settings_notification_result
         NotificationKey.FEEDBACK_REQUEST -> R.string.settings_notification_feedback_request
+        NotificationKey.FRIEND_REQUEST -> R.string.settings_notification_friend_request
     }
 
 @Composable

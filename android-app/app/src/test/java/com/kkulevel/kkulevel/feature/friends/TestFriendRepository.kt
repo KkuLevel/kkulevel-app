@@ -3,6 +3,7 @@ package com.kkulevel.kkulevel.feature.friends
 import com.kkulevel.kkulevel.feature.friends.data.AddFriendRequest
 import com.kkulevel.kkulevel.feature.friends.data.AddFriendResponse
 import com.kkulevel.kkulevel.feature.friends.data.FakeFriendRepository
+import com.kkulevel.kkulevel.feature.friends.data.FriendCodeResponse
 import com.kkulevel.kkulevel.feature.friends.data.FriendRepository
 import com.kkulevel.kkulevel.feature.friends.data.FriendRequestsResponse
 import com.kkulevel.kkulevel.feature.friends.data.FriendsResponse
@@ -16,6 +17,13 @@ class TestFriendRepository(
     var failLoad = false
     var failMutation = false
     var failAdd = false
+    var failCode = false
+
+    /** 값이 있으면 내 코드를 이 값으로 줘요. 요청 시점에 읽어서 늦게 끝나는 옛 응답을 흉내 낼 수 있어요 */
+    var codeOverride: String? = null
+
+    /** 값이 있으면 다음 내 코드 요청 한 번이 이 신호가 올 때까지 멈춰요 */
+    var codeGate: CompletableDeferred<Unit>? = null
 
     /** 값이 있으면 변경 요청이 이 신호가 올 때까지 멈춰요 */
     var gate: CompletableDeferred<Unit>? = null
@@ -30,6 +38,15 @@ class TestFriendRepository(
     override suspend fun getRequests(): FriendRequestsResponse {
         if (failLoad) throw IOException("load")
         return delegate.getRequests()
+    }
+
+    override suspend fun getMyFriendCode(): FriendCodeResponse {
+        val code = codeOverride
+        val gate = codeGate
+        codeGate = null
+        gate?.await()
+        if (failCode) throw IOException("code")
+        return code?.let(::FriendCodeResponse) ?: delegate.getMyFriendCode()
     }
 
     override suspend fun addFriend(request: AddFriendRequest): AddFriendResponse {

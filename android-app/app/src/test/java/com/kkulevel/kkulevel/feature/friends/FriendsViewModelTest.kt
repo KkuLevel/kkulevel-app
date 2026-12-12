@@ -1,9 +1,11 @@
 package com.kkulevel.kkulevel.feature.friends
 
 import com.kkulevel.kkulevel.feature.friends.data.FakeFriendRepository
+import com.kkulevel.kkulevel.feature.friends.data.SentFriendRequest
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -39,6 +41,177 @@ class FriendsViewModelTest {
         assertEquals(4, state.friends.size)
         assertEquals(1, state.requests.size)
         assertEquals("KKUMEABC", state.myFriendCode)
+    }
+
+    @Test
+    fun `보낸 요청을 불러오고 새로 보낸 요청이 맨 위에 붙는다`() {
+        val vm = viewModel()
+        assertEquals(listOf("지우"), vm.uiState.value.sentRequests.map { it.nickname })
+
+        vm.add("SUAH3456")
+        assertEquals(listOf("수아", "지우"), vm.uiState.value.sentRequests.map { it.nickname })
+    }
+
+    @Test
+    fun `보낸 요청을 취소하면 행이 사라지고 같은 코드로 다시 보낼 수 있다`() {
+        val vm = viewModel()
+        val sent = vm.uiState.value.sentRequests.single()
+        vm.onCancelSent(sent.requestId)
+
+        assertTrue(vm.uiState.value.sentRequests.isEmpty())
+        assertTrue(vm.uiState.value.pendingSentIds.isEmpty())
+        assertNull(vm.uiState.value.actionError)
+
+        vm.add("JIWU2345")
+        assertEquals(AddFriendNotice.Requested, vm.uiState.value.addNotice)
+        assertEquals(listOf("지우"), vm.uiState.value.sentRequests.map { it.nickname })
+    }
+
+    @Test
+    fun `취소를 연달아 누르면 한 번만 보내고 처리 중에는 알약을 막는다`() {
+        val repo = TestFriendRepository().apply { gate = CompletableDeferred() }
+        val vm = FriendsViewModel(repo)
+        val id = vm.uiState.value.sentRequests.single().requestId
+        vm.onCancelSent(id)
+        vm.onCancelSent(id)
+        assertEquals(1, repo.cancelCalls)
+        assertEquals(setOf(id), vm.uiState.value.pendingSentIds)
+
+        repo.gate!!.complete(Unit)
+        assertTrue(vm.uiState.value.pendingSentIds.isEmpty())
+        assertTrue(vm.uiState.value.sentRequests.isEmpty())
+    }
+
+    @Test
+    fun `취소가 실패하면 행을 두고 실패를 알린다`() {
+        val repo = TestFriendRepository()
+        val vm = FriendsViewModel(repo)
+        repo.failMutation = true
+        vm.onCancelSent(vm.uiState.value.sentRequests.single().requestId)
+
+        assertEquals(1, vm.uiState.value.sentRequests.size)
+        assertEquals(FriendActionError.Failed, vm.uiState.value.actionError)
+        assertTrue(vm.uiState.value.pendingSentIds.isEmpty())
+    }
+
+    @Test
+    fun `이미 처리된 요청을 취소하면 이미 처리됐다고 알리고 목록을 새로 받는다`() =
+        runTest {
+            val fake = FakeFriendRepository()
+            val vm = FriendsViewModel(fake)
+            val id = vm.uiState.value.sentRequests.single().requestId
+            // 다른 곳에서 먼저 처리됐어요
+            fake.cancelRequest(id)
+            vm.onCancelSent(id)
+
+            assertEquals(FriendActionError.RequestGone, vm.uiState.value.actionError)
+            assertTrue(vm.uiState.value.sentRequests.isEmpty())
+        }
+
+    @Test
+    fun `이미 처리된 받은 요청을 수락하면 이미 처리됐다고 알린다`() =
+        runTest {
+            val fake = FakeFriendRepository()
+            val vm = FriendsViewModel(fake)
+            fake.declineRequest(1)
+            vm.onAccept(1)
+
+            assertEquals(FriendActionError.RequestGone, vm.uiState.value.actionError)
+            assertTrue(vm.uiState.value.requests.isEmpty())
+            assertEquals(4, vm.uiState.value.friends.size)
+        }
+
+    @Test
+    fun `이미 친구가 아닌 사람을 삭제하면 그렇다고 알리고 목록을 새로 받는다`() =
+        runTest {
+            val fake = FakeFriendRepository()
+            val vm = FriendsViewModel(fake)
+            val friend = vm.uiState.value.friends.first()
+            fake.deleteFriend(friend.userId)
+            vm.onDeleteClick(friend)
+            vm.onConfirm()
+
+            assertEquals(FriendActionError.NotFriend, vm.uiState.value.actionError)
+            assertEquals(3, vm.uiState.value.friends.size)
+        }
+
+    @Test
+    fun `취소는 됐고 다시 받기가 실패하면 행을 지워 두고 안내한다`() {
+        val repo = TestFriendRepository()
+        val vm = FriendsViewModel(repo)
+        repo.failLoad = true
+        vm.onCancelSent(vm.uiState.value.sentRequests.single().requestId)
+
+        val state = vm.uiState.value
+        assertTrue(state.sentRequests.isEmpty())
+        assertTrue(state.pendingSentIds.isEmpty())
+        assertTrue(state.refreshFailed)
+        assertNull(state.actionError)
+        assertEquals(4, state.friends.size)
+    }
+
+    @Test
+    fun `삭제와 차단은 같은 사람의 보낸 요청도 지운다`() {
+        for (block in listOf(false, true)) {
+            val repo = TestFriendRepository().apply { sentOverride = listOf(SentFriendRequest(9, 12, "민지", "2026-12-11T18:30:00+09:00")) }
+            val vm = FriendsViewModel(repo)
+            val minji = vm.uiState.value.friends.first { it.userId == 12L }
+            assertEquals(listOf(12L), vm.uiState.value.sentRequests.map { it.userId })
+
+            // 다시 받기가 실패해야 화면에서 직접 지운 결과가 남아요
+            repo.failLoad = true
+            if (block) vm.onBlockClick(minji) else vm.onDeleteClick(minji)
+            vm.onConfirm()
+
+            assertTrue(vm.uiState.value.friends.none { it.userId == 12L })
+            assertTrue(vm.uiState.value.sentRequests.isEmpty())
+            assertTrue(vm.uiState.value.refreshFailed)
+        }
+    }
+
+    @Test
+    fun `실패 화면이면 다시 보일 때 새로 받지 않는다`() {
+        val repo = TestFriendRepository().apply { failLoad = true }
+        val vm = FriendsViewModel(repo)
+        assertTrue(vm.uiState.value.loadFailed)
+
+        vm.onStart()
+        assertTrue(vm.uiState.value.loadFailed)
+        assertFalse(vm.uiState.value.refreshFailed)
+    }
+
+    @Test
+    fun `다시 보일 때 목록만 새로 받는다`() =
+        runTest {
+            val fake = FakeFriendRepository()
+            val vm = FriendsViewModel(fake)
+            fake.cancelRequest(vm.uiState.value.sentRequests.single().requestId)
+
+            vm.onStart()
+            assertTrue(vm.uiState.value.sentRequests.isEmpty())
+        }
+
+    @Test
+    fun `스낵바에서 다시 받기가 성공하면 불러오기 실패도 풀린다`() {
+        val repo = TestFriendRepository().apply { failLoad = true }
+        val vm = FriendsViewModel(repo)
+        assertTrue(vm.uiState.value.loadFailed)
+
+        repo.failLoad = false
+        vm.onRefreshRetry()
+        assertFalse(vm.uiState.value.loadFailed)
+        assertEquals(4, vm.uiState.value.friends.size)
+    }
+
+    @Test
+    fun `보낸 요청도 검색어로 거른다`() {
+        val vm = viewModel()
+        vm.onQueryChange("지우")
+        assertEquals(listOf("지우"), vm.uiState.value.visibleSentRequests.map { it.nickname })
+        assertTrue(vm.uiState.value.visibleFriends.isEmpty())
+
+        vm.onQueryChange("민지")
+        assertTrue(vm.uiState.value.visibleSentRequests.isEmpty())
     }
 
     @Test
@@ -174,17 +347,17 @@ class FriendsViewModelTest {
     }
 
     @Test
-    fun `변경이 실패하면 actionFailed가 켜지고 목록은 그대로다`() {
+    fun `변경이 실패하면 실패를 알리고 목록은 그대로다`() {
         val repo = TestFriendRepository()
         val vm = FriendsViewModel(repo)
         repo.failMutation = true
         vm.onDeleteClick(vm.uiState.value.friends.first())
         vm.onConfirm()
 
-        assertTrue(vm.uiState.value.actionFailed)
+        assertEquals(FriendActionError.Failed, vm.uiState.value.actionError)
         assertEquals(4, vm.uiState.value.friends.size)
-        vm.onActionFailedShown()
-        assertFalse(vm.uiState.value.actionFailed)
+        vm.onActionErrorShown()
+        assertNull(vm.uiState.value.actionError)
     }
 
     @Test
@@ -194,7 +367,7 @@ class FriendsViewModelTest {
         repo.failLoad = true
         vm.onDecline(1)
 
-        assertFalse(vm.uiState.value.actionFailed)
+        assertNull(vm.uiState.value.actionError)
     }
 
     @Test
@@ -260,7 +433,7 @@ class FriendsViewModelTest {
         assertEquals(5, state.friends.size)
         assertEquals(0, state.friends.first { it.nickname == "지훈" }.appointmentCount)
         assertTrue(state.refreshFailed)
-        assertFalse(state.actionFailed)
+        assertNull(state.actionError)
         assertTrue(state.pendingRequestIds.isEmpty())
 
         // 요청이 사라졌으니 같은 요청을 다시 수락할 수 없다
@@ -293,7 +466,7 @@ class FriendsViewModelTest {
         assertEquals(3, vm.uiState.value.friends.size)
         assertTrue(vm.uiState.value.friends.none { it.userId == friend.userId })
         assertTrue(vm.uiState.value.refreshFailed)
-        assertFalse(vm.uiState.value.actionFailed)
+        assertNull(vm.uiState.value.actionError)
     }
 
     @Test
@@ -352,7 +525,7 @@ class FriendsViewModelTest {
 
         assertEquals(1, vm.uiState.value.requests.size)
         assertEquals(4, vm.uiState.value.friends.size)
-        assertTrue(vm.uiState.value.actionFailed)
+        assertEquals(FriendActionError.Failed, vm.uiState.value.actionError)
         assertFalse(vm.uiState.value.refreshFailed)
     }
 }

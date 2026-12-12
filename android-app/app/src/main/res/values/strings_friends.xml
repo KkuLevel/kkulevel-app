@@ -38,4 +38,25 @@
     <string name="friends_block_title">%1$s님을 차단할까요?</string>
     <string name="friends_block_body">친구 목록에서 사라지고, 이 친구의 코드로는 다시 추가할 수 없어요.</string>
     <string name="friends_block_confirm">차단</string>
+    <string name="friends_sent_header">보낸 요청 %1$d</string>
+    <string name="friends_sent_subtitle">요청 보냄 · 응답 대기</string>
+    <string name="friends_sent_cancel">취소</string>
+    <string name="friends_blocks_link">차단 목록</string>
+    <string name="friend_blocks_title">차단 목록</string>
+    <string name="friend_blocks_back">뒤로</string>
+    <string name="friend_blocks_header">차단한 사람 %1$d</string>
+    <string name="friend_blocks_subtitle">%1$d월 %2$d일에 차단</string>
+    <string name="friend_blocks_subtitle_unknown">차단함</string>
+    <string name="friend_blocks_unblock">해제</string>
+    <string name="friend_blocks_notice">차단한 사람은 친구 코드로 나를 찾거나 친구 요청을 보낼 수 없어요. 차단을 풀어도 친구 목록에는 돌아오지 않아요.</string>
+    <string name="friend_blocks_empty_title">차단한 사람이 없어요</string>
+    <string name="friend_blocks_empty_body">친구 행의 ··· 메뉴에서 차단할 수 있어요</string>
+    <string name="friend_blocks_load_failed">차단 목록을 불러오지 못했어요</string>
+    <string name="friend_blocks_already_unblocked">이미 차단이 풀렸어요</string>
+    <string name="friend_blocks_unblock_description">%1$s 차단 해제</string>
+    <string name="friends_accept_description">%1$s 요청 수락</string>
+    <string name="friends_decline_description">%1$s 요청 거절</string>
+    <string name="friends_sent_cancel_description">%1$s 요청 취소</string>
+    <string name="friends_request_gone">이미 처리된 요청이에요</string>
+    <string name="friends_not_friend">이미 친구가 아니에요</string>
 </resources>

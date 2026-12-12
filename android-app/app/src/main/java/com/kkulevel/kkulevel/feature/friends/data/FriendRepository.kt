@@ -10,6 +10,12 @@ interface FriendRepository {
     /** `GET /friends/requests` */
     suspend fun getRequests(): FriendRequestsResponse
 
+    /** `GET /friends/requests/sent`. 내가 보내고 아직 응답이 없는 요청, 최신순 */
+    suspend fun getSentRequests(): List<SentFriendRequest>
+
+    /** `GET /friends/blocks`. 내가 차단한 사람, 최신순 */
+    suspend fun getBlockedUsers(): List<BlockedUser>
+
     /** `GET /users/me/friend-code` */
     suspend fun getMyFriendCode(): FriendCodeResponse
 
@@ -27,6 +33,12 @@ interface FriendRepository {
 
     /** `POST /friends/{user_id}/block` */
     suspend fun blockFriend(userId: Long)
+
+    /** `DELETE /friends/requests/{id}`. 이미 처리된 요청이면 [FriendErrorCodes.FRIEND_REQUEST_NOT_FOUND] */
+    suspend fun cancelRequest(requestId: Long)
+
+    /** `DELETE /friends/{user_id}/block`. 풀어도 친구 목록에는 돌아오지 않아요. 차단한 사람이 아니면 [FriendErrorCodes.FRIEND_NOT_FOUND] */
+    suspend fun unblock(userId: Long)
 }
 
 /** 친구 API가 돌려주는 에러 코드예요. 서버 `ErrorCode`와 같아요 */
@@ -43,9 +55,9 @@ object FriendErrorCodes {
     /** 이미 보낸 요청이 있어요 (409) */
     const val FRIEND_REQUEST_EXISTS = "FRIEND_REQUEST_EXISTS"
 
-    /** 받은 요청이 아니거나 이미 처리했어요 (404) */
+    /** 받은(취소할 때는 보낸) 요청이 아니거나 이미 처리했어요 (404) */
     const val FRIEND_REQUEST_NOT_FOUND = "FRIEND_REQUEST_NOT_FOUND"
 
-    /** 친구가 아니에요 (404) */
+    /** 친구가 아니에요. 차단을 풀 때는 차단한 사람이 아니에요 (404) */
     const val FRIEND_NOT_FOUND = "FRIEND_NOT_FOUND"
 }

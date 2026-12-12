@@ -112,6 +112,7 @@ fun KkuNavigation(
             }
             navigation<FriendsGraph>(startDestination = KkuRoute.Friends) {
                 kkuScreen<KkuRoute.Friends>(content)
+                kkuScreen<KkuRoute.FriendBlocks>(content)
             }
             navigation<MyPageGraph>(startDestination = KkuRoute.MyPage) {
                 kkuScreen<KkuRoute.MyPage>(content)

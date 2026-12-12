@@ -26,6 +26,7 @@ internal fun KkuRoutePlaceholder(route: KkuRoute, onBack: () -> Unit, modifier: 
             is KkuRoute.Feedback -> "피드백"
             KkuRoute.Notifications -> "알림"
             KkuRoute.Friends -> "친구"
+            KkuRoute.FriendBlocks -> "차단 목록"
             KkuRoute.MyPage -> "마이"
             KkuRoute.Settings -> "설정"
             KkuRoute.ChangeEmail -> "이메일 변경"

@@ -1,6 +1,5 @@
 package com.kkulevel.kkulevel.feature.friends
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -17,18 +16,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -47,9 +43,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -68,13 +61,18 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kkulevel.kkulevel.R
 import com.kkulevel.kkulevel.feature.friends.data.Friend
 import com.kkulevel.kkulevel.feature.friends.data.FriendRequest
+import com.kkulevel.kkulevel.feature.friends.data.SentFriendRequest
 
 /** 09 친구 화면의 진입점이에요. 하단 탭 바는 내비게이션(#189)이 감싸요 */
 @Composable
-fun FriendsRoute(modifier: Modifier = Modifier, viewModel: FriendsViewModel = hiltViewModel()) {
+fun FriendsRoute(
+    onOpenBlocks: () -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: FriendsViewModel = hiltViewModel(),
+) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    // 탭 상태가 복원돼서 목록이 낡을 수 있어요. 다시 보일 때 화면은 그대로 두고 목록만 받아요
-    LifecycleEventEffect(Lifecycle.Event.ON_START) { viewModel.onRefreshRetry() }
+    // 탭 상태가 복원되거나 09-B에서 돌아오면 목록이 낡을 수 있어요. 다시 보일 때 화면은 그대로 두고 목록만 받아요
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { viewModel.onStart() }
     FriendsScreen(
         uiState = uiState,
         onQueryChange = viewModel::onQueryChange,
@@ -85,11 +83,13 @@ fun FriendsRoute(modifier: Modifier = Modifier, viewModel: FriendsViewModel = hi
         onAddNoticeShown = viewModel::onAddNoticeShown,
         onAccept = viewModel::onAccept,
         onDecline = viewModel::onDecline,
+        onCancelSent = viewModel::onCancelSent,
+        onOpenBlocks = onOpenBlocks,
         onDeleteClick = viewModel::onDeleteClick,
         onBlockClick = viewModel::onBlockClick,
         onConfirm = viewModel::onConfirm,
         onConfirmDismiss = viewModel::onConfirmDismiss,
-        onActionFailedShown = viewModel::onActionFailedShown,
+        onActionErrorShown = viewModel::onActionErrorShown,
         onRefreshFailedShown = viewModel::onRefreshFailedShown,
         onRefreshRetry = viewModel::onRefreshRetry,
         onRetry = viewModel::load,
@@ -108,11 +108,13 @@ fun FriendsScreen(
     onAddNoticeShown: () -> Unit,
     onAccept: (Long) -> Unit,
     onDecline: (Long) -> Unit,
+    onCancelSent: (Long) -> Unit,
+    onOpenBlocks: () -> Unit,
     onDeleteClick: (Friend) -> Unit,
     onBlockClick: (Friend) -> Unit,
     onConfirm: () -> Unit,
     onConfirmDismiss: () -> Unit,
-    onActionFailedShown: () -> Unit,
+    onActionErrorShown: () -> Unit,
     onRefreshFailedShown: () -> Unit,
     onRefreshRetry: () -> Unit,
     onRetry: () -> Unit,
@@ -120,7 +122,7 @@ fun FriendsScreen(
 ) {
     // Material 기본 글자 스타일(줄 높이 24sp)을 빼고 서체의 기본 줄 높이를 써요. 와이어프레임의 줄 높이가 "normal"이에요
     CompositionLocalProvider(LocalTextStyle provides TextStyle.Default) {
-        FriendsContent(uiState, onQueryChange, onAddClick, onAddCodeChange, onAddSubmit, onAddDismiss, onAddNoticeShown, onAccept, onDecline, onDeleteClick, onBlockClick, onConfirm, onConfirmDismiss, onActionFailedShown, onRefreshFailedShown, onRefreshRetry, onRetry, modifier)
+        FriendsContent(uiState, onQueryChange, onAddClick, onAddCodeChange, onAddSubmit, onAddDismiss, onAddNoticeShown, onAccept, onDecline, onCancelSent, onOpenBlocks, onDeleteClick, onBlockClick, onConfirm, onConfirmDismiss, onActionErrorShown, onRefreshFailedShown, onRefreshRetry, onRetry, modifier)
     }
 }
 
@@ -135,22 +137,24 @@ private fun FriendsContent(
     onAddNoticeShown: () -> Unit,
     onAccept: (Long) -> Unit,
     onDecline: (Long) -> Unit,
+    onCancelSent: (Long) -> Unit,
+    onOpenBlocks: () -> Unit,
     onDeleteClick: (Friend) -> Unit,
     onBlockClick: (Friend) -> Unit,
     onConfirm: () -> Unit,
     onConfirmDismiss: () -> Unit,
-    onActionFailedShown: () -> Unit,
+    onActionErrorShown: () -> Unit,
     onRefreshFailedShown: () -> Unit,
     onRefreshRetry: () -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
-    val actionFailedMessage = stringResource(R.string.friends_action_failed)
-    LaunchedEffect(uiState.actionFailed) {
-        if (uiState.actionFailed) {
-            snackbarHostState.showSnackbar(actionFailedMessage)
-            onActionFailedShown()
+    val actionErrorMessage = uiState.actionError?.let { stringResource(it.messageRes()) }
+    LaunchedEffect(uiState.actionError) {
+        if (actionErrorMessage != null) {
+            snackbarHostState.showSnackbar(actionErrorMessage)
+            onActionErrorShown()
         }
     }
     val requestedMessage = stringResource(R.string.friends_add_requested)
@@ -201,6 +205,8 @@ private fun FriendsContent(
                         uiState = uiState,
                         onAccept = onAccept,
                         onDecline = onDecline,
+                        onCancelSent = onCancelSent,
+                        onOpenBlocks = onOpenBlocks,
                         onDeleteClick = onDeleteClick,
                         onBlockClick = onBlockClick,
                     )
@@ -312,12 +318,15 @@ private fun FriendsList(
     uiState: FriendsUiState,
     onAccept: (Long) -> Unit,
     onDecline: (Long) -> Unit,
+    onCancelSent: (Long) -> Unit,
+    onOpenBlocks: () -> Unit,
     onDeleteClick: (Friend) -> Unit,
     onBlockClick: (Friend) -> Unit,
 ) {
     val requests = uiState.visibleRequests
+    val sent = uiState.visibleSentRequests
     val friends = uiState.visibleFriends
-    val searchEmpty = uiState.isSearching && requests.isEmpty() && friends.isEmpty()
+    val searchEmpty = uiState.isSearching && requests.isEmpty() && sent.isEmpty() && friends.isEmpty()
 
     LazyColumn(contentPadding = PaddingValues(horizontal = FriendsWireframeStyle.BodyPadding)) {
         if (searchEmpty) {
@@ -341,6 +350,22 @@ private fun FriendsList(
                 )
             }
         }
+        // 보낸 요청은 없으면 구역째 숨겨요
+        if (sent.isNotEmpty()) {
+            item { SectionHeader(stringResource(R.string.friends_sent_header, sent.size)) }
+            items(sent.size, key = { "sent-${sent[it].requestId}" }) { index ->
+                val request = sent[index]
+                SinglePillRow(
+                    name = request.nickname,
+                    subtitle = stringResource(R.string.friends_sent_subtitle),
+                    pill = stringResource(R.string.friends_sent_cancel),
+                    pillDescription = stringResource(R.string.friends_sent_cancel_description, request.nickname),
+                    enabled = request.requestId !in uiState.pendingSentIds,
+                    showDivider = false,
+                    onClick = { onCancelSent(request.requestId) },
+                )
+            }
+        }
         if (friends.isNotEmpty() || !uiState.isSearching) {
             item { SectionHeader(stringResource(R.string.friends_list_header, friends.size)) }
             if (friends.isEmpty()) {
@@ -356,18 +381,42 @@ private fun FriendsList(
                 )
             }
         }
+        if (!uiState.isSearching) {
+            item { BlocksLinkRow(onClick = onOpenBlocks) }
+        }
     }
 }
 
+/** 친구 목록 아래의 "차단 목록 ›" 행. 12 설정의 이동 행과 같은 모양이에요 */
 @Composable
-private fun SectionHeader(text: String) {
-    Text(
-        text = text,
-        fontSize = FriendsWireframeStyle.SectionSize,
-        fontWeight = FontWeight.Medium,
-        color = FriendsWireframeStyle.Gray,
-        modifier = Modifier.padding(top = FriendsWireframeStyle.SectionTop, bottom = FriendsWireframeStyle.SectionBottom),
-    )
+private fun BlocksLinkRow(onClick: () -> Unit) {
+    // 행 높이 50은 아래 구분선까지 포함해요
+    Column(
+        Modifier
+            .padding(top = FriendsWireframeStyle.SectionTop)
+            .fillMaxWidth()
+            .height(FriendsWireframeStyle.LinkRowHeight)
+            .clickable(role = Role.Button, onClick = onClick),
+    ) {
+        Row(
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                stringResource(R.string.friends_blocks_link),
+                fontSize = FriendsWireframeStyle.LinkTextSize,
+                color = FriendsWireframeStyle.Text,
+            )
+            Text(
+                "›",
+                fontSize = FriendsWireframeStyle.ChevronSize,
+                color = FriendsWireframeStyle.Gray,
+                modifier = Modifier.clearAndSetSemantics {},
+            )
+        }
+        RowDivider(show = true)
+    }
 }
 
 @Composable
@@ -381,63 +430,6 @@ private fun EmptyText(text: String) {
 }
 
 @Composable
-private fun RowContent(
-    name: String,
-    subtitle: String,
-    trailing: @Composable () -> Unit,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth().height(FriendsWireframeStyle.RowHeight),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(FriendsWireframeStyle.RowGap),
-    ) {
-        Box(Modifier.size(FriendsWireframeStyle.AvatarSize).background(FriendsWireframeStyle.Avatar, CircleShape))
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                name,
-                fontSize = FriendsWireframeStyle.NameSize,
-                fontWeight = FontWeight.Medium,
-                color = FriendsWireframeStyle.Text,
-            )
-            Text(subtitle, fontSize = FriendsWireframeStyle.SubtitleSize, color = FriendsWireframeStyle.Gray)
-        }
-        trailing()
-    }
-}
-
-@Composable
-private fun RowDivider(show: Boolean) {
-    if (show) HorizontalDivider(thickness = 1.dp, color = FriendsWireframeStyle.Divider)
-}
-
-@Composable
-private fun Pill(
-    text: String,
-    enabled: Boolean,
-    filled: Boolean,
-    onClick: () -> Unit,
-) {
-    val shape = RoundedCornerShape(FriendsWireframeStyle.PillRadius)
-    Box(
-        modifier =
-            Modifier
-                .alpha(if (enabled) 1f else 0.5f)
-                .clip(shape)
-                .background(if (filled) FriendsWireframeStyle.Accent else FriendsWireframeStyle.Background)
-                .then(if (filled) Modifier else Modifier.border(BorderStroke(1.dp, FriendsWireframeStyle.Border), shape))
-                .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-                .padding(horizontal = FriendsWireframeStyle.PillPaddingH, vertical = FriendsWireframeStyle.PillPaddingV),
-    ) {
-        Text(
-            text,
-            fontSize = FriendsWireframeStyle.PillSize,
-            fontWeight = FontWeight.Medium,
-            color = if (filled) Color.White else FriendsWireframeStyle.Text,
-        )
-    }
-}
-
-@Composable
 private fun RequestRow(
     request: FriendRequest,
     enabled: Boolean,
@@ -448,8 +440,20 @@ private fun RequestRow(
     Column {
         RowContent(request.nickname, stringResource(R.string.friends_request_subtitle)) {
             Row(horizontalArrangement = Arrangement.spacedBy(FriendsWireframeStyle.PillGap)) {
-                Pill(stringResource(R.string.friends_accept), enabled = enabled, filled = true, onClick = onAccept)
-                Pill(stringResource(R.string.friends_decline), enabled = enabled, filled = false, onClick = onDecline)
+                Pill(
+                    stringResource(R.string.friends_accept),
+                    description = stringResource(R.string.friends_accept_description, request.nickname),
+                    enabled = enabled,
+                    filled = true,
+                    onClick = onAccept,
+                )
+                Pill(
+                    stringResource(R.string.friends_decline),
+                    description = stringResource(R.string.friends_decline_description, request.nickname),
+                    enabled = enabled,
+                    filled = false,
+                    onClick = onDecline,
+                )
             }
         }
         RowDivider(showDivider)
@@ -573,6 +577,13 @@ private fun AddFriendDialog(
     )
 }
 
+private fun FriendActionError.messageRes(): Int =
+    when (this) {
+        FriendActionError.Failed -> R.string.friends_action_failed
+        FriendActionError.RequestGone -> R.string.friends_request_gone
+        FriendActionError.NotFriend -> R.string.friends_not_friend
+    }
+
 private fun AddFriendError.messageRes(): Int =
     when (this) {
         AddFriendError.NotFound -> R.string.friends_error_not_found
@@ -623,10 +634,11 @@ private fun FriendsScreenPreview() {
                     isLoading = false,
                     friends = listOf(Friend(12, "민지", 5), Friend(15, "하린", 0)),
                     requests = listOf(FriendRequest(1, 11, "지훈", "2026-12-09T10:00:00+09:00")),
+                    sentRequests = listOf(SentFriendRequest(2, 22, "지우", "2026-12-11T18:30:00+09:00")),
                 ),
             onQueryChange = {}, onAddClick = {}, onAddCodeChange = {}, onAddSubmit = {}, onAddDismiss = {}, onAddNoticeShown = {},
-            onAccept = {}, onDecline = {}, onDeleteClick = {}, onBlockClick = {}, onConfirm = {},
-            onConfirmDismiss = {}, onActionFailedShown = {}, onRefreshFailedShown = {}, onRefreshRetry = {}, onRetry = {},
+            onAccept = {}, onDecline = {}, onCancelSent = {}, onOpenBlocks = {}, onDeleteClick = {}, onBlockClick = {}, onConfirm = {},
+            onConfirmDismiss = {}, onActionErrorShown = {}, onRefreshFailedShown = {}, onRefreshRetry = {}, onRetry = {},
         )
     }
 }

@@ -2,6 +2,7 @@ package com.kkulevel.kkulevel.feature.friends
 
 import com.kkulevel.kkulevel.feature.friends.data.Friend
 import com.kkulevel.kkulevel.feature.friends.data.FriendRequest
+import com.kkulevel.kkulevel.feature.friends.data.SentFriendRequest
 
 /** 친구 추가 창에 보여 줄 오류 */
 enum class AddFriendError { NotFound, Self, AlreadyFriend, RequestExists, Network }
@@ -21,6 +22,18 @@ data class AddFriendDialogState(
     val isSubmitting: Boolean = false,
 )
 
+/** 바꾸기가 실패했을 때 스낵바로 알릴 내용 */
+enum class FriendActionError {
+    /** 네트워크 등. 잠시 뒤에 다시 하면 돼요 */
+    Failed,
+
+    /** 요청이 이미 수락·거절·취소됐어요 (FRIEND_REQUEST_NOT_FOUND) */
+    RequestGone,
+
+    /** 이미 친구가 아니에요 (FRIEND_NOT_FOUND) */
+    NotFriend,
+}
+
 /** 삭제·차단 확인 창이 묻는 대상 */
 sealed interface FriendConfirm {
     val friend: Friend
@@ -35,16 +48,19 @@ data class FriendsUiState(
     val loadFailed: Boolean = false,
     val friends: List<Friend> = emptyList(),
     val requests: List<FriendRequest> = emptyList(),
+    val sentRequests: List<SentFriendRequest> = emptyList(),
     val query: String = "",
     val myFriendCode: String = "",
     val addDialog: AddFriendDialogState? = null,
     val addNotice: AddFriendNotice? = null,
     val confirm: FriendConfirm? = null,
-    val actionFailed: Boolean = false,
+    val actionError: FriendActionError? = null,
     /** 바꾸기는 됐는데 목록을 다시 받지 못했어요 */
     val refreshFailed: Boolean = false,
     /** 수락·거절을 보내는 중인 요청. 버튼을 막는 데 써요 */
     val pendingRequestIds: Set<Long> = emptySet(),
+    /** 취소를 보내는 중인 보낸 요청 */
+    val pendingSentIds: Set<Long> = emptySet(),
 ) {
     private val keyword get() = query.trim()
 
@@ -54,6 +70,9 @@ data class FriendsUiState(
 
     val visibleRequests: List<FriendRequest>
         get() = requests.filter { it.nickname.contains(keyword, ignoreCase = true) }
+
+    val visibleSentRequests: List<SentFriendRequest>
+        get() = sentRequests.filter { it.nickname.contains(keyword, ignoreCase = true) }
 
     val isSearching: Boolean get() = keyword.isNotEmpty()
 }

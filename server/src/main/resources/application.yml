@@ -56,8 +56,12 @@ kkulevel:
   photo:
     dir: ${PHOTO_DIR}
   # 로그인·회원가입·소셜 로그인·이메일 변경·비밀번호 변경 요청을 IP마다 합쳐서 1분에 이만큼만 받아요 (넘으면 429)
+  # 이메일·비밀번호 변경에서 계정마다 지금 비밀번호를 15분 안에 5번 틀리면 15분 동안 맞는 비밀번호도 429예요
   rate-limit:
     login-per-minute: 10
+    password-max-failures: 5
+    password-failure-window: 15m
+    password-lock-duration: 15m
   # 소셜 로그인 ID Token 검증 (auth). client-ids가 비어 있으면 그 로그인은 503이에요
   oauth:
     kakao:

@@ -52,7 +52,8 @@ class UserController(
             "이메일로 가입한 계정만 바꿀 수 있고 바뀐 내 정보를 돌려줘요. 세션은 그대로예요. " +
                 "소셜 계정이면 403 AUTH_NOT_EMAIL_ACCOUNT, 지금 비밀번호가 틀리면 400 AUTH_WRONG_PASSWORD, " +
                 "지금과 같은 이메일이면 400 INVALID_REQUEST, 이미 가입된 이메일이면 409 AUTH_EMAIL_TAKEN이에요. " +
-                "로그인과 같은 IP별 요청 횟수 제한을 받아요(넘으면 429 RATE_LIMITED).",
+                "로그인과 같은 IP별 요청 횟수 제한을 받아요(넘으면 429 RATE_LIMITED). " +
+                "계정마다 지금 비밀번호를 15분 안에 5번 틀리면 15분 동안 맞는 비밀번호도 429 RATE_LIMITED예요.",
     )
     @PutMapping("/email")
     fun changeEmail(
@@ -66,7 +67,8 @@ class UserController(
             "이메일로 가입한 계정만 바꿀 수 있어요. 성공하면 204이고, 이 요청의 세션만 남기고 다른 기기의 세션은 모두 끊어요. " +
                 "소셜 계정이면 403 AUTH_NOT_EMAIL_ACCOUNT, 지금 비밀번호가 틀리면 400 AUTH_WRONG_PASSWORD, " +
                 "새 비밀번호가 지금과 같으면 400 INVALID_REQUEST예요. " +
-                "로그인과 같은 IP별 요청 횟수 제한을 받아요(넘으면 429 RATE_LIMITED).",
+                "로그인과 같은 IP별 요청 횟수 제한을 받아요(넘으면 429 RATE_LIMITED). " +
+                "계정마다 지금 비밀번호를 15분 안에 5번 틀리면 15분 동안 맞는 비밀번호도 429 RATE_LIMITED예요.",
     )
     @PutMapping("/password")
     @ResponseStatus(HttpStatus.NO_CONTENT)

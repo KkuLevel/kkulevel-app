@@ -21,10 +21,11 @@ class GlobalExceptionHandler : ResponseEntityExceptionHandler() {
     private val log = LoggerFactory.getLogger(javaClass)
 
     @ExceptionHandler(ApiException::class)
-    fun handleApiException(e: ApiException): ResponseEntity<ErrorResponse> =
-        ResponseEntity
-            .status(e.errorCode.status)
-            .body(ErrorResponse.of(e.errorCode, e.message ?: e.errorCode.defaultMessage))
+    fun handleApiException(e: ApiException): ResponseEntity<ErrorResponse> {
+        val builder = ResponseEntity.status(e.errorCode.status)
+        e.retryAfter?.let { builder.header(HttpHeaders.RETRY_AFTER, retryAfterSeconds(it).toString()) }
+        return builder.body(ErrorResponse.of(e.errorCode, e.message ?: e.errorCode.defaultMessage))
+    }
 
     @ExceptionHandler(Exception::class)
     fun handleUnexpected(e: Exception): ResponseEntity<ErrorResponse> {

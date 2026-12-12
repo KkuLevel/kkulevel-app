@@ -37,6 +37,7 @@ class AuthService(
     private val idTokenVerifier: IdTokenVerifier,
     private val sessionTokenService: SessionTokenService,
     private val scaleService: ScaleService,
+    private val passwordAttemptLimiter: PasswordAttemptLimiter,
 ) {
     // bcrypt. 저장 형식에 {bcrypt} 접두사가 붙어서 나중에 알고리즘을 바꿔도 예전 해시를 읽을 수 있어요
     private val passwordEncoder: PasswordEncoder = PasswordEncoderFactories.createDelegatingPasswordEncoder()
@@ -149,6 +150,7 @@ class AuthService(
     }
 
     // 소셜 계정이면 403, 지금 비밀번호가 틀리면 400이에요. 로그인한 상태라 401은 쓰지 않아요.
+    // 계정별로 너무 많이 틀려 잠겼으면 비밀번호를 확인하지 않고 429예요 (#315).
     // 행을 잠가서 읽어요. 동시에 온 이메일·비밀번호 변경이나 탈퇴를 덮어쓰지 않고, 앞의 것이 끝난 뒤 그 결과를 보고 판단해요
     private fun verifiedEmailUser(
         userId: Long,
@@ -158,8 +160,13 @@ class AuthService(
             userRepository.findByIdForUpdate(userId)?.takeUnless { it.isDeleted }
                 ?: throw ApiException(ErrorCode.UNAUTHORIZED, "user is not active")
         if (user.loginType != LoginType.EMAIL) throw ApiException(ErrorCode.AUTH_NOT_EMAIL_ACCOUNT)
+        passwordAttemptLimiter.checkNotLocked(user.id)
         val hash = checkNotNull(user.passwordHash) { "email account must have a password" }
-        if (!passwordEncoder.matches(currentPassword, hash)) throw ApiException(ErrorCode.AUTH_WRONG_PASSWORD)
+        if (!passwordEncoder.matches(currentPassword, hash)) {
+            passwordAttemptLimiter.recordFailure(user.id)
+            throw ApiException(ErrorCode.AUTH_WRONG_PASSWORD)
+        }
+        passwordAttemptLimiter.reset(user.id)
         return user
     }
 

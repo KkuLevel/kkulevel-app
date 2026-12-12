@@ -3,6 +3,7 @@ package com.kkulevel.common.config
 import jakarta.validation.Valid
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.Positive
+import org.hibernate.validator.constraints.time.DurationMin
 import org.springframework.boot.context.properties.ConfigurationProperties
 import org.springframework.validation.annotation.Validated
 import java.time.Duration
@@ -48,12 +49,23 @@ data class KkulevelProperties(
         }
     }
 
-    /** 로그인·회원가입과 이메일·비밀번호 변경 요청 횟수 제한 (common/auth/LoginRateLimitFilter) */
+    /**
+     * 로그인·회원가입과 이메일·비밀번호 변경 요청 횟수 제한.
+     * IP별 제한은 common/auth/LoginRateLimitFilter, 계정별 지금 비밀번호 틀린 횟수 제한은 auth/service/PasswordAttemptLimiter예요.
+     */
     data class RateLimit(
         /** IP 하나가 1분에 보낼 수 있는 로그인·회원가입·소셜 로그인·이메일 변경·비밀번호 변경 요청 수 (합쳐서 셈) */
         @field:Positive val loginPerMinute: Long = 10,
         /** 메모리에 기록해 둘 IP 수. 넘으면 가장 오래 안 쓴 IP부터 지워요 */
         @field:Positive val maxClients: Int = 10_000,
+        /** 이메일·비밀번호 변경에서 계정 하나가 [passwordFailureWindow] 안에 지금 비밀번호를 이만큼 틀리면 잠가요 */
+        @field:Positive val passwordMaxFailures: Int = 5,
+        /** 틀린 횟수를 세는 시간. 첫 번째로 틀린 때부터 이만큼 지나면 다시 0부터 세요 */
+        @field:DurationMin(seconds = 1) val passwordFailureWindow: Duration = Duration.ofMinutes(15),
+        /** 잠금 시간. 이 동안은 비밀번호를 확인하지 않고 429예요 */
+        @field:DurationMin(seconds = 1) val passwordLockDuration: Duration = Duration.ofMinutes(15),
+        /** 메모리에 기록해 둘 계정 수. 넘으면 가장 오래 안 쓴 계정부터 지워요 */
+        @field:Positive val passwordMaxAccounts: Int = 10_000,
     )
 
     data class Session(

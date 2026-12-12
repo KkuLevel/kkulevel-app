@@ -3,6 +3,8 @@ package com.kkulevel.kkulevel.feature.notifications
 import com.kkulevel.kkulevel.feature.notifications.data.FakeNotificationRepository
 import com.kkulevel.kkulevel.feature.notifications.data.NotificationItem
 import com.kkulevel.kkulevel.feature.notifications.data.NotificationRepository
+import com.kkulevel.kkulevel.navigation.KkuRoute
+import com.kkulevel.kkulevel.push.pushDestination
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -88,15 +90,22 @@ class NotificationsViewModelTest {
 
             vm.onItemClick(vm.uiState.value.items.single())
 
-            assertEquals(NotificationTarget.LevelInput(7), vm.openEvents.first())
+            assertEquals(NotificationTarget.Route(KkuRoute.LevelInput(7)), vm.openEvents.first())
             assertFalse(vm.uiState.value.items.single().isUnread)
         }
 
     @Test
-    fun `type마다 갈 화면이 다르다`() {
-        assertEquals(NotificationTarget.LevelInput(1), item(1, "submitted").target)
-        assertEquals(NotificationTarget.Result(2), item(2, "result").target)
-        assertEquals(NotificationTarget.Feedback(3), item(3, "feedback_request").target)
+    fun `type마다 푸시와 같은 화면으로 간다`() {
+        assertEquals(pushDestination("level_input", "1")?.let(NotificationTarget::Route), item(1, "submitted").target)
+        assertEquals(pushDestination("result", "2")?.let(NotificationTarget::Route), item(2, "result").target)
+        assertEquals(pushDestination("feedback", "3")?.let(NotificationTarget::Route), item(3, "feedback_request").target)
+        assertEquals(NotificationTarget.Route(KkuRoute.LevelInput(1)), item(1, "submitted").target)
+        assertEquals(NotificationTarget.Route(KkuRoute.Result(2)), item(2, "result").target)
+        assertEquals(NotificationTarget.Route(KkuRoute.Feedback(3)), item(3, "feedback_request").target)
+    }
+
+    @Test
+    fun `친구 요청은 친구 화면으로 간다`() {
         assertEquals(NotificationTarget.Friends, item(4, "friend_request", appointmentId = null).target)
     }
 
@@ -111,8 +120,23 @@ class NotificationsViewModelTest {
     }
 
     @Test
-    fun `appointment_id가 없는 약속 알림은 갈 곳이 없다`() {
-        assertNull(item(1, type = "result", appointmentId = null).target)
+    fun `appointment_id가 없거나 0 이하인 약속 알림은 갈 곳이 없다`() {
+        for (type in listOf("submitted", "result", "feedback_request")) {
+            for (id in listOf(null, 0L, -1L)) {
+                assertNull("$type $id", item(1, type = type, appointmentId = id).target)
+            }
+        }
+    }
+
+    @Test
+    fun `appointment_id가 잘못된 약속 알림은 눌러도 읽음 처리하지 않는다`() {
+        for (id in listOf(null, 0L, -1L)) {
+            val vm = viewModel(item(1, type = "result", appointmentId = id))
+
+            vm.onItemClick(vm.uiState.value.items.single())
+
+            assertTrue("$id", vm.uiState.value.items.single().isUnread)
+        }
     }
 
     @Test
@@ -133,7 +157,7 @@ class NotificationsViewModelTest {
 
             vm.onItemClick(vm.uiState.value.items.single())
 
-            assertEquals(NotificationTarget.Result(1), vm.openEvents.first())
+            assertEquals(NotificationTarget.Route(KkuRoute.Result(1)), vm.openEvents.first())
         }
 
     @Test
@@ -151,7 +175,7 @@ class NotificationsViewModelTest {
             vm.onItemClick(item)
             gate.complete(Unit)
 
-            assertEquals(listOf<NotificationTarget>(NotificationTarget.Result(1)), events)
+            assertEquals(listOf<NotificationTarget>(NotificationTarget.Route(KkuRoute.Result(1))), events)
         }
 
     @Test

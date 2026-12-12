@@ -55,9 +55,7 @@ fun StubNotificationsNavGraph(navController: NavHostController = rememberNavCont
 
 private fun NotificationTarget.stubLabel(): String =
     when (this) {
-        is NotificationTarget.LevelInput -> "05 레벨 입력 · 약속 $appointmentId"
-        is NotificationTarget.Result -> "06 결과 · 약속 $appointmentId"
-        is NotificationTarget.Feedback -> "07 피드백 · 약속 $appointmentId"
+        is NotificationTarget.Route -> route.toString()
         NotificationTarget.Friends -> "09 친구"
     }
 

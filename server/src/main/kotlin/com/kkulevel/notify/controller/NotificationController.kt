@@ -28,7 +28,8 @@ class NotificationController(
         summary = "내 알림 목록",
         description =
             "내가 받은 알림을 최신순으로 최근 100개까지 돌려줘요. 푸시를 끈 종류의 알림도 들어 있어요. " +
-                "type과 appointment_id는 푸시 data와 같아서, 눌렀을 때 푸시를 눌렀을 때와 같은 화면으로 가면 돼요.",
+                "type과 appointment_id는 푸시 data와 같아서, 눌렀을 때 푸시를 눌렀을 때와 같은 화면으로 가면 돼요. " +
+                "friend_request는 약속이 없어서 appointment_id가 null이고, 09 친구 탭으로 가요.",
     )
     @GetMapping
     fun list(

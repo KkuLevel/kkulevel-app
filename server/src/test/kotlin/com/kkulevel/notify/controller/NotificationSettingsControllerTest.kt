@@ -35,8 +35,26 @@ class NotificationSettingsControllerTest(
             jsonPath("$.submitted") { value(true) }
             jsonPath("$.result") { value(true) }
             jsonPath("$.feedback_request") { value(true) }
+            jsonPath("$.friend_request") { value(true) }
         }
         assertThat(rowCount()).isZero()
+    }
+
+    @Test
+    fun `친구 요청 푸시도 끄고 다시 켤 수 있고 다른 종류는 그대로다`() {
+        patch(USER, """{"friend_request": false}""").andExpect {
+            status { isOk() }
+            jsonPath("$.submitted") { value(true) }
+            jsonPath("$.result") { value(true) }
+            jsonPath("$.feedback_request") { value(true) }
+            jsonPath("$.friend_request") { value(false) }
+        }
+        get(USER).andExpect { jsonPath("$.friend_request") { value(false) } }
+
+        patch(USER, """{"friend_request": true, "result": false}""").andExpect {
+            jsonPath("$.result") { value(false) }
+            jsonPath("$.friend_request") { value(true) }
+        }
     }
 
     @Test
@@ -46,6 +64,7 @@ class NotificationSettingsControllerTest(
             jsonPath("$.submitted") { value(true) }
             jsonPath("$.result") { value(false) }
             jsonPath("$.feedback_request") { value(true) }
+            jsonPath("$.friend_request") { value(true) }
         }
 
         patch(USER, """{"feedback_request": false}""").andExpect {

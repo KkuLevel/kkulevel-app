@@ -12,12 +12,12 @@ data class NotificationResponse(
     val id: Long,
     @field:Schema(
         description = "알림 종류. 푸시 data.type과 같아요. 눌렀을 때 갈 화면도 푸시와 같아요",
-        allowableValues = ["submitted", "result", "feedback_request"],
+        allowableValues = ["submitted", "result", "feedback_request", "friend_request"],
         example = "result",
     )
     val type: String,
-    @field:Schema(description = "알림이 생긴 약속 id", example = "7")
-    val appointmentId: Long,
+    @field:Schema(description = "알림이 생긴 약속 id. 친구 요청(friend_request)은 약속이 없어서 null", example = "7", nullable = true)
+    val appointmentId: Long?,
     @field:Schema(description = "푸시 제목", example = "결과가 나왔어요")
     val title: String,
     @field:Schema(description = "푸시 본문", example = "'토요일 성수 브런치' 꾸밈 레벨을 확인해 보세요")
@@ -41,7 +41,7 @@ data class NotificationResponse(
     }
 }
 
-/** `GET`·`PATCH /users/me/notification-settings`의 응답이에요 (12 설정). 세 값이 항상 모두 와요. */
+/** `GET`·`PATCH /users/me/notification-settings`의 응답이에요 (12 설정). 네 값이 항상 모두 와요. */
 @Schema(description = "푸시 종류별 수신 설정. 끈 종류는 푸시만 오지 않고 알림 목록에는 남아요")
 data class NotificationSettingsResponse(
     @field:Schema(description = "누군가 레벨을 입력했을 때 푸시", example = "true")
@@ -50,16 +50,19 @@ data class NotificationSettingsResponse(
     val result: Boolean,
     @field:Schema(description = "약속 다음 날 피드백 요청 푸시", example = "true")
     val feedbackRequest: Boolean,
+    @field:Schema(description = "누가 나에게 친구 요청을 보냈을 때 푸시", example = "true")
+    val friendRequest: Boolean,
 ) {
     companion object {
         /** 한 번도 바꾸지 않은 사용자의 값이에요 */
-        val DEFAULT = NotificationSettingsResponse(submitted = true, result = true, feedbackRequest = true)
+        val DEFAULT = NotificationSettingsResponse(submitted = true, result = true, feedbackRequest = true, friendRequest = true)
 
         fun from(setting: NotificationSetting) =
             NotificationSettingsResponse(
                 submitted = setting.submitted,
                 result = setting.result,
                 feedbackRequest = setting.feedbackRequest,
+                friendRequest = setting.friendRequest,
             )
     }
 }

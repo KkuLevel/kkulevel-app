@@ -38,6 +38,7 @@ class FriendController(
         summary = "친구 코드로 요청 보내기",
         description =
             "요청을 보내면 201과 pending이에요. 상대가 수락해야 친구 목록에 보여요. " +
+                "pending일 때만 받는 사람에게 친구 요청 알림(friend_request)을 남기고 푸시를 보내요. " +
                 "상대가 먼저 보낸 요청이 있으면 그 요청을 수락해서 200과 accepted예요. " +
                 "없는 코드이거나 상대가 나를 차단했으면 404 FRIEND_CODE_NOT_FOUND, 내 코드면 400 CANNOT_ADD_SELF, " +
                 "이미 친구면 409 ALREADY_FRIEND, 이미 보낸 요청이 있으면 409 FRIEND_REQUEST_EXISTS예요.",

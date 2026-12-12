@@ -12,6 +12,8 @@ import com.kkulevel.friend.dto.BlockedUserResponse
 import com.kkulevel.friend.dto.FriendRequestResponse
 import com.kkulevel.friend.dto.FriendResponse
 import com.kkulevel.friend.dto.SentFriendRequestResponse
+import com.kkulevel.notify.dto.NotificationContent
+import com.kkulevel.notify.service.NotifyService
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
@@ -27,6 +29,7 @@ class FriendService(
     private val friendshipRepository: FriendshipRepository,
     private val userService: UserService,
     private val appointmentService: AppointmentService,
+    private val notifyService: NotifyService,
 ) {
     /** 내 친구 코드. 처음 조회할 때 auth가 만들어 채워요. 읽기 전용 트랜잭션에 묶이지 않게 트랜잭션 없이 불러요 */
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
@@ -34,6 +37,8 @@ class FriendService(
 
     /**
      * 친구 코드로 요청을 보내요. 상대가 나에게 먼저 보낸 요청이 있으면 그 요청을 수락해서 바로 친구가 돼요.
+     * 새 요청(pending)을 만들었을 때만 받는 사람에게 친구 요청 알림을 보내요. 푸시는 커밋 뒤에 나가요 (internal-api §3).
+     * 24시간 안에 같은 사람에게 이미 보냈으면 notify가 건너뛰어요 (정책서 N-14).
      */
     @Transactional
     fun request(
@@ -43,9 +48,12 @@ class FriendService(
         val targetId = userService.findActiveByFriendCode(rawCode)?.id ?: throw codeNotFound()
         if (targetId == userId) throw ApiException(ErrorCode.CANNOT_ADD_SELF)
 
-        val existing =
-            lockOrInsert(userId, targetId, FriendshipStatus.PENDING)
-                ?: return AddFriendResponse(FriendshipStatus.PENDING)
+        val existing = lockOrInsert(userId, targetId, FriendshipStatus.PENDING)
+        if (existing == null) {
+            val nickname = userService.findActiveUsers(listOf(userId)).firstOrNull()?.nickname
+            notifyService.send(listOf(targetId), null, NotificationContent.FriendRequest(userId, nickname))
+            return AddFriendResponse(FriendshipStatus.PENDING)
+        }
         return when (existing.status) {
             FriendshipStatus.BLOCKED -> {
                 throw codeNotFound()

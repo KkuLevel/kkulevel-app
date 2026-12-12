@@ -11,4 +11,6 @@ data class UpdateNotificationSettingsRequest(
     val result: Boolean? = null,
     @field:Schema(description = "약속 다음 날 피드백 요청 푸시", example = "true", nullable = true)
     val feedbackRequest: Boolean? = null,
+    @field:Schema(description = "누가 나에게 친구 요청을 보냈을 때 푸시", example = "true", nullable = true)
+    val friendRequest: Boolean? = null,
 )

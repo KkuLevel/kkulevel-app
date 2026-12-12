@@ -36,4 +36,10 @@ class NotificationService(
     fun markAllRead(userId: Long) {
         notificationRepository.markAllRead(userId, OffsetDateTime.now())
     }
+
+    /** 탈퇴한 사용자가 보낸 친구 요청 알림을 받는 사람의 목록에서 지워요. 탈퇴 트랜잭션 안에서 불러요 (internal-api §9). */
+    @Transactional
+    fun deleteSentBy(userId: Long) {
+        notificationRepository.deleteAllByActorUserId(userId)
+    }
 }

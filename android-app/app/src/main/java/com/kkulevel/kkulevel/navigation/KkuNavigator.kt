@@ -52,12 +52,19 @@ class KkuNavigator internal constructor(
         }
     }
 
-    /** 11 알림에서 09 친구로 가요. 알림은 홈 탭 안에 있어서 먼저 닫아야 홈 탭을 다시 열 때 알림이 남지 않아요 */
+    /**
+     * 11 알림 목록에서 09 친구로 가요. 알림은 홈 탭 안에 있어서 먼저 닫아야 홈 탭을 다시 열 때 알림이 남지 않아요.
+     * 친구 요청 푸시는 이것 대신 [selectTab]을 써요
+     */
     fun openFriendsFromNotifications() {
         controller.popBackStack<KkuRoute.Notifications>(inclusive = true)
         selectTab(KkuTab.Friends)
     }
 
+    /**
+     * 탭 바와 친구 요청 푸시가 [tab]을 열어요. 다른 탭에 쌓인 화면은 저장했다가 그 탭으로 돌아올 때 복원해요.
+     * 이미 [tab] 안이면 [resetIfCurrent]일 때 탭의 첫 화면으로 돌아가요
+     */
     fun selectTab(tab: KkuTab, resetIfCurrent: Boolean = true) {
         val insideTab = controller.currentDestination?.hierarchyHasTab(tab) == true
         if (insideTab) {

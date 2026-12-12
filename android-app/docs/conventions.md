@@ -62,7 +62,8 @@ PR을 올리기 전에 `android-app/`에서 아래가 통과해야 해요. CI(`.
 |---|---|
 | 상세로 들어가기, 입력 화면 열기 | 위에 쌓기 (뒤로 가기 가능) |
 | 로그인 완료 → 홈, 제출 완료 → 대기, 로그아웃 | 백스택을 비우고 이동 (뒤로 가기로 돌아오면 안 될 때) |
-| 푸시 알림 탭 → 화면 이동 | 백스택을 비우고 이동 (`data.screen` → 화면 경로) |
+| 푸시 알림 탭 → 약속 화면 | 위에 쌓기 (`data.screen` → 화면 경로) |
+| 푸시 알림 탭 → 친구 요청 | 탭 바에서 친구 탭을 누를 때처럼 탭 전환 (다른 탭의 화면은 저장했다가 복원) |
 
 ## 3. 공통 컴포넌트와 테마
 
@@ -111,8 +112,8 @@ FCM 토큰 등록과 푸시 탭 처리는 `push/KkuPush.kt`의 `KkuPushCoordinat
 | 로그인 성공 직후 | 이미 알림을 허용한 기기면 `KkuPushCoordinator.sync()`가 FCM 토큰을 `POST /devices`로 등록 | 김준엽 |
 | 로그아웃 (토큰을 지우기 **전**) | `SessionRepository.logout()`이 `DELETE /devices` | 김준엽 |
 
-- 푸시를 탭하면 서버가 넣은 `data.screen`(`level_input`, `result`, `feedback`)을 `pushDestination`이 `KkuRoute`로 바꿔 이동해요.
-- 앱이 켜져 있을 때 온 푸시는 `KkuPushEffects`가 앱 안 안내(스낵바)로 보여 줘요.
+- 푸시를 탭하면 서버가 넣은 `data.screen`(`level_input`, `result`, `feedback`)을 `pushDestination`이 `KkuRoute`로 바꿔 이동해요. 친구 요청(`friends`)은 `appointment_id` 없이 와서 `pushTarget`이 09 친구 탭으로 보내요.
+- 앱이 켜져 있을 때 온 푸시는 `KkuPushEffects`가 앱 안 안내(스낵바)로 보여 줘요. 친구 요청은 제목 대신 본문을 보여 주고, 09 친구 화면이 보이고 있으면 `KkuPushCoordinator.friendRequests`를 받아 목록을 다시 받아요.
 - Firebase 초기화에 실패해도 푸시만 꺼지고 나머지는 그대로 동작해야 해요. 테스트는 Firebase 없이 돌아야 해요.
 
 ## 5. 상태 관리

@@ -14,7 +14,7 @@ import java.time.OffsetDateTime
 @Serializable
 data class NotificationItem(
     @SerialName("id") val id: Long,
-    /** `submitted`, `result`, `feedback_request`. `friend_request`는 서버에 아직 없어요 (가정) */
+    /** `submitted`, `result`, `feedback_request`, `friend_request` */
     @SerialName("type") val type: String,
     /** 약속과 상관없는 알림(친구 요청)은 null */
     @SerialName("appointment_id") val appointmentId: Long? = null,

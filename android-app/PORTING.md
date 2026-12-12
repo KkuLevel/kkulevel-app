@@ -63,6 +63,20 @@ Kotlin `8c8ae0c`와 같은 커밋의 Flutter 디버그 APK를 Pixel 7 Pro(Androi
 
 로컬 서버와 Pixel 7 Pro에서 프로세스가 종료된 것을 확인한 뒤 Firebase HTTP v1 메시지를 세 종류 각각 보냈다. 세 가지 모두 재로그인 없이 대상 경로를 열었다. `feedback`은 새 검증 약속의 제출 가능한 피드백 화면을 열었다. `level_input`과 `result`는 현재 통합 브랜치의 임시 화면을 열었다.
 
+### #197 실제 화면 푸시 검증 (2026-12-12)
+
+Kotlin `821aa98`을 Pixel 7 Pro(Android 14) 에뮬레이터에 설치하고 로컬 서버에 연결했다. Firebase HTTP v1으로 테스트 기기 하나에 `notification`과 `data.screen`, `data.appointment_id`를 함께 보냈다.
+
+| `screen` | 확인한 화면 |
+|---|---|
+| `level_input` | 05 레벨 입력 |
+| `result` | 06 결과 |
+| `feedback` | 07-B 피드백 |
+
+각 항목에서 전경 스낵바의 ‘보기’와 백그라운드 Android 알림을 눌러 같은 약속의 실제 화면이 열리는지 확인했다. 프로세스 종료 검증에서는 홈 키로 앱을 내린 뒤 `adb shell am kill com.kkulevel.kkulevel`로 종료하고, 발송 직전에 `adb shell pidof com.kkulevel.kkulevel`의 출력이 비었는지 확인했다. 알림을 누르면 저장된 세션으로 화면을 열었다. 알림을 허용한 기기의 서버 등록 수는 로그인 → 로그아웃 → 재로그인에서 1 → 0 → 1이었다.
+
+디버그 빌드의 FCM 토큰이 필요하면 Android Studio에서 `KkuPushCoordinator.currentToken()`을 디버깅할 때 Firebase 토큰 조회 결과를 확인할 수 있다. 테스트 발송에 사용한 토큰은 이 문서나 GitHub에 남기지 않는다.
+
 ### 사진 교체 수정 후 재검증 (2026-12-11)
 
 관리 화면에서 시작한 사진 교체는 카메라나 앨범에서 새 사진을 확정하면 바로 저장하고 사진 관리 화면으로 돌아간다. Pixel 7 Pro와 로컬 서버에서 두 진입점 모두 기존 사진 ID·레벨·슬롯과 사진 수를 유지하면서 서버 이미지가 바뀌는 것을 확인했다. 앨범 선택 취소 때는 기존 이미지가 유지됐고, 빈 슬롯에 새 사진을 등록할 때는 등록 화면에서 저장을 눌러야 사진이 추가됐다.

@@ -48,9 +48,9 @@ data class KkulevelProperties(
         }
     }
 
-    /** 로그인·회원가입 요청 횟수 제한 (common/auth/LoginRateLimitFilter) */
+    /** 로그인·회원가입과 이메일·비밀번호 변경 요청 횟수 제한 (common/auth/LoginRateLimitFilter) */
     data class RateLimit(
-        /** IP 하나가 1분에 보낼 수 있는 로그인·회원가입·소셜 로그인 요청 수 (합쳐서 셈) */
+        /** IP 하나가 1분에 보낼 수 있는 로그인·회원가입·소셜 로그인·이메일 변경·비밀번호 변경 요청 수 (합쳐서 셈) */
         @field:Positive val loginPerMinute: Long = 10,
         /** 메모리에 기록해 둘 IP 수. 넘으면 가장 오래 안 쓴 IP부터 지워요 */
         @field:Positive val maxClients: Int = 10_000,

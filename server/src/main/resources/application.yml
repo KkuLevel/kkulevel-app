@@ -55,7 +55,7 @@ kkulevel:
     credentials-path: ${FCM_CREDENTIALS_PATH}
   photo:
     dir: ${PHOTO_DIR}
-  # 로그인·회원가입·소셜 로그인 요청을 IP마다 1분에 이만큼만 받아요 (넘으면 429)
+  # 로그인·회원가입·소셜 로그인·이메일 변경·비밀번호 변경 요청을 IP마다 합쳐서 1분에 이만큼만 받아요 (넘으면 429)
   rate-limit:
     login-per-minute: 10
   # 소셜 로그인 ID Token 검증 (auth). client-ids가 비어 있으면 그 로그인은 503이에요

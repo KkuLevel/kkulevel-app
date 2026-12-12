@@ -304,7 +304,7 @@ API 문서의 DTO 필드도 실제 JSON과 같은 `snake_case`예요. 현재 spr
 
 - 이메일 로그인(`/auth/login`)·회원가입(`/auth/signup`), 소셜 로그인(`/auth/oauth/**`), `/actuator/health`, Swagger 경로(`/swagger-ui/**`, `/v3/api-docs/**`)를 뺀 모든 API는 토큰이 필요해요. 새 API는 기본적으로 인증이 걸려요. 로그아웃처럼 로그인한 사람이 부르는 `/auth` API도 인증이 필요해요.
 - 토큰은 **서버 세션 ID**예요 (Spring Session JDBC, `spring_session` 테이블). 앱은 로그인 응답의 `access_token`을 `Authorization: Bearer <access_token>`으로 보내요. 쿠키는 쓰지 않아요.
-- 세션은 `auth` 기능만 만들고 지워요. `common/auth/SessionTokenService`의 `issue(userId)`(로그인), `revoke(sessionId)`(로그아웃), `revokeAll(userId)`(탈퇴)를 써요. 로그인할 때마다 새 세션을 만들어요.
+- 세션은 `auth` 기능만 만들고 지워요. `common/auth/SessionTokenService`의 `issue(userId)`(로그인), `revoke(sessionId)`(로그아웃), `revokeAll(userId)`(탈퇴), `revokeOthers(userId, keepSessionId)`(비밀번호 변경)를 써요. 로그인할 때마다 새 세션을 만들어요.
 - 세션은 14일 동안 쓰지 않거나(`spring.session.timeout`), 로그인한 지 30일이 지나면(`kkulevel.session.absolute-timeout`) 끝나요.
 - 토큰이 없거나, 없는·만료된·폐기된 세션이거나, 헤더 형식이 틀리면 401(`UNAUTHORIZED`)이에요.
 - 로그인한 사용자는 Controller 파라미터 `@LoginUser userId: Long`으로 받아요. **요청 본문이나 쿼리로 받은 `user_id`를 믿지 않아요.**

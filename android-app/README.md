@@ -61,6 +61,21 @@ release 빌드에는 API_BASE_URL이 필요해요. android-app/local.properties�
 
 release도 지금은 debug 키로 서명해요. 배포용 서명 키는 나중에 따로 정해요.
 
+## 에뮬레이터에서 확인하기
+
+Medium_Phone(Android 17, API 37) 에뮬레이터로 확인했어요.
+
+- 계측 테스트: 켜 둔 에뮬레이터에서 `./gradlew connectedDebugAndroidTest`를 실행해요. Espresso는 3.7.0 이상이어야 해요. 3.5.0은 API 37 에뮬레이터에서 `InputManager.getInstance`를 찾지 못해 모든 테스트가 `NoSuchMethodException`으로 실패해요. `build.gradle.kts`에 3.7.0을 직접 넣어 뒀어요.
+- 로컬 서버: Android 17부터 앱이 `10.0.2.2` 같은 로컬 네트워크 주소에 접속하려면 `ACCESS_LOCAL_NETWORK` 권한이 있어야 해요. 없으면 연결이 SYN-SENT에서 멈춰요(`adb shell`은 앱이 아니라서 붙어요). debug 매니페스트에 선언해 뒀으니 설치한 뒤 한 번 허용해요.
+
+```sh
+adb shell pm grant com.kkulevel.kkulevel android.permission.ACCESS_LOCAL_NETWORK
+```
+
+앱을 지우고 다시 설치하면 다시 허용해야 해요.
+
+권한 없이도 `adb reverse tcp:8080 tcp:8080`을 한 뒤 `-PAPI_BASE_URL=http://localhost:8080`으로 빌드하면 로컬 서버에 붙어요.
+
 ## PR 올리기 전에
 
 ```sh

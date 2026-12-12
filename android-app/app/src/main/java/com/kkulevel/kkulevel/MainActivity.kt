@@ -39,7 +39,6 @@ import com.kkulevel.kkulevel.data.repository.FeedbackRepository
 import com.kkulevel.kkulevel.feature.auth.AuthRoutes
 import com.kkulevel.kkulevel.feature.auth.AuthSession
 import com.kkulevel.kkulevel.feature.auth.PendingInviteCode
-import com.kkulevel.kkulevel.feature.auth.social.initKakao
 import com.kkulevel.kkulevel.feature.onboarding.OnboardingStore
 import com.kkulevel.kkulevel.feature.feedback.FeedbackRoute
 import com.kkulevel.kkulevel.feature.appointment.AppointmentCreateRoute
@@ -72,7 +71,6 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) push.handleTap(intent)
-        initKakao(applicationContext, BuildConfig.KAKAO_NATIVE_APP_KEY)
         enableEdgeToEdge()
         setContent {
             var startup by remember { mutableStateOf<Result<SessionUser?>?>(null) }

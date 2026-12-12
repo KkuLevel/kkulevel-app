@@ -18,7 +18,19 @@ class SocialKeysTest {
     @Test
     fun `비었거나 자리값이면 키가 없는 빌드`() {
         assertFalse(isConfiguredKey(""))
+        assertFalse(isConfiguredKey("  "))
         assertFalse(isConfiguredKey("disabled"))
         assertTrue(isConfiguredKey("test-key"))
+    }
+
+    @Test
+    fun `키가 없는 빌드는 카카오 SDK를 초기화하지 않음`() {
+        val initialized = mutableListOf<String>()
+        assertFalse(initIfConfigured("") { initialized += it })
+        assertFalse(initIfConfigured("disabled") { initialized += it })
+        assertTrue(initialized.isEmpty())
+
+        assertTrue(initIfConfigured("test-key") { initialized += it })
+        assertEquals(listOf("test-key"), initialized)
     }
 }

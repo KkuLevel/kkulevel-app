@@ -15,9 +15,16 @@ import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.suspendCancellableCoroutine
 
-/** `Application.onCreate`에서 한 번 불러요. 키가 없는 빌드는 건너뛰어요. */
+/** `KkuLevelApplication.onCreate`에서 한 번 불러요. 키가 없는 빌드는 건너뛰어요. */
 fun initKakao(context: Context, nativeAppKey: String) {
-    if (isConfiguredKey(nativeAppKey)) KakaoSdk.init(context, nativeAppKey)
+    initIfConfigured(nativeAppKey) { KakaoSdk.init(context, it) }
+}
+
+/** 키가 있을 때만 [init]을 불러요. 초기화했으면 true. 단위 테스트가 SDK 없이 이 분기를 확인해요. */
+internal fun initIfConfigured(key: String, init: (String) -> Unit): Boolean {
+    if (!isConfiguredKey(key)) return false
+    init(key)
+    return true
 }
 
 /**

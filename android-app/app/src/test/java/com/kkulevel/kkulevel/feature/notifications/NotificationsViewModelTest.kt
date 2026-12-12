@@ -206,6 +206,10 @@ class NotificationsViewModelTest {
         private val _items = MutableStateFlow<List<NotificationItem>?>(null)
         override val items: StateFlow<List<NotificationItem>?> = _items
 
+        override suspend fun clearAccountState() {
+            _items.value = null
+        }
+
         override suspend fun refresh() {
             if (failRefresh) throw IllegalStateException("offline")
             _items.value = listOf(NotificationItem(1, "result", 1, "t", "b", OffsetDateTime.now()))

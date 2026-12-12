@@ -14,6 +14,7 @@ import com.kkulevel.kkulevel.core.session.SessionStore
 import javax.inject.Provider
 import com.kkulevel.kkulevel.data.repository.PhotoRepository
 import com.kkulevel.kkulevel.data.repository.FeedbackRepository
+import com.kkulevel.kkulevel.feature.notifications.data.NotificationRepository
 import com.kkulevel.kkulevel.feature.onboarding.OnboardingStore
 import dagger.Module
 import dagger.Provides
@@ -46,10 +47,12 @@ object KkuServicesModule {
         photos: Provider<PhotoRepository>,
         feedback: Provider<FeedbackRepository>,
         onboarding: Provider<OnboardingStore>,
+        notifications: Provider<NotificationRepository>,
     ): SessionStore = SessionStore(EncryptedTokenPersistence(context)) {
         photos.get().clearAccountState()
         feedback.get().clearAccountState()
         onboarding.get().clear()
+        notifications.get().clearAccountState()
     }
 
     @Provides

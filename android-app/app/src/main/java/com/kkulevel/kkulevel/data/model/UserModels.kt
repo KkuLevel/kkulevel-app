@@ -18,7 +18,7 @@ enum class LoginType {
     APPLE,
 }
 
-/** `PATCH /users/me`의 응답 */
+/** `GET`·`PATCH /users/me`의 응답 */
 @Serializable
 data class MeResponse(
     @SerialName("id") val id: Long,

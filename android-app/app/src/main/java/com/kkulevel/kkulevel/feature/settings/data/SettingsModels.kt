@@ -14,7 +14,7 @@ enum class NotificationKey {
     FEEDBACK_REQUEST,
 }
 
-/** `GET`·`PATCH /users/me/notification-settings`의 응답 (가정한 API 초안) */
+/** `GET`·`PATCH /users/me/notification-settings`의 응답. 서버는 세 값을 항상 모두 보내요 */
 @Serializable
 data class NotificationSettings(
     @SerialName("submitted") val submitted: Boolean = true,

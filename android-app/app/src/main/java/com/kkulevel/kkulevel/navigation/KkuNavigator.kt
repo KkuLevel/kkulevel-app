@@ -68,14 +68,15 @@ class KkuNavigator internal constructor(
     }
 
     fun afterAppointmentEntry(id: Long, entry: AppointmentEntry, showNotificationPermission: Boolean) {
-        val destination = appointmentDestination(id, entry, showNotificationPermission)
-        controller.navigate(destination) {
+        val routes = appointmentEntryRoutes(id, entry, showNotificationPermission)
+        controller.navigate(routes.first()) {
             when (entry) {
                 AppointmentEntry.Created -> popUpTo<KkuRoute.AppointmentCreate> { inclusive = true }
                 AppointmentEntry.Joined -> popUpTo<KkuRoute.AppointmentJoin> { inclusive = true }
             }
             launchSingleTop = true
         }
+        routes.drop(1).forEach { route -> controller.navigate(route) { launchSingleTop = true } }
     }
 
     fun finishPhotoRegistration(route: KkuRoute.PhotoRegister, level: Int) {

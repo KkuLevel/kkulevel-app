@@ -57,3 +57,16 @@ fun appointmentDestination(
     entry == AppointmentEntry.Created -> KkuRoute.AppointmentDetail(id)
     else -> KkuRoute.LevelInput(id)
 }
+
+/**
+ * 약속을 만들거나 참여한 뒤 차례로 여는 화면이에요. 마지막 화면이 보여요.
+ * 참여 뒤 여는 05는 아래에 10을 깔아서, 뒤로 가면 10이 나와요. Flutter 앱도 05를 10 아래 경로로 열었어요 (#221).
+ */
+fun appointmentEntryRoutes(
+    id: Long,
+    entry: AppointmentEntry,
+    showNotificationPermission: Boolean,
+): List<KkuRoute> = when (val shown = appointmentDestination(id, entry, showNotificationPermission)) {
+    is KkuRoute.LevelInput -> listOf(KkuRoute.AppointmentDetail(id), shown)
+    else -> listOf(shown)
+}

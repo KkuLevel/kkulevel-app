@@ -66,4 +66,48 @@ class AppointmentEntryTest {
         compose.onNodeWithText("약속 상세 7").assertIsDisplayed().performClick()
         compose.onNodeWithText("약속 만들기").assertIsDisplayed()
     }
+
+    @Test
+    fun goingBackFromLevelInputAfterJoiningShowsTheAppointmentDetail() {
+        compose.setContent {
+            KkuTheme {
+                KkuNavigation(
+                    startDestination = HomeGraph,
+                    shouldAskForNotifications = { false },
+                    notificationPrompt = {},
+                ) { route, navigator, padding ->
+                    val scope = rememberCoroutineScope()
+                    when (route) {
+                        KkuRoute.Home -> Button(
+                            onClick = { navigator.open(KkuRoute.AppointmentJoin()) },
+                            modifier = Modifier.padding(padding),
+                        ) { Text("초대 코드로 입장") }
+
+                        is KkuRoute.AppointmentJoin -> Button(
+                            onClick = { scope.launch { navigator.afterAppointmentEntry(7, AppointmentEntry.Joined) } },
+                            modifier = Modifier.padding(padding),
+                        ) { Text("참여했어요") }
+
+                        KkuRoute.LevelInput(7) -> Button(
+                            onClick = navigator::back,
+                            modifier = Modifier.padding(padding),
+                        ) { Text("레벨 입력 7") }
+
+                        KkuRoute.AppointmentDetail(7) -> Button(
+                            onClick = navigator::back,
+                            modifier = Modifier.padding(padding),
+                        ) { Text("약속 상세 7") }
+
+                        else -> Unit
+                    }
+                }
+            }
+        }
+
+        compose.onNodeWithText("초대 코드로 입장").performClick()
+        compose.onNodeWithText("참여했어요").performClick()
+        compose.onNodeWithText("레벨 입력 7").assertIsDisplayed().performClick()
+        compose.onNodeWithText("약속 상세 7").assertIsDisplayed().performClick()
+        compose.onNodeWithText("초대 코드로 입장").assertIsDisplayed()
+    }
 }

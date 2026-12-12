@@ -7,5 +7,9 @@
         <activity
             android:name=".stub.StubFriendsActivity"
             android:exported="true" />
+        <!-- 임시: #189가 병합되면 지운다. 11 알림 화면을 adb로 여는 진입점 -->
+        <activity
+            android:name=".stub.StubNotificationsActivity"
+            android:exported="true" />
     </application>
 </manifest>

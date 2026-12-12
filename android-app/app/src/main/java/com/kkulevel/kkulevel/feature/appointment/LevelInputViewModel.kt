@@ -36,8 +36,12 @@ data class LevelInputUiState(
     /** 제출했어요. 05-B로 가요. */
     val submitted: Boolean = false,
 ) {
+    /**
+     * 화면에 보여 줄 레벨. 입력을 받지 않는 약속이면 서버의 내 레벨만 써요.
+     * 고르던 값이 제출되지 못한 채 결과가 나오거나 취소돼도, 낸 값처럼 남지 않게요.
+     */
     val level: Int?
-        get() = picked ?: appointment?.myLevel
+        get() = if (notice != null) appointment?.myLevel else picked ?: appointment?.myLevel
 
     /** 이미 낸 약속이면 버튼이 [이 레벨로 수정]이에요. */
     val mySubmitted: Boolean

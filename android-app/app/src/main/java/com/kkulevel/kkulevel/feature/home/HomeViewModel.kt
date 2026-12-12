@@ -40,13 +40,19 @@ class HomeViewModel internal constructor(
     private val list = MutableStateFlow<HomeAppointments>(HomeAppointments.Loading)
     private val refreshing = MutableStateFlow(false)
 
-    /** 마지막 조회에서 대기 목록을 불러왔는지. 못 불러왔으면 배너를 숨겨요. 배너 때문에 홈 목록이 막히지 않게 해요. */
-    private val pendingLoaded = MutableStateFlow(false)
+    /**
+     * 마지막 조회에서 대기 목록을 불러온 시각. null이면 못 불러온 것이라 배너를 숨겨요. 배너 때문에 홈 목록이 막히지 않게 해요.
+     * 배너의 "오늘"·"어제"는 이 시각으로 정해서, 날짜가 바뀐 뒤 다시 불러오면 문구도 바뀌어요.
+     */
+    private val pendingLoadedAt = MutableStateFlow<ZonedDateTime?>(null)
     private var loading: Job? = null
 
+    /** 불러오는 동안 다시 불렸어요. 끝나면 한 번 더 불러 마지막 상태를 맞춰요. */
+    private var loadAgain = false
+
     val uiState: StateFlow<HomeUiState> =
-        combine(list, feedback.pending, pendingLoaded, refreshing) { list, pending, loaded, refreshing ->
-            val banner = if (loaded) pending?.let { feedbackBanner(it, ZonedDateTime.now(clock)) } else null
+        combine(list, feedback.pending, pendingLoadedAt, refreshing) { list, pending, loadedAt, refreshing ->
+            val banner = loadedAt?.let { now -> pending?.let { feedbackBanner(it, now) } }
             HomeUiState(list, banner, refreshing)
         }.stateIn(viewModelScope, SharingStarted.Eagerly, HomeUiState())
 
@@ -57,15 +63,23 @@ class HomeViewModel internal constructor(
     fun refresh() = start(pullToRefresh = true)
 
     private fun start(pullToRefresh: Boolean) {
-        if (loading?.isActive == true) return
+        if (pullToRefresh) refreshing.value = true
+        // 불러오는 중이면 버리지 않고, 끝난 뒤 한 번 더 불러요. 05에서 제출하고 돌아온 사이에 시작한 조회가
+        // 제출 전 목록을 받아 와도 카드가 "내 입력 필요"로 남지 않게요. 서버는 한 번에 하나씩만 불러요.
+        if (loading?.isActive == true) {
+            loadAgain = true
+            return
+        }
         if (list.value !is HomeAppointments.Loaded) list.value = HomeAppointments.Loading
-        refreshing.value = pullToRefresh
         loading = viewModelScope.launch {
             try {
-                coroutineScope {
-                    launch { loadBanner() }
-                    loadAppointments()
-                }
+                do {
+                    loadAgain = false
+                    coroutineScope {
+                        launch { loadBanner() }
+                        loadAppointments()
+                    }
+                } while (loadAgain)
             } finally {
                 refreshing.value = false
             }
@@ -86,9 +100,9 @@ class HomeViewModel internal constructor(
         screenRequest(
             {
                 feedback.refreshPending()
-                pendingLoaded.value = true
+                pendingLoadedAt.value = ZonedDateTime.now(clock)
             },
-            { pendingLoaded.value = false },
+            { pendingLoadedAt.value = null },
         )
     }
 

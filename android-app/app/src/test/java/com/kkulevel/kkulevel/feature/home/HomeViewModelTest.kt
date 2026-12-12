@@ -140,17 +140,20 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun `불러오는 동안 다시 부르면 서버를 한 번만 부르고, 당겨서 새로고침 표시는 끝나면 꺼진다`() {
+    fun `불러오는 동안 여러 번 다시 부르면 끝난 뒤 한 번만 더 부르고, 당겨서 새로고침 표시는 다 끝나면 꺼진다`() {
         val gate = CompletableDeferred<Unit>()
         val appointments = StubAppointments { listOf(summary(3)) }
         appointments.gate = gate
         val viewModel = HomeViewModel(appointments, StubFeedback { emptyList() }, Now)
         viewModel.load()
         viewModel.load()
+        viewModel.load()
         assertEquals(HomeAppointments.Loading, viewModel.uiState.value.appointments)
+        // 서버는 한 번에 하나씩만 불러요
+        assertEquals(1, appointments.calls)
 
         gate.complete(Unit)
-        assertEquals(1, appointments.calls)
+        assertEquals(2, appointments.calls)
         assertEquals(listOf(3L), loaded(viewModel).past.map { it.id })
 
         val next = CompletableDeferred<Unit>()
@@ -162,7 +165,41 @@ class HomeViewModelTest {
 
         next.complete(Unit)
         assertFalse(viewModel.uiState.value.refreshing)
+        assertEquals(3, appointments.calls)
+    }
+
+    @Test
+    fun `제출 전 목록을 받아 오는 중에 홈이 다시 보이면 끝난 뒤 다시 불러 카드를 맞춘다`() {
+        val gate = CompletableDeferred<Unit>()
+        val upcoming = summary(7, OffsetDateTime.parse("2026-12-12T10:00+09:00"))
+        val appointments = StubAppointments { emptyList() }
+        // 첫 조회는 05에서 제출하기 전 목록을, 두 번째 조회는 제출한 뒤 목록을 받아요
+        appointments.result = { listOf(upcoming.copy(mySubmitted = appointments.calls > 1)) }
+        appointments.gate = gate
+        val viewModel = HomeViewModel(appointments, StubFeedback { emptyList() }, Now)
+        viewModel.load()
+
+        // 05에서 제출하고 돌아와 홈이 다시 보였어요
+        viewModel.load()
+        appointments.gate = null
+        gate.complete(Unit)
+
         assertEquals(2, appointments.calls)
+        assertEquals(KkuAppointmentStatus.WaitingForOthers, loaded(viewModel).upcoming.single().status)
+    }
+
+    @Test
+    fun `날짜가 바뀐 뒤 다시 불러오면 배너의 날짜 문구도 바뀐다`() {
+        val clock = MovableClock(Instant.parse("2026-12-11T03:00:00Z"))
+        val feedback = StubFeedback { listOf(pending(3, OffsetDateTime.parse("2026-12-11T09:00+09:00"))) }
+        val viewModel = HomeViewModel(StubAppointments { listOf(summary(3)) }, feedback, clock)
+        viewModel.load()
+        assertEquals(HomeBanner(3, "오늘 '약속 3' 어땠어요? 피드백 남기기"), viewModel.uiState.value.banner)
+
+        clock.instant = Instant.parse("2026-12-12T03:00:00Z")
+        viewModel.load()
+
+        assertEquals(HomeBanner(3, "어제 '약속 3' 어땠어요? 피드백 남기기"), viewModel.uiState.value.banner)
     }
 }
 
@@ -179,6 +216,15 @@ private fun summary(
     submittedCount = 0,
     participantCount = 2,
 )
+
+/** 서울 시간대에서 시각을 옮길 수 있는 시계 */
+private class MovableClock(var instant: Instant) : Clock() {
+    override fun getZone(): ZoneId = ZoneId.of("Asia/Seoul")
+
+    override fun withZone(zone: ZoneId?): Clock = error("시간대는 서울만 써요")
+
+    override fun instant(): Instant = instant
+}
 
 private fun pending(id: Long, startsAt: OffsetDateTime) =
     PendingFeedback(id, "약속 $id", startsAt, AppointmentStatus.RESULTED, 3, emptyList())

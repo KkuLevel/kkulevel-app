@@ -1,5 +1,6 @@
 package com.kkulevel.kkulevel.feature.appointment
 
+import android.text.format.DateFormat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -34,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -56,6 +58,16 @@ import java.time.ZonedDateTime
 /** 서버 컬럼 길이와 같아요 (`V7__create_appointments.sql`) */
 internal const val APPOINTMENT_TITLE_MAX = 50
 internal const val APPOINTMENT_PLACE_MAX = 100
+
+/**
+ * 앞에서 [max]개(UTF-16 단위, 서버 `@Size`와 같은 기준)까지 남겨요.
+ * 이모지처럼 두 단위로 된 글자가 경계에 걸리면 반쪽만 남지 않게 그 글자까지 빼요.
+ */
+internal fun String.takeWhole(max: Int): String {
+    if (length <= max) return this
+    val end = if (max > 0 && this[max - 1].isHighSurrogate()) max - 1 else max
+    return substring(0, end)
+}
 
 /** 날짜는 오늘부터 1년 뒤까지 고를 수 있어요 (Flutter와 같아요) */
 private const val DATE_RANGE_DAYS = 365L
@@ -82,9 +94,9 @@ data class AppointmentFormValue(
     val placeOrNull: String?
         get() = place.trim().ifEmpty { null }
 
-    fun withTitle(value: String) = copy(title = value.take(APPOINTMENT_TITLE_MAX))
+    fun withTitle(value: String) = copy(title = value.takeWhole(APPOINTMENT_TITLE_MAX))
 
-    fun withPlace(value: String) = copy(place = value.take(APPOINTMENT_PLACE_MAX))
+    fun withPlace(value: String) = copy(place = value.takeWhole(APPOINTMENT_PLACE_MAX))
 
     /** [zone]의 오프셋을 붙인 시작 시각. 날짜나 시간이 없으면 null이에요. */
     fun startsAt(zone: ZoneId): OffsetDateTime? {
@@ -269,7 +281,9 @@ private fun AppointmentTimePicker(
     onDismiss: () -> Unit,
 ) {
     val initial = selected ?: LocalTime.NOON
-    val state = rememberTimePickerState(initial.hour, initial.minute, is24Hour = false)
+    // 기기의 24시간제 설정을 따라요 (Flutter showTimePicker와 같아요)
+    val is24Hour = DateFormat.is24HourFormat(LocalContext.current)
+    val state = rememberTimePickerState(initial.hour, initial.minute, is24Hour = is24Hour)
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = { TextButton({ onPick(LocalTime.of(state.hour, state.minute)) }) { Text("확인") } },

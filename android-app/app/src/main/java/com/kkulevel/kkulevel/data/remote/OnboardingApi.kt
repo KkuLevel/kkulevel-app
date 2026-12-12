@@ -6,7 +6,7 @@ import com.kkulevel.kkulevel.data.model.OutfitsResponse
 import com.kkulevel.kkulevel.data.model.SubmitRatingsRequest
 import com.kkulevel.kkulevel.data.model.SubmitRatingsResponse
 import com.kkulevel.kkulevel.data.model.UpdateMeRequest
-import com.kkulevel.kkulevel.stub.StubItemsResponse
+import com.kkulevel.kkulevel.core.network.ApiItems
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.PATCH
@@ -29,5 +29,5 @@ interface OnboardingApi {
     ): SubmitRatingsResponse
 
     @GET("onboarding/level-outfits")
-    suspend fun levelOutfits(): StubItemsResponse<LevelOutfit>
+    suspend fun levelOutfits(): ApiItems<LevelOutfit>
 }

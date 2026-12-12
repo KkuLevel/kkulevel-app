@@ -193,7 +193,7 @@ PK 칸이 빈 테이블은 PLAN §6에 PK가 적혀 있지 않은 테이블이�
 
 | 테이블 | 쓰기 담당 기능 | 담당 | 읽는 기능 |
 |---|---|---|---|
-| `users` | auth (`friend_code`만 friend) | 김준엽 | 전체 (id만 참조), friend (친구 코드·닉네임·탈퇴 여부) |
+| `users` | auth | 김준엽 | 전체 (id만 참조), friend (`UserService`로 친구 코드·닉네임·탈퇴 여부) |
 | `reference_outfits` | onboarding (시드 데이터) | 김준엽, 시드는 이종원 | onboarding |
 | `onboarding_ratings` | onboarding | 김준엽 | onboarding |
 | `level_labels` | onboarding (시드 데이터) | 김준엽, 시드는 이종원 | onboarding |
@@ -210,4 +210,4 @@ PK 칸이 빈 테이블은 PLAN §6에 PK가 적혀 있지 않은 테이블이�
 - 시드 데이터(`reference_outfits`, `level_labels`)는 실행 중에 쓰지 않고 마이그레이션으로 넣어요.
 - scale은 `appointments`와 `appointment_participants`에 쓰지 않아요. 공통 레벨과 결과 레벨을 계산해서 돌려주고, 저장은 appointment가 해요 ([`internal-api.md`](./internal-api.md) §2).
 - feedback이 약속을 읽는 방법은 Issue #20에서 정하는 중이에요.
-- friend는 auth·appointment의 Service를 바꾸지 않으려고 `users`, `appointments`, `appointment_participants`를 SQL로 읽어요 (`FriendLookupRepository`, [`internal-api.md`](./internal-api.md) §8). `users`에는 비어 있는 `friend_code`를 처음 한 번 채우는 것만 써요.
+- friend는 `users`, `appointments`, `appointment_participants`를 직접 읽거나 쓰지 않고 auth의 `UserService`, appointment의 `AppointmentService`를 호출해요 ([`internal-api.md`](./internal-api.md) §8). `users.friend_code`도 auth가 채워요.

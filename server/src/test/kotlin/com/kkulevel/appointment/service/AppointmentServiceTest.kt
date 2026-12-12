@@ -164,6 +164,29 @@ class AppointmentServiceTest(
         assertThat(appointmentService.findFeedbackTargets(STARTED_BEFORE, STARTED_AFTER)).isEmpty()
     }
 
+    // countSharedAppointments
+
+    @Test
+    fun `함께 참여한 약속 수를 사람마다 세고 취소된 약속과 거절한 약속은 세지 않는다`() {
+        val now = OffsetDateTime.now(SEOUL).truncatedTo(ChronoUnit.SECONDS)
+        save("함께1", now.plusDays(1), AppointmentStatus.COLLECTING, joined = mapOf(ME to null, FRIEND to null))
+        save("함께2", now.minusDays(3), AppointmentStatus.DONE, joined = mapOf(ME to 3, FRIEND to 3, STRANGER to 2))
+        save("취소됨", now.plusDays(2), AppointmentStatus.CANCELLED, joined = mapOf(ME to null, FRIEND to null))
+        save("친구가 거절", now.plusDays(3), AppointmentStatus.COLLECTING, joined = mapOf(ME to null), declined = listOf(FRIEND))
+        save("내가 거절", now.plusDays(3), AppointmentStatus.COLLECTING, joined = mapOf(FRIEND to null), declined = listOf(ME))
+        save("낯선 사람과", now.plusDays(4), AppointmentStatus.COLLECTING, joined = mapOf(ME to null, STRANGER to null))
+        save("남들끼리", now.plusDays(4), AppointmentStatus.COLLECTING, joined = mapOf(FRIEND to null, STRANGER to null))
+
+        val counts = appointmentService.countSharedAppointments(ME, listOf(FRIEND, STRANGER, DECLINER, FRIEND))
+
+        assertThat(counts).isEqualTo(mapOf(FRIEND to 2, STRANGER to 2))
+    }
+
+    @Test
+    fun `함께 참여한 약속 수는 빈 입력이면 빈 Map이다`() {
+        assertThat(appointmentService.countSharedAppointments(ME, emptyList())).isEmpty()
+    }
+
     /** 소셜로 가입하고 닉네임(01-C)을 정하기 전인 사용자 */
     private fun userWithoutNickname(): Long =
         checkNotNull(

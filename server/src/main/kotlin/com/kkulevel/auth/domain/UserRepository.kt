@@ -42,4 +42,25 @@ interface UserRepository : JpaRepository<User, Long> {
         loginType: LoginType,
         email: String,
     ): Boolean
+
+    fun findAllByIdInAndDeletedAtIsNull(ids: Collection<Long>): List<User>
+
+    fun findByFriendCodeAndDeletedAtIsNull(friendCode: String): User?
+
+    /** 친구 코드만 읽어요. 코드가 없거나 사용자 행이 없으면 null이에요 */
+    @Query("SELECT u.friendCode FROM User u WHERE u.id = :userId")
+    fun findFriendCode(
+        @Param("userId") userId: Long,
+    ): String?
+
+    /** 아직 코드가 없을 때만 채워요. 채웠으면 1이에요. 다른 사람과 겹치면 UQ 위반이 나요 */
+    @Modifying
+    @Query(
+        value = "UPDATE users SET friend_code = :code WHERE id = :userId AND friend_code IS NULL",
+        nativeQuery = true,
+    )
+    fun assignFriendCode(
+        @Param("userId") userId: Long,
+        @Param("code") code: String,
+    ): Int
 }

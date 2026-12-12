@@ -8,7 +8,6 @@ import com.kkulevel.friend.dto.AddFriendResponse
 import com.kkulevel.friend.dto.FriendCodeResponse
 import com.kkulevel.friend.dto.FriendRequestResponse
 import com.kkulevel.friend.dto.FriendResponse
-import com.kkulevel.friend.service.FriendCodeService
 import com.kkulevel.friend.service.FriendService
 import io.swagger.v3.oas.annotations.Operation
 import jakarta.validation.Valid
@@ -26,13 +25,12 @@ import org.springframework.web.bind.annotation.RestController
 @RestController
 class FriendController(
     private val friendService: FriendService,
-    private val friendCodeService: FriendCodeService,
 ) {
     @Operation(summary = "내 친구 코드", description = "처음 조회할 때 8자리 코드를 만들어요. 그 뒤로는 같은 코드예요.")
     @GetMapping("/users/me/friend-code")
     fun getMyFriendCode(
         @LoginUser userId: Long,
-    ): FriendCodeResponse = FriendCodeResponse(friendCodeService.getOrAssign(userId))
+    ): FriendCodeResponse = FriendCodeResponse(friendService.getMyFriendCode(userId))
 
     @Operation(
         summary = "친구 코드로 요청 보내기",

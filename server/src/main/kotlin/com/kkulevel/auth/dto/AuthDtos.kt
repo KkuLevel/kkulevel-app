@@ -98,3 +98,9 @@ data class UpdateMeRequest(
     /** 01-C 약관 동의. `true`일 때만 동의 시각을 남겨요. */
     val termsAgreed: Boolean? = null,
 )
+
+/** 다른 기능이 쓰는 탈퇴하지 않은 사용자 요약이에요 (internal-api §8). 닉네임은 가입 직후에는 null일 수 있어요. */
+data class ActiveUser(
+    val id: Long,
+    val nickname: String?,
+)

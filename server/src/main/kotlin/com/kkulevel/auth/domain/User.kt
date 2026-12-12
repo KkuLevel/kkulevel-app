@@ -28,6 +28,13 @@ class User(
 
     var profileImagePath: String? = null
 
+    /**
+     * 친구 코드. 처음 조회할 때 [UserRepository.assignFriendCode]로만 채워요.
+     * 읽기 전용이라 사용자 행을 UPDATE해도 채워진 코드를 null로 덮지 않아요.
+     */
+    @Column(insertable = false, updatable = false)
+    val friendCode: String? = null
+
     var deletedAt: OffsetDateTime? = null
 
     val isDeleted: Boolean get() = deletedAt != null

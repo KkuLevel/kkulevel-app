@@ -44,7 +44,7 @@ GOOGLE_SERVER_CLIENT_ID=<구글 웹 클라이언트 ID>
 `local.properties` 대신 Gradle 속성(`./gradlew assembleDebug -PAPI_BASE_URL=...`)이나 같은 이름의 환경 변수로 넣어도 돼요. 셋 다 있으면 `local.properties`가 먼저예요.
 
 - debug 빌드는 http 주소로도 통신할 수 있어요. release 빌드는 https만 돼요.
-- debug 빌드는 사진·피드백 등 #191 저장소에 가짜 데이터를 기본으로 써요. 서버 데이터로 검증하려면 `./gradlew installDebug -PUSE_FAKE_DATA=false`를 실행해요. 로그인과 가입은 두 모드 모두 설정한 서버에 접속해요.
+- debug 빌드는 사진·피드백 등 #191 저장소에 가짜 데이터를 기본으로 써요. 서버 데이터로 검증하려면 `./gradlew installDebug -PUSE_FAKE_DATA=false`를 실행하거나 `local.properties`에 `USE_FAKE_DATA=false`를 넣어요. 가짜 저장소도 서버와 같은 `code`와 상태 코드의 `KkuApiException`을 던져서 화면은 두 저장소를 같은 방식으로 받아요. 로그인과 가입은 두 모드 모두 설정한 서버에 접속해요.
 - debug도 패키지 이름이 `com.kkulevel.kkulevel`이에요. Firebase, 구글 OAuth, 카카오에 이 이름으로 등록돼 있어서 바꾸지 않아요.
 
 ### release 빌드
@@ -60,6 +60,21 @@ release 빌드에는 API_BASE_URL이 필요해요. android-app/local.properties�
 ```
 
 release도 지금은 debug 키로 서명해요. 배포용 서명 키는 나중에 따로 정해요.
+
+## 에뮬레이터에서 확인하기
+
+Medium_Phone(Android 17, API 37) 에뮬레이터로 확인했어요.
+
+- 계측 테스트: 켜 둔 에뮬레이터에서 `./gradlew connectedDebugAndroidTest`를 실행해요. Espresso는 3.7.0 이상이어야 해요. 3.5.0은 API 37 에뮬레이터에서 `InputManager.getInstance`를 찾지 못해 모든 테스트가 `NoSuchMethodException`으로 실패해요. `build.gradle.kts`에 3.7.0을 직접 넣어 뒀어요.
+- 로컬 서버: Android 17부터 앱이 `10.0.2.2` 같은 로컬 네트워크 주소에 접속하려면 `ACCESS_LOCAL_NETWORK` 권한이 있어야 해요. 없으면 연결이 SYN-SENT에서 멈춰요(`adb shell`은 앱이 아니라서 붙어요). debug 매니페스트에 선언해 뒀으니 설치한 뒤 한 번 허용해요.
+
+```sh
+adb shell pm grant com.kkulevel.kkulevel android.permission.ACCESS_LOCAL_NETWORK
+```
+
+앱을 지우고 다시 설치하면 다시 허용해야 해요.
+
+권한 없이도 `adb reverse tcp:8080 tcp:8080`을 한 뒤 `-PAPI_BASE_URL=http://localhost:8080`으로 빌드하면 로컬 서버에 붙어요.
 
 ## PR 올리기 전에
 
@@ -84,13 +99,12 @@ release도 지금은 debug 키로 서명해요. 배포용 서명 키는 나중�
 | 폴더 | 내용 |
 |---|---|
 | `KkuLevelApplication.kt`, `MainActivity.kt` | 앱 시작점 (Hilt) |
-| `core/network/` | Retrofit, OkHttp 설정 (#190) |
-| `core/designsystem/` | 테마, 디자인 토큰 (#188), 공통 컴포넌트 (#192, #194) |
-| `navigation/` | 화면 경로와 NavHost (#189) |
-| `data/` | 저장소와 가짜 데이터 (#191) |
+| `core/network/`, `core/session/` | Retrofit·OkHttp 설정, 로그인 세션 |
+| `core/designsystem/` | 테마, 디자인 토큰, 공통 컴포넌트 |
+| `navigation/` | 화면 경로, 탭바, NavHost |
+| `data/` | 저장소, 서버 구현과 가짜 데이터 |
+| `push/` | FCM 푸시 받기와 알림을 누르면 화면 이동 |
 | `feature/<화면>/` | 화면 하나. 그 화면의 Issue가 맡아요 |
-
-빈 폴더에는 누가 어느 Issue에서 채우는지 적은 `README.md`가 있어요.
 
 새 화면은 `feature/sample/`을 복사해서 시작해요. 규칙은 [`docs/conventions.md`](docs/conventions.md)에 있어요.
 

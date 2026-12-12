@@ -7,7 +7,10 @@ import com.kkulevel.auth.domain.User
 import com.kkulevel.auth.domain.UserRepository
 import com.kkulevel.auth.dto.AuthResponse
 import com.kkulevel.auth.dto.AuthUserResponse
+import com.kkulevel.auth.dto.ChangeEmailRequest
+import com.kkulevel.auth.dto.ChangePasswordRequest
 import com.kkulevel.auth.dto.LoginRequest
+import com.kkulevel.auth.dto.MeResponse
 import com.kkulevel.auth.dto.SignupRequest
 import com.kkulevel.common.auth.SessionTokenService
 import com.kkulevel.common.error.ApiException
@@ -18,11 +21,14 @@ import org.springframework.security.crypto.factory.PasswordEncoderFactories
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import org.springframework.transaction.support.TransactionSynchronization
+import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.time.OffsetDateTime
 
 /**
  * 로그인과 가입 (01-A, 01-B, 01-C 앞). 성공하면 새 세션을 만들어 `access_token`으로 돌려줘요.
  * 로그인할 때마다 새 세션이라 세션 고정 공격이 통하지 않아요.
+ * 이메일 계정의 이메일·비밀번호 변경(12)도 비밀번호를 다루는 여기서 해요.
  */
 @Service
 @Transactional
@@ -31,6 +37,7 @@ class AuthService(
     private val idTokenVerifier: IdTokenVerifier,
     private val sessionTokenService: SessionTokenService,
     private val scaleService: ScaleService,
+    private val passwordAttemptLimiter: PasswordAttemptLimiter,
 ) {
     // bcrypt. 저장 형식에 {bcrypt} 접두사가 붙어서 나중에 알고리즘을 바꿔도 예전 해시를 읽을 수 있어요
     private val passwordEncoder: PasswordEncoder = PasswordEncoderFactories.createDelegatingPasswordEncoder()
@@ -93,6 +100,74 @@ class AuthService(
         val matches = passwordEncoder.matches(request.password, hash)
         if (user == null || !matches) throw ApiException(ErrorCode.AUTH_INVALID_CREDENTIALS)
         return issue(user, isNew = false)
+    }
+
+    /**
+     * `PUT /users/me/email`. 지금 비밀번호를 확인한 뒤 바꿔요. 세션은 그대로예요.
+     * 중복 확인은 비밀번호 확인 뒤에 해서, 비밀번호 없이 다른 사람의 가입 여부를 알 수 없게 해요.
+     */
+    fun changeEmail(
+        userId: Long,
+        request: ChangeEmailRequest,
+    ): MeResponse {
+        val user = verifiedEmailUser(userId, request.currentPassword)
+        val email = normalize(request.email)
+        if (email == user.email) throw ApiException(ErrorCode.INVALID_REQUEST, "email is the same as the current one")
+        if (userRepository.existsByLoginTypeAndEmail(LoginType.EMAIL, email)) { // postedit:allow 이메일 변경 중복 확인
+            throw ApiException(ErrorCode.AUTH_EMAIL_TAKEN)
+        }
+        user.changeEmail(email)
+        try {
+            // 같은 이메일로 동시에 바꾸거나 가입하면 여기서 UQ 위반이 나요
+            userRepository.flush()
+        } catch (e: DataIntegrityViolationException) {
+            throw ApiException(ErrorCode.AUTH_EMAIL_TAKEN)
+        }
+        return MeResponse.of(user, onboarded = scaleService.hasScale(user.id))
+    }
+
+    /**
+     * `PUT /users/me/password`. 지금과 같은 비밀번호면 400이에요.
+     * 바꾼 게 커밋되면 [currentSessionId]만 남기고 이 사용자의 다른 세션을 모두 지워요.
+     */
+    fun changePassword(
+        userId: Long,
+        currentSessionId: String,
+        request: ChangePasswordRequest,
+    ) {
+        val user = verifiedEmailUser(userId, request.currentPassword)
+        if (request.newPassword == request.currentPassword) {
+            throw ApiException(ErrorCode.INVALID_REQUEST, "new password is the same as the current one")
+        }
+        user.changePasswordHash(checkNotNull(passwordEncoder.encode(request.newPassword)))
+        // 롤백되면 세션을 지우지 않게 커밋 뒤에 지워요. 세션 저장소는 자기 트랜잭션(REQUIRES_NEW)으로 지워요.
+        // 지우다 실패하면 비밀번호는 이미 바뀌었어도 500으로 알려서, 다른 세션이 남은 채 성공으로 보이지 않게 해요
+        TransactionSynchronizationManager.registerSynchronization(
+            object : TransactionSynchronization {
+                override fun afterCommit() = sessionTokenService.revokeOthers(userId, currentSessionId)
+            },
+        )
+    }
+
+    // 소셜 계정이면 403, 지금 비밀번호가 틀리면 400이에요. 로그인한 상태라 401은 쓰지 않아요.
+    // 계정별로 너무 많이 틀려 잠겼으면 비밀번호를 확인하지 않고 429예요 (#315).
+    // 행을 잠가서 읽어요. 동시에 온 이메일·비밀번호 변경이나 탈퇴를 덮어쓰지 않고, 앞의 것이 끝난 뒤 그 결과를 보고 판단해요
+    private fun verifiedEmailUser(
+        userId: Long,
+        currentPassword: String,
+    ): User {
+        val user =
+            userRepository.findByIdForUpdate(userId)?.takeUnless { it.isDeleted }
+                ?: throw ApiException(ErrorCode.UNAUTHORIZED, "user is not active")
+        if (user.loginType != LoginType.EMAIL) throw ApiException(ErrorCode.AUTH_NOT_EMAIL_ACCOUNT)
+        passwordAttemptLimiter.checkNotLocked(user.id)
+        val hash = checkNotNull(user.passwordHash) { "email account must have a password" }
+        if (!passwordEncoder.matches(currentPassword, hash)) {
+            passwordAttemptLimiter.recordFailure(user.id)
+            throw ApiException(ErrorCode.AUTH_WRONG_PASSWORD)
+        }
+        passwordAttemptLimiter.reset(user.id)
+        return user
     }
 
     private fun issue(

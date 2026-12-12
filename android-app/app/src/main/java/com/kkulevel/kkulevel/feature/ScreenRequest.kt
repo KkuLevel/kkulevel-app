@@ -2,21 +2,17 @@ package com.kkulevel.kkulevel.feature
 
 import com.kkulevel.kkulevel.core.network.KkuApiException
 import com.kkulevel.kkulevel.core.network.kkuApiCall
-import com.kkulevel.kkulevel.data.fake.FakeApiException
 
 internal suspend fun screenRequest(action: suspend () -> Unit, onError: suspend (Exception) -> Unit) {
     try {
         kkuApiCall { action() }
     } catch (failure: KkuApiException) {
         onError(failure)
-    } catch (failure: FakeApiException) {
-        onError(failure)
     }
 }
 
 internal fun errorCode(failure: Exception): String? = when (failure) {
     is KkuApiException -> failure.code
-    is FakeApiException -> failure.code
     else -> null
 }
 

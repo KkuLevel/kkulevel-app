@@ -12,6 +12,9 @@ sealed interface NotificationContent {
     val title: String
     val body: String
 
+    /** 알림을 일으킨 사람. 친구 요청은 요청한 사람이고 약속 알림은 null이에요 */
+    val actorUserId: Long? get() = null
+
     /** 누군가 레벨을 입력함. 받는 사람: 다른 참여자 */
     data class Submitted(
         val appointmentTitle: String,
@@ -39,5 +42,25 @@ sealed interface NotificationContent {
         override val type = NotificationType.FEEDBACK_REQUEST
         override val title get() = "어제 약속은 어땠어요?"
         override val body get() = "'$appointmentTitle'에서 만난 사람들이 나보다 더 꾸몄는지 알려 주세요"
+    }
+
+    /**
+     * 누가 나에게 친구 요청을 보냄 (09). 받는 사람: 요청을 받은 사람. 약속이 없어서 `appointmentId` 없이 보내요.
+     * 같은 [requesterId]가 같은 사람에게 24시간 안에 이미 보냈으면 notify가 기록과 푸시를 모두 건너뛰어요.
+     */
+    data class FriendRequest(
+        val requesterId: Long,
+        val requesterNickname: String?,
+    ) : NotificationContent {
+        override val type = NotificationType.FRIEND_REQUEST
+        override val actorUserId get() = requesterId
+        override val title get() = "친구 요청"
+
+        // 닉네임을 정하기 전인 사용자는 이름 대신 "누군가"로 보내요
+        override val body get() =
+            requesterNickname
+                ?.takeIf { it.isNotBlank() }
+                ?.let { "${it}님이 친구 요청을 보냈어요" }
+                ?: "누군가 친구 요청을 보냈어요"
     }
 }

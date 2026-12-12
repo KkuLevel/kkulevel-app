@@ -16,10 +16,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.kkulevel.kkulevel.feature.auth.ui.AgeConfirmRow
 import com.kkulevel.kkulevel.feature.auth.ui.StandInBackBar
 import com.kkulevel.kkulevel.feature.auth.ui.StandInPrimaryButton
 import com.kkulevel.kkulevel.feature.auth.ui.StandInTextField
@@ -72,6 +74,7 @@ fun SignupScreen(
                 error = state.emailError,
                 enabled = !state.saving,
                 keyboardType = KeyboardType.Email,
+                contentType = ContentType.EmailAddress + ContentType.NewUsername,
             )
             Spacer(Modifier.height(14.dp))
             StandInTextField(
@@ -79,10 +82,11 @@ fun SignupScreen(
                 value = state.password,
                 onValueChange = viewModel::onPasswordChange,
                 placeholder = "비밀번호 입력",
-                helper = "8자 이상, 영문과 숫자를 섞어 주세요",
+                helper = "8~64자로 영문과 숫자를 섞어 주세요",
                 error = state.passwordError,
                 enabled = !state.saving,
                 password = true,
+                contentType = ContentType.NewPassword,
             )
             Spacer(Modifier.height(14.dp))
             StandInTextField(
@@ -93,6 +97,7 @@ fun SignupScreen(
                 error = state.confirmError,
                 enabled = !state.saving,
                 password = true,
+                contentType = ContentType.NewPassword,
             )
             Spacer(Modifier.height(14.dp))
             StandInTextField(
@@ -108,6 +113,7 @@ fun SignupScreen(
             )
             Spacer(Modifier.height(16.dp))
             TermsAgreeRow(state.agreed, viewModel::onAgreedChange, enabled = !state.saving)
+            AgeConfirmRow(state.ageConfirmed, viewModel::onAgeConfirmedChange, enabled = !state.saving)
             Spacer(Modifier.height(32.dp))
         }
         StandInPrimaryButton(

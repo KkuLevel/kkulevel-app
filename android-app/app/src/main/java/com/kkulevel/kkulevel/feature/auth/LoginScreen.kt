@@ -1,6 +1,8 @@
 package com.kkulevel.kkulevel.feature.auth
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,9 +14,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
@@ -26,14 +30,19 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.kkulevel.kkulevel.R
 import com.kkulevel.kkulevel.feature.auth.ui.StandInPrimaryButton
-import com.kkulevel.kkulevel.feature.auth.ui.StandInSecondaryButton
 import com.kkulevel.kkulevel.feature.auth.ui.StandInTextField
 
 /** 01-A 로그인. [signIn]은 제공자 SDK 호출이에요 (Activity context가 필요해요). */
@@ -84,6 +93,7 @@ fun LoginScreen(
                 error = state.emailError,
                 enabled = !state.busy,
                 keyboardType = KeyboardType.Email,
+                contentType = ContentType.EmailAddress + ContentType.Username,
             )
             Spacer(Modifier.height(14.dp))
             StandInTextField(
@@ -95,6 +105,7 @@ fun LoginScreen(
                 password = true,
                 imeAction = ImeAction.Done,
                 onDone = viewModel::loginWithEmail,
+                contentType = ContentType.Password,
             )
             Spacer(Modifier.height(24.dp))
             StandInPrimaryButton(
@@ -109,10 +120,9 @@ fun LoginScreen(
             Spacer(Modifier.height(12.dp))
             OrDivider()
             Spacer(Modifier.height(18.dp))
-            // TODO(#198): 각 회사가 공개한 공식 로고를 버튼에 넣어요
             SocialProvider.entries.forEach { provider ->
-                StandInSecondaryButton(
-                    text = "${provider.label}로 계속하기",
+                SocialLoginButton(
+                    provider = provider,
                     onClick = { viewModel.loginWithSocial(provider) { signIn(provider) } },
                     enabled = !state.busy,
                     loading = state.pending == LoginMethod.Social(provider),
@@ -124,6 +134,33 @@ fun LoginScreen(
         TextButton(onClick = onSignup, enabled = !state.busy, modifier = Modifier.padding(bottom = 12.dp)) {
             Text("아직 계정이 없나요?  ", color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text("회원가입", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+        }
+    }
+}
+
+@Composable
+private fun SocialLoginButton(
+    provider: SocialProvider,
+    onClick: () -> Unit,
+    enabled: Boolean,
+    loading: Boolean,
+) {
+    val asset = when (provider) {
+        SocialProvider.KAKAO -> R.drawable.sign_in_kakao
+        SocialProvider.GOOGLE -> R.drawable.sign_in_google
+    }
+    Box(
+        modifier = Modifier
+            .width(180.dp)
+            .height(48.dp)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = "${provider.label}로 계속하기" },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (loading) {
+            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+        } else {
+            Image(painterResource(asset), contentDescription = null, modifier = Modifier.fillMaxWidth())
         }
     }
 }

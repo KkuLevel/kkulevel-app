@@ -39,6 +39,8 @@ services:
       # FCM 키가 아직 없으면 .env에서 없는 경로로 바꿔요. 앱이 키 파일을 못 찾으면 푸시를 로그로만 남겨요 (infra/README.md)
       FCM_CREDENTIALS_PATH: ${FCM_CREDENTIALS_PATH:-/run/secrets/fcm-service-account.json}
       PHOTO_DIR: /data/photos
+      # 탈퇴한 사용자의 사진 폴더 정리 (기동 때와 매일 4시). 끄려면 .env에 PHOTO_CLEANUP_ENABLED=false
+      PHOTO_CLEANUP_ENABLED: ${PHOTO_CLEANUP_ENABLED:-true}
       KAKAO_CLIENT_IDS: ${KAKAO_CLIENT_IDS:-}
       GOOGLE_CLIENT_IDS: ${GOOGLE_CLIENT_IDS:-}
     secrets:

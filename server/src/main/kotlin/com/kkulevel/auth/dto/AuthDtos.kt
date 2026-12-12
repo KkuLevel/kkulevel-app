@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonIgnore
 import com.fasterxml.jackson.annotation.JsonProperty
 import com.kkulevel.auth.domain.LoginType
 import com.kkulevel.auth.domain.User
+import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.constraints.AssertTrue
 import jakarta.validation.constraints.Email
 import jakarta.validation.constraints.NotBlank
@@ -71,6 +72,8 @@ data class MeResponse(
     val nickname: String?,
     val profileImagePath: String?,
     val loginType: LoginType,
+    @field:Schema(description = "가입한 이메일. 이메일로 가입한 계정만 있고 소셜 계정은 null이에요", example = "a@example.com")
+    val email: String?,
     val onboarded: Boolean,
     val termsAgreed: Boolean,
 ) {
@@ -83,6 +86,7 @@ data class MeResponse(
             nickname = user.nickname,
             profileImagePath = user.profileImagePath,
             loginType = user.loginType,
+            email = user.email,
             onboarded = onboarded,
             termsAgreed = user.termsAgreedAt != null,
         )
@@ -98,3 +102,41 @@ data class UpdateMeRequest(
     /** 01-C 약관 동의. `true`일 때만 동의 시각을 남겨요. */
     val termsAgreed: Boolean? = null,
 )
+
+/** 다른 기능이 쓰는 탈퇴하지 않은 사용자 요약이에요 (internal-api §8). 닉네임은 가입 직후에는 null일 수 있어요. */
+data class ActiveUser(
+    val id: Long,
+    val nickname: String?,
+)
+
+/** `PUT /users/me/email` 요청 (12 계정). 이메일 가입 계정만 바꿀 수 있어요. */
+@Schema(description = "이메일 변경")
+data class ChangeEmailRequest(
+    @field:Schema(description = "새 이메일. 가입과 같이 소문자로 바꿔 저장해요", maxLength = 320, example = "new@example.com")
+    @field:NotBlank
+    @field:Email
+    @field:Size(max = 320)
+    val email: String,
+    @field:Schema(description = "지금 비밀번호")
+    @field:NotBlank
+    @field:Size(max = 64)
+    val currentPassword: String,
+)
+
+/** `PUT /users/me/password` 요청 (12 계정). 이메일 가입 계정만 바꿀 수 있어요. */
+@Schema(description = "비밀번호 변경")
+data class ChangePasswordRequest(
+    @field:Schema(description = "지금 비밀번호")
+    @field:NotBlank
+    @field:Size(max = 64)
+    val currentPassword: String,
+    @field:Schema(description = "새 비밀번호. 가입과 같이 8~64자, UTF-8 72바이트 이하예요", minLength = 8, maxLength = 64)
+    @field:Size(min = 8, max = 64)
+    val newPassword: String,
+) {
+    /** 가입과 같은 bcrypt 72바이트 제한이에요 ([SignupRequest.isPasswordWithinBcryptLimit]) */
+    @get:JsonIgnore
+    @get:AssertTrue(message = "password must be at most ${SignupRequest.PASSWORD_MAX_BYTES} bytes in UTF-8")
+    val isNewPasswordWithinBcryptLimit: Boolean
+        get() = newPassword.toByteArray(Charsets.UTF_8).size <= SignupRequest.PASSWORD_MAX_BYTES
+}

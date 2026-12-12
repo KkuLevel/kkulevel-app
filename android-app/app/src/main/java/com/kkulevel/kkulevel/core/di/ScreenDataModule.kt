@@ -8,7 +8,6 @@ import com.kkulevel.kkulevel.core.network.kkuApiCall
 import com.kkulevel.kkulevel.core.session.SessionRepository
 import com.kkulevel.kkulevel.core.session.SessionStore
 import com.kkulevel.kkulevel.core.session.SessionUser
-import com.kkulevel.kkulevel.data.fake.FakeApiException
 import com.kkulevel.kkulevel.data.model.RatingItem
 import com.kkulevel.kkulevel.data.model.UpdateMeRequest
 import com.kkulevel.kkulevel.data.repository.OnboardingRepository
@@ -41,6 +40,7 @@ object ScreenDataModule {
         override suspend fun loginWithEmail(email: String, password: String): AuthUser =
             authCall { repository.login(EmailLogin(email, password)).asAuthUser() }
 
+        // signup·updateNickname의 terms_agreed는 늘 true예요. 01-B·01-C에서 약관 동의와 만 14세 확인을 모두 체크해야 부를 수 있어요 (#317)
         override suspend fun signup(email: String, password: String, nickname: String): AuthUser =
             authCall { repository.signup(EmailSignup(email, password, nickname, true)).asAuthUser() }
 
@@ -92,7 +92,5 @@ private fun SessionUser.asAuthUser() = AuthUser(id, nickname, onboarded, isNew)
 private suspend fun <T> authCall(block: suspend () -> T): T = try {
     block()
 } catch (failure: KkuApiException) {
-    throw ApiFailure(failure.code)
-} catch (failure: FakeApiException) {
     throw ApiFailure(failure.code)
 }

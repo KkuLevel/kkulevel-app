@@ -5,11 +5,14 @@ import androidx.navigation.NavHostController
 import androidx.navigation.NavOptionsBuilder
 import androidx.navigation.NavDestination.Companion.hasRoute
 import java.io.IOException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 
 class KkuNavigator internal constructor(
     private val controller: NavHostController,
     internal val snackbars: SnackbarHostState,
+    private val scope: CoroutineScope,
     private val shouldAskForNotifications: suspend () -> Boolean,
 ) {
     fun open(route: KkuRoute) {
@@ -18,6 +21,18 @@ class KkuNavigator internal constructor(
 
     fun back() {
         controller.popBackStack()
+    }
+
+    /**
+     * 지금 화면을 닫고 돌아간 화면 위에 [message]를 스낵바로 띄워요.
+     * 닫힌 화면의 코루틴은 취소되니 내비게이션 범위에서 띄워요
+     */
+    fun backWithMessage(message: String) {
+        controller.popBackStack()
+        scope.launch {
+            snackbars.currentSnackbarData?.dismiss()
+            snackbars.showSnackbar(message)
+        }
     }
 
     fun openHome() {
@@ -29,6 +44,7 @@ class KkuNavigator internal constructor(
     fun returnToLogin() {
         controller.clearBackStack<HomeGraph>()
         controller.clearBackStack<MyPageGraph>()
+        controller.clearBackStack<FriendsGraph>()
         controller.clearBackStack<KkuRoute.Home>()
         controller.clearBackStack<KkuRoute.MyPage>()
         controller.navigate(KkuRoute.Login) {
@@ -36,12 +52,26 @@ class KkuNavigator internal constructor(
         }
     }
 
+    /**
+     * 11 알림 목록에서 09 친구로 가요. 알림은 홈 탭 안에 있어서 먼저 닫아야 홈 탭을 다시 열 때 알림이 남지 않아요.
+     * 친구 요청 푸시는 이것 대신 [selectTab]을 써요
+     */
+    fun openFriendsFromNotifications() {
+        controller.popBackStack<KkuRoute.Notifications>(inclusive = true)
+        selectTab(KkuTab.Friends)
+    }
+
+    /**
+     * 탭 바와 친구 요청 푸시가 [tab]을 열어요. 다른 탭에 쌓인 화면은 저장했다가 그 탭으로 돌아올 때 복원해요.
+     * 이미 [tab] 안이면 [resetIfCurrent]일 때 탭의 첫 화면으로 돌아가요
+     */
     fun selectTab(tab: KkuTab, resetIfCurrent: Boolean = true) {
         val insideTab = controller.currentDestination?.hierarchyHasTab(tab) == true
         if (insideTab) {
             if (resetIfCurrent) {
                 when (tab) {
                     KkuTab.Home -> controller.popBackStack<KkuRoute.Home>(inclusive = false)
+                    KkuTab.Friends -> controller.popBackStack<KkuRoute.Friends>(inclusive = false)
                     KkuTab.MyPage -> controller.popBackStack<KkuRoute.MyPage>(inclusive = false)
                 }
             }
@@ -54,6 +84,7 @@ class KkuNavigator internal constructor(
         }
         when (tab) {
             KkuTab.Home -> controller.navigate(HomeGraph, options)
+            KkuTab.Friends -> controller.navigate(FriendsGraph, options)
             KkuTab.MyPage -> controller.navigate(MyPageGraph, options)
         }
     }
@@ -110,6 +141,7 @@ internal fun androidx.navigation.NavDestination.hierarchyHasTab(tab: KkuTab): Bo
     while (node != null) {
         when (tab) {
             KkuTab.Home -> if (node.hasRoute<HomeGraph>()) return true
+            KkuTab.Friends -> if (node.hasRoute<FriendsGraph>()) return true
             KkuTab.MyPage -> if (node.hasRoute<MyPageGraph>()) return true
         }
         node = node.parent

@@ -28,6 +28,13 @@ class User(
 
     var profileImagePath: String? = null
 
+    /**
+     * 친구 코드. 처음 조회할 때 [UserRepository.assignFriendCode]로만 채워요.
+     * 읽기 전용이라 사용자 행을 UPDATE해도 채워진 코드를 null로 덮지 않아요.
+     */
+    @Column(insertable = false, updatable = false)
+    val friendCode: String? = null
+
     var deletedAt: OffsetDateTime? = null
 
     val isDeleted: Boolean get() = deletedAt != null
@@ -43,6 +50,17 @@ class User(
     /** 처음 동의한 시각만 남겨요. */
     fun agreeTerms(now: OffsetDateTime) {
         if (termsAgreedAt == null) termsAgreedAt = now
+    }
+
+    /** 이메일 가입 계정의 로그인 이메일을 바꿔요. 중복은 `uq_users_email`이 막아요. */
+    fun changeEmail(email: String) {
+        check(loginType == LoginType.EMAIL) { "only email accounts have an email" }
+        this.email = email
+    }
+
+    fun changePasswordHash(passwordHash: String) {
+        check(loginType == LoginType.EMAIL) { "only email accounts have a password" }
+        this.passwordHash = passwordHash
     }
 
     /**

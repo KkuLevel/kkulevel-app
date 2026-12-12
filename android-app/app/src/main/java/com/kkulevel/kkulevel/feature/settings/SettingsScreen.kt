@@ -13,16 +13,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -39,13 +34,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kkulevel.kkulevel.BuildConfig
@@ -53,7 +43,7 @@ import com.kkulevel.kkulevel.R
 import com.kkulevel.kkulevel.feature.settings.SettingsWireframeStyle as Style
 import com.kkulevel.kkulevel.feature.settings.data.NotificationKey
 
-/** 내비게이션이 부르는 진입점이에요. 이메일·비밀번호 변경과 약관 화면은 아직 없어서 이동 콜백만 받아요 */
+/** 내비게이션이 부르는 진입점이에요. 12-A·12-B·12-C로는 이동 콜백만 받아요 */
 @Composable
 fun SettingsRoute(
     onBack: () -> Unit,
@@ -114,11 +104,11 @@ fun SettingsScreen(
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            NavBar(onBack)
+            SettingsNavBar(stringResource(R.string.settings_title), onBack)
             Box(Modifier.fillMaxSize()) {
                 when {
                     uiState.isLoading -> CircularProgressIndicator(Modifier.align(Alignment.Center), color = Style.Accent)
-                    uiState.loadFailed -> LoadFailed(onRetry, Modifier.align(Alignment.Center))
+                    uiState.loadFailed -> SettingsLoadFailed(onRetry, Modifier.align(Alignment.Center))
                     else ->
                         SettingsContent(
                             uiState = uiState,
@@ -131,64 +121,6 @@ fun SettingsScreen(
                         )
                 }
             }
-        }
-    }
-}
-
-/** 아이콘 의존성(material-icons)이 없어서 글자 화살표로 그려요. 공통 상단 바(#194)가 오면 바뀌어요 */
-@Composable
-private fun NavBar(onBack: () -> Unit) {
-    val backLabel = stringResource(R.string.settings_back)
-    val title = stringResource(R.string.settings_title)
-    Row(
-        Modifier.fillMaxWidth().height(Style.NavBarHeight).padding(horizontal = Style.NavBarPadding),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        // 화살표와 제목을 한 덩어리로 눌러요. 글자 위치는 와이어프레임대로 두고 누르는 높이는 48dp를 지켜요
-        Row(
-            Modifier
-                .height(48.dp)
-                .clickable(role = Role.Button, onClick = onBack)
-                .semantics(mergeDescendants = true) { contentDescription = "$backLabel, $title" },
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Style.NavBarGap),
-        ) {
-            BackArrow()
-            Text(title, style = textStyle(Style.NavTitleSize, FontWeight.Bold, Style.Text))
-        }
-    }
-}
-
-/** 와이어프레임의 "←"(Noto Sans KR 22sp)와 같은 크기로 그려요. 기기 기본 서체의 화살표는 더 작아요 */
-@Composable
-private fun BackArrow() {
-    Canvas(Modifier.size(width = 22.dp, height = 14.dp)) {
-        val stroke = 1.6.dp.toPx()
-        val midY = size.height / 2
-        val head = 6.dp.toPx()
-        drawLine(Style.Text, Offset(0f, midY), Offset(size.width, midY), stroke, StrokeCap.Round)
-        drawLine(Style.Text, Offset(0f, midY), Offset(head, midY - head), stroke, StrokeCap.Round)
-        drawLine(Style.Text, Offset(0f, midY), Offset(head, midY + head), stroke, StrokeCap.Round)
-    }
-}
-
-@Composable
-private fun LoadFailed(
-    onRetry: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(modifier.padding(Style.BodyPadding), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            stringResource(R.string.settings_load_failed),
-            style = textStyle(Style.RowTextSize, FontWeight.Normal, Style.Text),
-            textAlign = TextAlign.Center,
-        )
-        Button(
-            onClick = onRetry,
-            modifier = Modifier.padding(top = 12.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Style.Accent, contentColor = Style.Background),
-        ) {
-            Text(stringResource(R.string.settings_retry))
         }
     }
 }
@@ -231,7 +163,7 @@ private fun SettingsContent(
         NavigationRow(R.string.settings_privacy, showDivider = true, onClick = onOpenPrivacy)
         RowFrame(showDivider = false) {
             RowLabel(R.string.settings_version)
-            Text(versionName, style = textStyle(Style.VersionSize, FontWeight.Normal, Style.Gray))
+            Text(versionName, style = settingsTextStyle(Style.VersionSize, FontWeight.Normal, Style.Gray))
         }
     }
 }
@@ -242,6 +174,7 @@ private fun NotificationKey.labelRes(): Int =
         NotificationKey.SUBMITTED -> R.string.settings_notification_submitted
         NotificationKey.RESULT -> R.string.settings_notification_result
         NotificationKey.FEEDBACK_REQUEST -> R.string.settings_notification_feedback_request
+        NotificationKey.FRIEND_REQUEST -> R.string.settings_notification_friend_request
     }
 
 @Composable
@@ -250,7 +183,7 @@ private fun SectionLabel(
 ) {
     Text(
         stringResource(text),
-        style = textStyle(Style.SectionLabelSize, FontWeight.Medium, Style.Gray),
+        style = settingsTextStyle(Style.SectionLabelSize, FontWeight.Medium, Style.Gray),
         modifier = Modifier.padding(top = Style.SectionTop, bottom = Style.SectionBottom),
     )
 }
@@ -276,7 +209,7 @@ private fun RowFrame(
 private fun RowLabel(
     @StringRes label: Int,
 ) {
-    Text(stringResource(label), style = textStyle(Style.RowTextSize, FontWeight.Normal, Style.Text))
+    Text(stringResource(label), style = settingsTextStyle(Style.RowTextSize, FontWeight.Normal, Style.Text))
 }
 
 @Composable
@@ -324,15 +257,9 @@ private fun NavigationRow(
 ) {
     RowFrame(showDivider = showDivider, modifier = Modifier.clickable(role = Role.Button, onClick = onClick)) {
         RowLabel(label)
-        Text("›", style = textStyle(Style.ChevronSize, FontWeight.Normal, Style.Gray))
+        Text("›", style = settingsTextStyle(Style.ChevronSize, FontWeight.Normal, Style.Gray))
     }
 }
-
-private fun textStyle(
-    size: androidx.compose.ui.unit.TextUnit,
-    weight: FontWeight,
-    color: androidx.compose.ui.graphics.Color,
-) = TextStyle(fontSize = size, fontWeight = weight, color = color)
 
 @StringRes
 private fun SettingsMessage.textRes(): Int =

@@ -135,6 +135,7 @@ docker compose start app
 
 - 테이블을 지우고 백업 내용으로 다시 만들어요. 테이블 주인(`kkulevel_app`)과 Flyway 기록(`flyway_schema_history`)도 백업대로 돌아와요.
 - 복원한 백업보다 새 마이그레이션이 있으면, 앱이 시작할 때 Flyway가 다시 적용해요.
+- 앱이 뜰 때 탈퇴한 사용자의 사진 폴더를 지워요. `users`에 행이 있고 탈퇴한 사용자의 폴더만 지우고 탈퇴는 되돌릴 수 없어서, 복원 전에 끌 필요는 없어요. 끄려면 `.env`에 `PHOTO_CLEANUP_ENABLED=false`를 넣고 `docker compose up -d app`으로 다시 띄워요.
 
 ### 버킷에 보관
 

@@ -1,7 +1,7 @@
 package com.kkulevel.kkulevel.feature.appointment
 
 import com.kkulevel.kkulevel.MainDispatcherRule
-import com.kkulevel.kkulevel.data.fake.FakeApiException
+import com.kkulevel.kkulevel.core.network.KkuApiException
 import com.kkulevel.kkulevel.data.fake.FakeAppointmentRepository
 import com.kkulevel.kkulevel.data.fake.FakePhotoRepository
 import com.kkulevel.kkulevel.data.model.AppointmentDetail
@@ -108,7 +108,7 @@ class LevelInputViewModelTest {
 
     @Test
     fun `사진을 받지 못한 레벨은 사진이 없는 것으로 보고 다시 부르지 않는다`() {
-        val photos = GatedPhotos(failure = FakeApiException(503, "NETWORK_ERROR"))
+        val photos = GatedPhotos(failure = KkuApiException("NETWORK_ERROR", 503))
         val viewModel = viewModel(photos = photos)
         viewModel.load(NOT_SUBMITTED)
 
@@ -177,7 +177,7 @@ class LevelInputViewModelTest {
     fun `내는 사이 결과가 나왔으면 문구를 보여 주고 다시 불러 입력을 막는다`() {
         val appointments = CountingSubmits(
             FakeAppointmentRepository(Now),
-            failure = FakeApiException(409, "APPOINTMENT_NOT_COLLECTING"),
+            failure = KkuApiException("APPOINTMENT_NOT_COLLECTING", 409),
             afterFailure = { it.copy(status = AppointmentStatus.RESULTED) },
         )
         val viewModel = viewModel(appointments)
@@ -203,7 +203,7 @@ class LevelInputViewModelTest {
     fun `고치는 사이 결과가 나왔으면 고르던 값 대신 낸 레벨을 보여 준다`() {
         val appointments = CountingSubmits(
             FakeAppointmentRepository(Now),
-            failure = FakeApiException(409, "APPOINTMENT_NOT_COLLECTING"),
+            failure = KkuApiException("APPOINTMENT_NOT_COLLECTING", 409),
             afterFailure = { it.copy(status = AppointmentStatus.RESULTED) },
         )
         val viewModel = viewModel(appointments)
@@ -248,7 +248,7 @@ class LevelInputViewModelTest {
 
     @Test
     fun `기준 착장을 받지 못하면 빈 카드로 보여 준다`() {
-        val viewModel = viewModel(onboarding = Outfits(failure = FakeApiException(503, "NETWORK_ERROR")))
+        val viewModel = viewModel(onboarding = Outfits(failure = KkuApiException("NETWORK_ERROR", 503)))
         viewModel.load(NOT_SUBMITTED)
 
         viewModel.onLevelChange(5)
@@ -321,7 +321,7 @@ private class CountingSubmits(
     override suspend fun getAppointment(id: Long): AppointmentDetail {
         if (loadFailures > 0) {
             loadFailures--
-            throw FakeApiException(503, "NETWORK_ERROR")
+            throw KkuApiException("NETWORK_ERROR", 503)
         }
         val detail = delegate.getAppointment(id)
         return if (failed && afterFailure != null) afterFailure.invoke(detail) else detail

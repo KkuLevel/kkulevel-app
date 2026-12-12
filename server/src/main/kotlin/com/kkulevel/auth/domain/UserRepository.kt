@@ -1,6 +1,8 @@
 package com.kkulevel.auth.domain
 
+import jakarta.persistence.LockModeType
 import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Lock
 import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
@@ -42,4 +44,40 @@ interface UserRepository : JpaRepository<User, Long> {
         loginType: LoginType,
         email: String,
     ): Boolean
+
+    /**
+     * 사용자 행을 `SELECT ... FOR UPDATE`로 읽어요. 트랜잭션이 끝날 때까지 다른 변경·탈퇴가 기다려요.
+     * 엔티티를 저장하면 모든 컬럼을 UPDATE해서, 잠그지 않으면 동시에 한 다른 변경이나 탈퇴를 되돌릴 수 있어요.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT u FROM User u WHERE u.id = :userId")
+    fun findByIdForUpdate(
+        @Param("userId") userId: Long,
+    ): User?
+
+    fun findAllByIdInAndDeletedAtIsNull(ids: Collection<Long>): List<User>
+
+    @Query("SELECT u.id FROM User u WHERE u.id IN :ids AND u.deletedAt IS NOT NULL")
+    fun findWithdrawnIds(
+        @Param("ids") ids: Collection<Long>,
+    ): List<Long>
+
+    fun findByFriendCodeAndDeletedAtIsNull(friendCode: String): User?
+
+    /** 친구 코드만 읽어요. 코드가 없거나 사용자 행이 없으면 null이에요 */
+    @Query("SELECT u.friendCode FROM User u WHERE u.id = :userId")
+    fun findFriendCode(
+        @Param("userId") userId: Long,
+    ): String?
+
+    /** 아직 코드가 없을 때만 채워요. 채웠으면 1이에요. 다른 사람과 겹치면 UQ 위반이 나요 */
+    @Modifying
+    @Query(
+        value = "UPDATE users SET friend_code = :code WHERE id = :userId AND friend_code IS NULL",
+        nativeQuery = true,
+    )
+    fun assignFriendCode(
+        @Param("userId") userId: Long,
+        @Param("code") code: String,
+    ): Int
 }

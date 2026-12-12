@@ -12,6 +12,7 @@ import kotlinx.coroutines.launch
 data class NicknameUiState(
     val nickname: String = "",
     val agreed: Boolean = false,
+    val ageConfirmed: Boolean = false,
     val saving: Boolean = false,
     val message: String? = null,
     val destination: AuthDestination? = null,
@@ -20,7 +21,7 @@ data class NicknameUiState(
     val nicknameError: String?
         get() = if (nickname.isBlank() || AuthRules.isNickname(nickname)) null else "2~10자로 입력해 주세요"
 
-    val canSubmit: Boolean get() = !saving && agreed && AuthRules.isNickname(nickname)
+    val canSubmit: Boolean get() = !saving && agreed && ageConfirmed && AuthRules.isNickname(nickname)
 }
 
 class NicknameViewModel(
@@ -31,9 +32,11 @@ class NicknameViewModel(
     val state: StateFlow<NicknameUiState> = _state.asStateFlow()
 
     fun onNicknameChange(value: String) =
-        _state.update { it.copy(nickname = value.take(AuthRules.NICKNAME_MAX)) }
+        _state.update { it.copy(nickname = value) }
 
     fun onAgreedChange(value: Boolean) = _state.update { it.copy(agreed = value) }
+
+    fun onAgeConfirmedChange(value: Boolean) = _state.update { it.copy(ageConfirmed = value) }
 
     /** 로그인은 이미 끝났어요. 뒤로 가면 닉네임·약관 없이 01-A에 남으니까 막아요. */
     fun onBackBlocked() = _state.update { it.copy(message = "닉네임을 정하고 약관에 동의하면 다음으로 넘어가요") }

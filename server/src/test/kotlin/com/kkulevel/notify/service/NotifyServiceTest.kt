@@ -4,8 +4,10 @@ import com.kkulevel.notify.domain.DevicePlatform
 import com.kkulevel.notify.domain.NotificationRepository
 import com.kkulevel.notify.domain.NotificationType
 import com.kkulevel.notify.dto.NotificationContent
+import com.kkulevel.notify.dto.UpdateNotificationSettingsRequest
 import com.kkulevel.support.IntegrationTest
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -21,19 +23,23 @@ import org.springframework.transaction.support.TransactionTemplate
 class NotifyServiceTest(
     @Autowired private val notificationRepository: NotificationRepository,
     @Autowired private val deviceTokenService: DeviceTokenService,
+    @Autowired private val notificationSettingService: NotificationSettingService,
     @Autowired private val transactionManager: PlatformTransactionManager,
     @Autowired private val jdbcTemplate: JdbcTemplate,
 ) {
     private val pushSender = RecordingPushSender()
-    private val notifyService = NotifyService(notificationRepository, deviceTokenService, pushSender, transactionManager)
+    private val notifyService =
+        NotifyService(notificationRepository, deviceTokenService, notificationSettingService, pushSender, transactionManager)
     private val transaction = TransactionTemplate(transactionManager)
     private val result = NotificationContent.Result(appointmentTitle = "토요일 성수 브런치")
     private val feedbackRequest = NotificationContent.FeedbackRequest(appointmentTitle = "토요일 성수 브런치")
+    private val friendRequest = NotificationContent.FriendRequest(requesterId = OTHER_USER, requesterNickname = "지훈")
 
     @AfterEach
     fun cleanUp() {
         jdbcTemplate.update("DELETE FROM notifications")
         jdbcTemplate.update("DELETE FROM device_tokens")
+        jdbcTemplate.update("DELETE FROM notification_settings")
     }
 
     @Test
@@ -164,15 +170,133 @@ class NotifyServiceTest(
         assertThat(notifyService.findSentAppointmentIds(emptyList(), NotificationType.FEEDBACK_REQUEST)).isEmpty()
     }
 
+    @Test
+    fun `결과 푸시를 끈 사용자에게는 결과 푸시를 보내지 않고 다시 켜면 보낸다`() {
+        deviceTokenService.register(USER, "token-1", DevicePlatform.ANDROID)
+        notificationSettingService.update(USER, UpdateNotificationSettingsRequest(result = false))
+
+        transaction.executeWithoutResult { notifyService.send(listOf(USER), APPOINTMENT, result) }
+
+        assertThat(pushSender.calls).isEmpty()
+        // 푸시만 빼고 기록은 남아서 11 목록에 보여요
+        assertThat(rows()).containsExactly(Row(USER, "result", APPOINTMENT, "결과가 나왔어요"))
+
+        notificationSettingService.update(USER, UpdateNotificationSettingsRequest(result = true))
+        transaction.executeWithoutResult { notifyService.send(listOf(USER), ANOTHER_APPOINTMENT, result) }
+
+        assertThat(pushSender.calls.single().first).containsExactly("token-1")
+    }
+
+    @Test
+    fun `끈 사용자만 빼고 나머지에게는 보낸다`() {
+        deviceTokenService.register(USER, "token-1", DevicePlatform.ANDROID)
+        deviceTokenService.register(OTHER_USER, "token-2", DevicePlatform.IOS)
+        notificationSettingService.update(OTHER_USER, UpdateNotificationSettingsRequest(result = false))
+
+        notifyService.send(listOf(USER, OTHER_USER), APPOINTMENT, result)
+
+        assertThat(pushSender.calls.single().first).containsExactly("token-1")
+        assertThat(rows()).hasSize(2)
+    }
+
+    @Test
+    fun `다른 종류를 끈 것은 이 종류의 발송에 영향을 주지 않는다`() {
+        deviceTokenService.register(USER, "token-1", DevicePlatform.ANDROID)
+        notificationSettingService.update(USER, UpdateNotificationSettingsRequest(submitted = false, feedbackRequest = false))
+
+        notifyService.send(listOf(USER), APPOINTMENT, result)
+
+        assertThat(pushSender.calls.single().first).containsExactly("token-1")
+    }
+
+    @Test
+    fun `약속이 없는 친구 요청 알림은 appointment_id 없이 기록하고 푸시 data에서도 뺀다`() {
+        deviceTokenService.register(USER, "token-1", DevicePlatform.ANDROID)
+
+        transaction.executeWithoutResult { notifyService.send(listOf(USER), null, friendRequest) }
+
+        assertThat(rows()).containsExactly(Row(USER, "friend_request", null, "친구 요청"))
+        val (tokens, message) = pushSender.calls.single()
+        assertThat(tokens).containsExactly("token-1")
+        assertThat(message.body).isEqualTo("지훈님이 친구 요청을 보냈어요")
+        assertThat(message.data).isEqualTo(mapOf("type" to "friend_request", "screen" to "friends"))
+    }
+
+    @Test
+    fun `친구 요청 푸시를 끈 사용자에게는 기록만 남기고 푸시를 보내지 않는다`() {
+        deviceTokenService.register(USER, "token-1", DevicePlatform.ANDROID)
+        notificationSettingService.update(USER, UpdateNotificationSettingsRequest(friendRequest = false))
+
+        transaction.executeWithoutResult { notifyService.send(listOf(USER), null, friendRequest) }
+
+        assertThat(pushSender.calls).isEmpty()
+        assertThat(rows()).containsExactly(Row(USER, "friend_request", null, "친구 요청"))
+
+        // 친구 요청을 끈 것은 약속 알림에 영향을 주지 않아요
+        notifyService.send(listOf(USER), APPOINTMENT, result)
+        assertThat(pushSender.calls.single().first).containsExactly("token-1")
+    }
+
+    @Test
+    fun `같은 사람이 24시간 안에 다시 보낸 친구 요청 알림은 기록도 푸시도 만들지 않는다`() {
+        deviceTokenService.register(USER, "token-1", DevicePlatform.ANDROID)
+        notifyService.send(listOf(USER), null, friendRequest)
+
+        transaction.executeWithoutResult { notifyService.send(listOf(USER), null, friendRequest) }
+
+        assertThat(rows()).hasSize(1)
+        assertThat(pushSender.calls).hasSize(1)
+    }
+
+    @Test
+    fun `24시간이 지났거나 다른 사람이 보낸 친구 요청 알림은 다시 남긴다`() {
+        notifyService.send(listOf(USER), null, friendRequest)
+        jdbcTemplate.update("UPDATE notifications SET created_at = now() - interval '25 hours'")
+
+        notifyService.send(listOf(USER), null, friendRequest)
+        notifyService.send(listOf(USER), null, NotificationContent.FriendRequest(requesterId = ANOTHER_USER, requesterNickname = "민지"))
+        // 같은 사람의 요청이어도 아직 받지 않은 사람에게는 남겨요
+        notifyService.send(listOf(USER, ANOTHER_USER), null, friendRequest)
+
+        assertThat(rows().map { it.userId }).containsExactlyInAnyOrder(USER, USER, USER, ANOTHER_USER)
+        assertThat(
+            jdbcTemplate.queryForList("SELECT actor_user_id FROM notifications WHERE user_id = ?", Long::class.java, USER),
+        ).containsExactlyInAnyOrder(OTHER_USER, OTHER_USER, ANOTHER_USER)
+    }
+
+    @Test
+    fun `약속 알림은 같은 내용을 다시 보내도 거르지 않는다`() {
+        notifyService.send(listOf(USER), APPOINTMENT, result)
+        notifyService.send(listOf(USER), APPOINTMENT, result)
+
+        assertThat(rows()).hasSize(2)
+        assertThat(jdbcTemplate.queryForList("SELECT actor_user_id FROM notifications", Long::class.java)).containsOnlyNulls()
+    }
+
+    @Test
+    fun `친구 요청에만 약속 id가 없어야 하고 어긋나면 저장 전에 실패한다`() {
+        assertThatThrownBy { notifyService.send(listOf(USER), null, result) }.isInstanceOf(IllegalArgumentException::class.java)
+        assertThatThrownBy { notifyService.send(listOf(USER), APPOINTMENT, friendRequest) }
+            .isInstanceOf(IllegalArgumentException::class.java)
+
+        assertThat(rows()).isEmpty()
+        assertThat(pushSender.calls).isEmpty()
+    }
+
     private fun rows(): List<Row> =
         jdbcTemplate.query("SELECT user_id, type, appointment_id, title FROM notifications") { rs, _ ->
-            Row(rs.getLong("user_id"), rs.getString("type"), rs.getLong("appointment_id"), rs.getString("title"))
+            Row(
+                rs.getLong("user_id"),
+                rs.getString("type"),
+                (rs.getObject("appointment_id") as Number?)?.toLong(),
+                rs.getString("title"),
+            )
         }
 
     private data class Row(
         val userId: Long,
         val type: String,
-        val appointmentId: Long,
+        val appointmentId: Long?,
         val title: String,
     )
 
@@ -195,6 +319,7 @@ class NotifyServiceTest(
     companion object {
         private const val USER = 1L
         private const val OTHER_USER = 2L
+        private const val ANOTHER_USER = 3L
         private const val APPOINTMENT = 7L
         private const val ANOTHER_APPOINTMENT = 8L
         private const val NOT_SENT_APPOINTMENT = 9L

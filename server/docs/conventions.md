@@ -77,6 +77,7 @@ server/src/main/kotlin/com/kkulevel/
 │   ├── config/             #   Security, OpenAPI, 환경 변수(KkulevelProperties)
 │   ├── auth/               #   로그인 세션(발급·폐기, Bearer 헤더), @LoginUser
 │   ├── dto/                #   ItemsResponse
+│   ├── event/              #   기능 사이에 주고받는 이벤트 타입 (UserWithdrawnEvent)
 │   └── error/              #   ApiException, ErrorCode, 전역 예외 처리
 └── <기능>/
     ├── controller/         #   HTTP 요청·응답      <기능>Controller.kt
@@ -107,7 +108,7 @@ appointment/
 | 하위 패키지 | 들어가는 것 | 의존해도 되는 것 |
 |---|---|---|
 | `controller` | `@RestController` | 같은 기능의 `service`, `dto` |
-| `service` | `@Service`. 다른 기능이 호출하는 공개 메서드도 여기 있어요 | 같은 기능의 `domain`, `dto`, 다른 기능의 `service` |
+| `service` | `@Service`. 다른 기능이 호출하는 공개 메서드와 이벤트 리스너도 여기 있어요 | 같은 기능의 `domain`, `dto`, 다른 기능의 `service`, `common`의 이벤트 타입 |
 | `domain` | `@Entity`, Repository 인터페이스, enum, 계산 로직처럼 Spring 없이 도는 코드 | 아무것도 의존하지 않아요 (`common`만) |
 | `dto` | 요청·응답 `data class` | 같은 기능의 `domain`의 enum |
 
@@ -124,6 +125,7 @@ appointment/
 | `feedback` | 약속 후 피드백 | `appointment_feedbacks` | 손의권 |
 | `photo` | 레벨별 사진 | `level_photos` | 손의권 |
 | `notify` | 푸시 토큰, 알림 발송·기록 | `device_tokens`, `notifications`, `notification_settings` | 손의권 |
+| `friend` | 친구 코드, 친구 요청·수락·삭제·차단 (확장) | `friendships` | 이종원 |
 
 규칙:
 
@@ -138,6 +140,7 @@ appointment/
   | `POST /internal/scales/{user_id}/feedback` | `feedback` → `ScaleService.applyFeedback(userId, appointmentId, answer)` |
 
 - **`scale`과 `notify`는 다른 기능을 호출하지 않아요.** 호출이 한 방향이어야 순환 참조가 안 생겨요.
+- 다른 기능이 알려 주는 일을 받을 때는 Spring 애플리케이션 이벤트를 써요. 이벤트 타입은 `common/event`에 두고, 받는 기능은 그 타입만 import해요. 발행한 기능의 패키지에는 의존하지 않아요. 예: 탈퇴하면 auth가 `UserWithdrawnEvent`를 발행하고 friend·notify·photo가 받아서 자기 행을 지워요 ([`internal-api.md`](../../docs/internal-api.md) §9).
 - 다른 기능이 호출하는 Service 메서드의 시그니처를 바꿀 때는 호출하는 쪽 담당자를 리뷰어로 지정해요.
 - `common/`을 바꾸면 모두에게 영향이 가요. 뼈대를 만든 이종원을 리뷰어로 넣어요.
 
@@ -247,7 +250,7 @@ PLAN §5의 공통 규칙을 서버에서는 이렇게 지켜요. 앱의 `ApiCli
 
 경로:
 
-- PLAN §5의 경로를 그대로 써요: `/auth`, `/users`, `/onboarding`, `/appointments`, `/scale`, `/photos`, `/feedback`, `/devices`, `/notifications`. `/api` 같은 prefix는 붙이지 않아요.
+- PLAN §5의 경로를 그대로 써요: `/auth`, `/users`, `/onboarding`, `/appointments`, `/scale`, `/photos`, `/feedback`, `/devices`, `/notifications`, `/friends`. `/api` 같은 prefix는 붙이지 않아요.
 - 자원은 복수 명사, 단어 사이는 하이픈으로 써요. 예: `/appointments/{id}/participants`
 - 로그인한 사용자 자신은 `/users/me`처럼 `me`로 표현해요. 경로에 `user_id`를 받지 않아요.
 
@@ -303,11 +306,12 @@ API 문서의 DTO 필드도 실제 JSON과 같은 `snake_case`예요. 현재 spr
 
 - 이메일 로그인(`/auth/login`)·회원가입(`/auth/signup`), 소셜 로그인(`/auth/oauth/**`), `/actuator/health`, Swagger 경로(`/swagger-ui/**`, `/v3/api-docs/**`)를 뺀 모든 API는 토큰이 필요해요. 새 API는 기본적으로 인증이 걸려요. 로그아웃처럼 로그인한 사람이 부르는 `/auth` API도 인증이 필요해요.
 - 토큰은 **서버 세션 ID**예요 (Spring Session JDBC, `spring_session` 테이블). 앱은 로그인 응답의 `access_token`을 `Authorization: Bearer <access_token>`으로 보내요. 쿠키는 쓰지 않아요.
-- 세션은 `auth` 기능만 만들고 지워요. `common/auth/SessionTokenService`의 `issue(userId)`(로그인), `revoke(sessionId)`(로그아웃), `revokeAll(userId)`(탈퇴)를 써요. 로그인할 때마다 새 세션을 만들어요.
+- 세션은 `auth` 기능만 만들고 지워요. `common/auth/SessionTokenService`의 `issue(userId)`(로그인), `revoke(sessionId)`(로그아웃), `revokeAll(userId)`(탈퇴), `revokeOthers(userId, keepSessionId)`(비밀번호 변경)를 써요. 로그인할 때마다 새 세션을 만들어요.
 - 세션은 14일 동안 쓰지 않거나(`spring.session.timeout`), 로그인한 지 30일이 지나면(`kkulevel.session.absolute-timeout`) 끝나요.
 - 토큰이 없거나, 없는·만료된·폐기된 세션이거나, 헤더 형식이 틀리면 401(`UNAUTHORIZED`)이에요.
 - 로그인한 사용자는 Controller 파라미터 `@LoginUser userId: Long`으로 받아요. **요청 본문이나 쿼리로 받은 `user_id`를 믿지 않아요.**
 - "내 것인지", "이 약속의 참여자인지"는 Service에서 확인하고, 아니면 403을 내요.
+  - 남의 것이 있는지조차 알려 주지 않아야 하면 403 대신 404를 내요 (예: 남의 알림을 읽음 처리하면 `NOTIFICATION_NOT_FOUND`).
 - **다른 참여자의 `selected_level`은 어떤 응답에도 넣지 않아요** (PLAN §3). 화면에서 숨기는 걸로는 부족해서 응답 DTO에 필드를 두지 않는 방식으로 막아요. 참여자 목록 DTO에는 레벨 대신 제출 여부(`submitted`)와 닉네임(`nickname`)만 넣어요 (#162).
 - 비밀번호는 해시로만 저장하고, 로그와 응답에 남기지 않아요.
 
@@ -368,6 +372,7 @@ class LevelPhoto(
 | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | PostgreSQL 접속 (로그인 세션도 여기에 저장해요) |
 | `FCM_CREDENTIALS_PATH` | Firebase 서비스 계정 키 파일 위치 |
 | `PHOTO_DIR` | 사진 저장 폴더 |
+| `PHOTO_CLEANUP_ENABLED` | 탈퇴한 사용자의 사진 폴더 정리. 기본 `true`, 끄려면 `false` |
 
 코드에서 환경 변수를 직접 읽지 않고 `@ConfigurationProperties` 클래스(`common/config/KkulevelProperties.kt`)로 받아요. 값이 비어 있으면 앱이 뜨지 않아요. 새 환경 변수가 생기면 이 클래스, `application.yml`, `.env.example`, 위 표를 같이 고쳐요.
 
@@ -440,6 +445,6 @@ class LevelPhoto(
 - `!!`는 쓰지 않아요. 값이 없을 수 있으면 `?:`로 예외를 던져요.
 - 로그는 SLF4J를 쓰고 `println`은 쓰지 않아요. 토큰, 비밀번호, 이메일은 로그에 남기지 않아요.
 - 브랜치, 커밋 메시지, 리뷰 규칙은 루트 README의 협업 규칙을 따라요 (#5에서 정하는 중이에요).
-- 브랜치·커밋·Issue의 **영역 이름**은 기능 패키지 이름을 써요: `auth`, `onboarding`, `appointment`, `scale`, `feedback`, `photo`, `notify`. `common/`, 뼈대, 빌드 설정, 여러 패키지에 걸친 작업은 `server`를 써요.
+- 브랜치·커밋·Issue의 **영역 이름**은 기능 패키지 이름을 써요: `auth`, `onboarding`, `appointment`, `scale`, `feedback`, `photo`, `notify`, `friend`. `common/`, 뼈대, 빌드 설정, 여러 패키지에 걸친 작업은 `server`를 써요.
   - 예: `feat(scale): 최소제곱 회귀 추가 (#12)`, `fix(photo): 4번째 업로드에 409 반환 (#21)`, `chore(server): ktlint 설정 추가 (#9)`
 - PR을 올리기 전에 `./gradlew check`가 통과해야 해요.

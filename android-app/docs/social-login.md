@@ -2,12 +2,10 @@
 
 앱이 제공자 SDK로 **ID Token**을 받아 서버 `POST /auth/oauth/{provider}`에 `{id_token, nonce}`로 보내요. 서버가 서명·`iss`·`aud`·`exp`·`nonce`를 검증하고 세션 토큰을 줘요 ([`docs/auth-contract.md`](../../docs/auth-contract.md)).
 
-> 로그인 화면과 SDK 연동 코드는 #204·#205에서 구현해요. 아래는 그때 지킬 규칙이고, 빌드 설정(`BuildConfig`, 매니페스트 자리값)만 지금 들어 있어요.
-
-- 카카오는 Kakao SDK(`com.kakao.sdk:v2-user`), 구글은 Credential Manager와 `googleid`로 ID Token을 받아요.
-- 앱이 만든 nonce를 SDK와 서버에 같이 넘겨요. 카카오 SDK 초기화에는 `BuildConfig.KAKAO_NATIVE_APP_KEY`를 써요.
+- 카카오는 Kakao SDK(`com.kakao.sdk:v2-user`)를 `feature/auth/social/KakaoSignInClient.kt`에서, 구글은 Credential Manager와 `googleid`를 `GoogleSignInClient.kt`에서 써서 ID Token을 받아요.
+- 두 클라이언트가 `newNonce()`(`SecureRandom`)로 만든 nonce를 SDK와 서버(`SocialLogin`)에 같이 넘겨요. 카카오 SDK는 `initKakao`에서 `BuildConfig.KAKAO_NATIVE_APP_KEY`로 초기화해요.
 - 앱에 들어가는 키는 **공개 값**뿐이에요 (카카오 네이티브 앱 키, 구글 웹 클라이언트 ID). client secret, REST API 키는 넣지 않아요.
-- 키가 없는 빌드에서는 그 버튼을 누르면 "○○ 로그인은 준비 중이에요" 안내가 나와야 해요. 이메일 로그인은 그대로 돼요.
+- 키가 없는 빌드(`isConfiguredKey`가 false)에서는 그 버튼을 누르면 "○○ 로그인은 준비 중이에요" 안내가 나와요(`SocialSignInUnavailable`). 이메일 로그인은 그대로 돼요.
 
 ## 키 넣기
 

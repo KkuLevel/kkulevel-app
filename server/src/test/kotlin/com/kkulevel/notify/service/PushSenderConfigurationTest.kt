@@ -6,6 +6,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.beans.factory.annotation.Qualifier
 import java.nio.file.Files
 import java.nio.file.Path
 import java.security.KeyPairGenerator
@@ -14,7 +15,8 @@ import java.util.Base64
 
 @IntegrationTest
 class PushSenderConfigurationTest(
-    @Autowired private val pushSender: PushSender,
+    // 다른 API 테스트용 기록 발송기(TestPushes)가 @Primary라서, 설정 클래스가 만든 빈을 이름으로 받아요
+    @Autowired @Qualifier("pushSender") private val pushSender: PushSender,
 ) {
     @Test
     fun `서비스 계정 키 파일이 없으면 로그만 남기는 발송기를 쓴다`() {

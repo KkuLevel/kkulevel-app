@@ -13,30 +13,62 @@ import java.time.OffsetDateTime
 class FakeNotificationRepository(
     private val clock: Clock = Clock.systemDefaultZone(),
     private val latencyMillis: Long = 0L,
-    initial: List<NotificationItem>? = null,
+    private val initial: List<NotificationItem>? = null,
 ) : NotificationRepository {
     private val _items = MutableStateFlow<List<NotificationItem>?>(null)
     override val items: StateFlow<List<NotificationItem>?> = _items.asStateFlow()
 
     private var stored: List<NotificationItem> = initial ?: sample()
 
+    private val stateLock = Any()
+    private var generation = 0L
+
+    private fun currentGeneration() = synchronized(stateLock) { generation }
+
+    /** 시작할 때 본 세대 그대로일 때만 쓰기를 해요 */
+    private fun applyIfCurrent(
+        started: Long,
+        block: () -> Unit,
+    ) {
+        synchronized(stateLock) {
+            if (generation == started) block()
+        }
+    }
+
+    /** 읽음 처리한 것도 처음 데이터로 되돌려요 */
+    override suspend fun clearAccountState() {
+        synchronized(stateLock) {
+            generation++
+            stored = initial ?: sample()
+            _items.value = null
+        }
+    }
+
+    // 대기 중에 계정이 바뀌었으면 이전 계정의 결과는 넣지 않아요
     override suspend fun refresh() {
+        val started = currentGeneration()
         delay(latencyMillis)
-        _items.value = stored
+        applyIfCurrent(started) { _items.value = stored }
     }
 
     override suspend fun markRead(id: Long) {
+        val started = currentGeneration()
         delay(latencyMillis)
         val now = OffsetDateTime.now(clock)
-        stored = stored.map { if (it.id == id && it.isUnread) it.copy(readAt = now) else it }
-        _items.update { stored }
+        applyIfCurrent(started) {
+            stored = stored.map { if (it.id == id && it.isUnread) it.copy(readAt = now) else it }
+            _items.update { stored }
+        }
     }
 
     override suspend fun markAllRead() {
+        val started = currentGeneration()
         delay(latencyMillis)
         val now = OffsetDateTime.now(clock)
-        stored = stored.map { if (it.isUnread) it.copy(readAt = now) else it }
-        _items.update { stored }
+        applyIfCurrent(started) {
+            stored = stored.map { if (it.isUnread) it.copy(readAt = now) else it }
+            _items.update { stored }
+        }
     }
 
     private fun sample(): List<NotificationItem> {

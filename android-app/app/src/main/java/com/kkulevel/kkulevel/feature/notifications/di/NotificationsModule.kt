@@ -1,14 +1,19 @@
 package com.kkulevel.kkulevel.feature.notifications.di
 
+import com.kkulevel.kkulevel.BuildConfig
 import com.kkulevel.kkulevel.feature.notifications.data.FakeNotificationRepository
+import com.kkulevel.kkulevel.feature.notifications.data.NotificationApi
 import com.kkulevel.kkulevel.feature.notifications.data.NotificationRepository
+import com.kkulevel.kkulevel.feature.notifications.data.ServerNotificationRepository
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import retrofit2.Retrofit
+import javax.inject.Provider
 import javax.inject.Singleton
 
-/** 서버 API가 생기기 전까지 가짜 저장소를 연결해요. 서버 구현이 생기면 여기서 바꿔요 */
+/** `BuildConfig.USE_FAKE_DATA`가 true면 가짜, 아니면 서버 구현을 써요 */
 @Module
 @InstallIn(SingletonComponent::class)
 object NotificationsModule {
@@ -16,5 +21,14 @@ object NotificationsModule {
 
     @Provides
     @Singleton
-    fun provideNotificationRepository(): NotificationRepository = FakeNotificationRepository(latencyMillis = FAKE_LATENCY_MILLIS)
+    fun provideNotificationApi(retrofit: Retrofit): NotificationApi = retrofit.create(NotificationApi::class.java)
+
+    @Provides
+    @Singleton
+    fun provideNotificationRepository(api: Provider<NotificationApi>): NotificationRepository =
+        if (BuildConfig.USE_FAKE_DATA) {
+            FakeNotificationRepository(latencyMillis = FAKE_LATENCY_MILLIS)
+        } else {
+            ServerNotificationRepository(api.get())
+        }
 }

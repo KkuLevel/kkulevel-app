@@ -26,6 +26,10 @@ enum class ErrorCode(
     AUTH_INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "email or password is incorrect"),
     AUTH_EMAIL_TAKEN(HttpStatus.CONFLICT, "email is already registered"),
 
+    // 401은 앱이 세션 만료로 보고 로그아웃시켜서, 로그인한 사용자의 비밀번호 확인 실패는 400이에요
+    AUTH_WRONG_PASSWORD(HttpStatus.BAD_REQUEST, "current password is incorrect"),
+    AUTH_NOT_EMAIL_ACCOUNT(HttpStatus.FORBIDDEN, "only email accounts can change email or password"),
+
     // appointment
     APPOINTMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "appointment not found"),
     APPOINTMENT_FORBIDDEN(HttpStatus.FORBIDDEN, "access to this appointment is denied"),
@@ -40,12 +44,23 @@ enum class ErrorCode(
     FEEDBACK_NOT_ALLOWED(HttpStatus.FORBIDDEN, "feedback is not allowed for this appointment"),
     FEEDBACK_ALREADY_SUBMITTED(HttpStatus.CONFLICT, "feedback is already submitted for this appointment"),
 
+    // notify
+    NOTIFICATION_NOT_FOUND(HttpStatus.NOT_FOUND, "notification not found"),
+
     // photo
     PHOTO_INVALID_FILE(HttpStatus.BAD_REQUEST, "photo file is not a supported image"),
     PHOTO_FORBIDDEN(HttpStatus.FORBIDDEN, "photo belongs to another user"),
     PHOTO_NOT_FOUND(HttpStatus.NOT_FOUND, "photo not found"),
     PHOTO_SLOT_FULL(HttpStatus.CONFLICT, "photo slots of this level are full"),
     PHOTO_SLOT_TAKEN(HttpStatus.CONFLICT, "photo slot is taken"),
+
+    // friend
+    FRIEND_CODE_NOT_FOUND(HttpStatus.NOT_FOUND, "friend code not found"),
+    CANNOT_ADD_SELF(HttpStatus.BAD_REQUEST, "cannot add yourself as a friend"),
+    ALREADY_FRIEND(HttpStatus.CONFLICT, "already friends"),
+    FRIEND_REQUEST_EXISTS(HttpStatus.CONFLICT, "friend request is already pending"),
+    FRIEND_REQUEST_NOT_FOUND(HttpStatus.NOT_FOUND, "friend request not found"),
+    FRIEND_NOT_FOUND(HttpStatus.NOT_FOUND, "friend not found"),
 
     // scale
     SCALE_NOT_FITTABLE(HttpStatus.UNPROCESSABLE_CONTENT, "scale cannot be fitted"),

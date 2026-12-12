@@ -15,6 +15,7 @@ data class SignupUiState(
     val passwordConfirm: String = "",
     val nickname: String = "",
     val agreed: Boolean = false,
+    val ageConfirmed: Boolean = false,
     val saving: Boolean = false,
     /** 서버가 알려 준 "이미 가입한 이메일". 이메일을 고치면 지워요. */
     val emailTaken: Boolean = false,
@@ -32,7 +33,7 @@ data class SignupUiState(
         get() = when {
             password.isEmpty() || AuthRules.isPassword(password) -> null
             !AuthRules.fitsPasswordBytes(password) -> "비밀번호가 너무 길어요. 조금 줄여 주세요"
-            else -> "8자 이상, 영문과 숫자를 섞어 주세요"
+            else -> "8~64자로 영문과 숫자를 섞어 주세요"
         }
 
     val confirmError: String?
@@ -42,7 +43,7 @@ data class SignupUiState(
         get() = if (nickname.isBlank() || AuthRules.isNickname(nickname)) null else "2~10자로 입력해 주세요"
 
     val canSubmit: Boolean
-        get() = !saving && !emailTaken && agreed &&
+        get() = !saving && !emailTaken && agreed && ageConfirmed &&
             AuthRules.isEmail(email.trim()) &&
             AuthRules.isPassword(password) &&
             passwordConfirm == password &&
@@ -57,15 +58,17 @@ class SignupViewModel(private val session: AuthSession) : ViewModel() {
         _state.update { it.copy(email = value.take(AuthRules.EMAIL_MAX), emailTaken = false) }
 
     fun onPasswordChange(value: String) =
-        _state.update { it.copy(password = value.take(AuthRules.PASSWORD_MAX)) }
+        _state.update { it.copy(password = value) }
 
     fun onPasswordConfirmChange(value: String) =
-        _state.update { it.copy(passwordConfirm = value.take(AuthRules.PASSWORD_MAX)) }
+        _state.update { it.copy(passwordConfirm = value) }
 
     fun onNicknameChange(value: String) =
-        _state.update { it.copy(nickname = value.take(AuthRules.NICKNAME_MAX)) }
+        _state.update { it.copy(nickname = value) }
 
     fun onAgreedChange(value: Boolean) = _state.update { it.copy(agreed = value) }
+
+    fun onAgeConfirmedChange(value: Boolean) = _state.update { it.copy(ageConfirmed = value) }
 
     fun onMessageShown() = _state.update { it.copy(message = null) }
 

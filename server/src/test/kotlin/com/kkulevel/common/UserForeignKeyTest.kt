@@ -62,10 +62,14 @@ class UserForeignKeyTest(
                 "device_tokens.user_id",
                 "user_scales.user_id",
                 "notifications.user_id",
+                "notifications.actor_user_id",
                 "appointments.creator_id",
                 "appointment_participants.user_id",
                 "appointment_feedbacks.user_id",
                 "onboarding_ratings.user_id",
+                "friendships.user_id",
+                "friendships.friend_id",
+                "notification_settings.user_id",
             )
     }
 }

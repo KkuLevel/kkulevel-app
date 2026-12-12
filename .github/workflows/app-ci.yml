@@ -1,16 +1,14 @@
 name: App CI
 
-# app/(Flutter)과 android-app/(Kotlin)은 각자 폴더가 바뀔 때만 돌려요. 워크플로 파일이 바뀌면 둘 다 돌려요.
+# android-app/ 폴더나 이 워크플로 파일이 바뀔 때만 돌려요.
 on:
   pull_request:
     paths:
-      - "app/**"
       - "android-app/**"
       - ".github/workflows/app-ci.yml"
   push:
     branches: [main, dev]
     paths:
-      - "app/**"
       - "android-app/**"
       - ".github/workflows/app-ci.yml"
 
@@ -18,69 +16,7 @@ permissions:
   contents: read
 
 jobs:
-  changes:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      flutter: ${{ steps.diff.outputs.flutter }}
-      android: ${{ steps.diff.outputs.android }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      # 바뀐 파일을 보고 어느 앱을 검사할지 정해요. 비교할 기준을 못 찾으면 둘 다 돌려요
-      - name: Detect changed folders
-        id: diff
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          BEFORE_SHA: ${{ github.event.before }}
-        run: |
-          set -eu
-          files=""
-          if [ "$EVENT_NAME" = "pull_request" ]; then
-            # 체크아웃된 커밋은 PR 머지 커밋이라서, 첫 부모(base)와 비교하면 PR이 바꾼 파일만 나와요
-            files=$(git diff --no-renames --name-only HEAD^1 HEAD) || files="__all__"
-          elif git cat-file -e "${BEFORE_SHA}^{commit}" 2>/dev/null; then
-            files=$(git diff --no-renames --name-only "$BEFORE_SHA" HEAD) || files="__all__"
-          else
-            # 새 브랜치 첫 push(before가 0으로 채워짐)나 force push처럼 이전 커밋이 없는 경우예요
-            files="__all__"
-          fi
-          flutter=false
-          android=false
-          if printf '%s\n' "$files" | grep -qE '^(__all__|\.github/workflows/app-ci\.yml)$'; then
-            flutter=true
-            android=true
-          fi
-          if printf '%s\n' "$files" | grep -q '^app/'; then flutter=true; fi
-          if printf '%s\n' "$files" | grep -q '^android-app/'; then android=true; fi
-          echo "flutter=$flutter" >> "$GITHUB_OUTPUT"
-          echo "android=$android" >> "$GITHUB_OUTPUT"
-          echo "flutter=$flutter android=$android"
-
-  analyze-and-test:
-    needs: changes
-    if: needs.changes.outputs.flutter == 'true'
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: app
-    steps:
-      - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          # 로컬과 같은 버전으로 고정해요. 올릴 때는 app/docs/conventions.md도 같이 고쳐요.
-          flutter-version: 3.50.0
-          cache: true
-      - run: flutter pub get
-      - run: flutter analyze
-      - run: flutter test
-
   android-lint-test-build:
-    needs: changes
-    if: needs.changes.outputs.android == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:

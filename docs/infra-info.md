@@ -58,8 +58,8 @@
 | 결정 | 내용 | 이유 |
 |---|---|---|
 | 리전 유지 | `us-central1`을 그대로 써요 | 한국에서 지연 약 150ms라 데모에 충분. 옮기려면 VM을 다시 만들어야 해요 |
-| 도메인 없음 | 앱은 공인 IP로 바로 접속해요 | 정식 출시 계획이 없고, 데모는 모바일 앱만 보여줘요 |
-| HTTPS만 | Caddy가 `https://<공인 IP>`로 Let's Encrypt IP 인증서(`shortlived` 프로필, 유효기간 약 6일)를 받아 갱신해요. 80은 443으로 돌려요 | Android release 빌드는 HTTP를 막을 수 있고, iOS `Info.plist`도 원격 HTTP를 허용하지 않아요. 세션 토큰과 ID Token이 평문으로 오가는 걸 막아요 |
+| 도메인 없음 | 앱은 공인 IP로 바로 접속해요 | 정식 출시 계획이 없고, 데모는 Android 앱만 보여줘요 |
+| HTTPS만 | Caddy가 `https://<공인 IP>`로 Let's Encrypt IP 인증서(`shortlived` 프로필, 유효기간 약 6일)를 받아 갱신해요. 80은 443으로 돌려요 | Android release 빌드는 HTTP를 막을 수 있어요. 세션 토큰과 ID Token이 평문으로 오가는 걸 막아요 |
 | 머신 업그레이드 | `e2-micro` → `e2-medium` | Spring Boot, Postgres, Caddy를 같이 띄우고 VM에서 이미지를 빌드하기에 1GB는 부족해요 |
 | VM 전용 서비스 계정 | 기본 Compute 계정 대신 로그·메트릭 쓰기만 되는 `kkulevel-vm` | VM이 털려도 피해가 프로젝트로 번지지 않게 |
 | 비용 | GCP 무료 체험 크레딧 사용 | 프로젝트가 50일 안에 끝나서 체험 기간 안에 들어와요 |

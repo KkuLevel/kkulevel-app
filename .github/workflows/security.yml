@@ -51,7 +51,7 @@ jobs:
       - name: osv-scanner (의존성 취약점)
         if: ${{ !cancelled() }}
         run: |
-          lockfiles=(--lockfile /repo/server/gradle.lockfile --lockfile /repo/android-app/app/gradle.lockfile --lockfile /repo/app/pubspec.lock)
+          lockfiles=(--lockfile /repo/server/gradle.lockfile --lockfile /repo/android-app/app/gradle.lockfile)
           echo "### osv-scanner" >> "$GITHUB_STEP_SUMMARY"
           docker run --rm --user "$RUN_AS" -v "$PWD:/repo:ro" "$OSV_IMAGE" \
             scan source --format markdown "${lockfiles[@]}" >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true

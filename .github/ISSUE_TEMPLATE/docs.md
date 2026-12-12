@@ -14,7 +14,7 @@ assignees: ""
 <!-- 왜 필요한지 1~2줄로 적어요. 문서가 실제와 달라졌다면 무엇이 바뀌었는지 적어요. -->
 
 ## 📄 대상 문서
-<!-- 고치거나 새로 만들 문서의 경로를 적어요. 예: plan/PLAN.md §7, app/docs/conventions.md -->
+<!-- 고치거나 새로 만들 문서의 경로를 적어요. 예: plan/PLAN.md §7, android-app/docs/conventions.md -->
 - 
 
 ## 📋 해야 할 것

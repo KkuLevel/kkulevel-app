@@ -1,5 +1,0 @@
-// 복사해서 Flutter/SocialKeys.xcconfig로 저장하고 값을 채워요 (gitignore). 모두 공개 값이에요.
-// dart-define(KAKAO_NATIVE_APP_KEY, GOOGLE_IOS_CLIENT_ID)과 같은 값을 넣어요.
-KAKAO_NATIVE_APP_KEY = 카카오_네이티브_앱_키
-// 구글 iOS 클라이언트 ID를 거꾸로 쓴 값 (com.googleusercontent.apps.XXXX)
-GOOGLE_REVERSED_CLIENT_ID = com.googleusercontent.apps.XXXX

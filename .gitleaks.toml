@@ -6,9 +6,9 @@ useDefault = true
 [[allowlists]]
 description = "Firebase 앱 설정 파일. 안의 API 키는 앱에 들어가는 공개 식별자예요 (비밀값 아님). GCP 콘솔에서 Android 앱 제한을 걸어 둬요"
 paths = [
+  # 삭제한 Flutter 앱의 파일이에요. gitleaks가 git 이력 전체를 검사해서 남겨 둬요
   '''app/android/app/google-services\.json''',
   '''android-app/app/google-services\.json''',
-  '''app/ios/Runner/GoogleService-Info\.plist''',
 ]
 
 [[allowlists]]

@@ -151,6 +151,32 @@ class FakeRepositoryTest {
     }
 
     @Test
+    fun 세션을_지우면_사진_캐시와_이전_계정의_등록이_사라진다() = runTest {
+        val repo = FakePhotoRepository(clock)
+        val initial = repo.refresh()
+        repo.upload(5, file)
+
+        repo.clearAccountState()
+
+        assertTrue(repo.photosByLevel.value.isEmpty())
+        assertEquals(initial, repo.refresh())
+    }
+
+    @Test
+    fun 세션을_지우면_피드백_캐시와_이전_계정의_제출이_사라진다() = runTest {
+        val repo = FakeFeedbackRepository(clock)
+        val initial = repo.refreshPending()
+        val appointmentId = initial.first().appointmentId
+        repo.submit(appointmentId, FeedbackAnswer.MORE)
+
+        repo.clearAccountState()
+
+        assertNull(repo.pending.value)
+        assertEquals(initial, repo.refreshPending())
+        assertEquals(FeedbackAnswer.SIMILAR, repo.submit(appointmentId, FeedbackAnswer.SIMILAR).answer)
+    }
+
+    @Test
     fun 피드백을_제출하면_대기_목록에서_빠진다() = runTest {
         val repo = FakeFeedbackRepository(clock)
         assertNull(repo.pending.value)

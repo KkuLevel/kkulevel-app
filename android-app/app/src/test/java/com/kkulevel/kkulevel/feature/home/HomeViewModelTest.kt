@@ -1,0 +1,224 @@
+package com.kkulevel.kkulevel.feature.home
+
+import com.kkulevel.kkulevel.MainDispatcherRule
+import com.kkulevel.kkulevel.core.designsystem.KkuAppointmentStatus
+import com.kkulevel.kkulevel.data.fake.FakeApiException
+import com.kkulevel.kkulevel.data.fake.FakeAppointmentRepository
+import com.kkulevel.kkulevel.data.fake.FakeFeedbackRepository
+import com.kkulevel.kkulevel.data.model.AppointmentDetail
+import com.kkulevel.kkulevel.data.model.AppointmentResult
+import com.kkulevel.kkulevel.data.model.AppointmentStatus
+import com.kkulevel.kkulevel.data.model.AppointmentSummary
+import com.kkulevel.kkulevel.data.model.CreateAppointmentRequest
+import com.kkulevel.kkulevel.data.model.FeedbackAnswer
+import com.kkulevel.kkulevel.data.model.FeedbackResponse
+import com.kkulevel.kkulevel.data.model.InvitePreview
+import com.kkulevel.kkulevel.data.model.PendingFeedback
+import com.kkulevel.kkulevel.data.model.UpdateAppointmentRequest
+import com.kkulevel.kkulevel.data.repository.AppointmentRepository
+import com.kkulevel.kkulevel.data.repository.SharedStateFeedbackRepository
+import com.kkulevel.kkulevel.navigation.KkuRoute
+import java.time.Clock
+import java.time.Instant
+import java.time.OffsetDateTime
+import java.time.ZoneId
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+/** 2026-12-11 (금) 12:00, 서울 */
+private val Now: Clock = Clock.fixed(Instant.parse("2026-12-11T03:00:00Z"), ZoneId.of("Asia/Seoul"))
+
+class HomeViewModelTest {
+    @get:Rule
+    val main = MainDispatcherRule()
+
+    private fun loaded(viewModel: HomeViewModel) = viewModel.uiState.value.appointments as HomeAppointments.Loaded
+
+    @Test
+    fun `약속을 다가오는 약속과 지난 약속으로 나누고 카드마다 갈 화면을 고른다`() {
+        val viewModel = HomeViewModel(FakeAppointmentRepository(Now), FakeFeedbackRepository(Now), Now)
+
+        viewModel.load()
+
+        val list = loaded(viewModel)
+        assertEquals(listOf(1L, 2L), list.upcoming.map { it.id })
+        // 지난 약속은 최근 것부터
+        assertEquals(listOf(3L, 4L), list.past.map { it.id })
+        assertEquals(
+            HomeCard(
+                1, "토요일 성수 브런치", "12.14 (월) 오전 11:30 · 성수역 3번 출구", 3,
+                KkuAppointmentStatus.MyInputNeeded, "내 입력이 필요해요 · 1/3 완료", KkuRoute.LevelInput(1),
+            ),
+            list.upcoming[0],
+        )
+        assertEquals(
+            HomeCard(
+                2, "동아리 회식", "12.18 (금) 오후 7:00 · 흑석역 근처", 4,
+                KkuAppointmentStatus.WaitingForOthers, "다른 사람 입력 기다리는 중 · 3/4 완료", KkuRoute.LevelWaiting(2),
+            ),
+            list.upcoming[1],
+        )
+        // resulted와 done은 모두 06으로 가요
+        assertEquals(listOf(KkuRoute.Result(3), KkuRoute.Result(4)), list.past.map { it.destination })
+        assertEquals(listOf("결과가 나왔어요", "결과가 나왔어요"), list.past.map { it.footer })
+        assertEquals("12.3 (목) 오후 2:00", list.past[1].schedule)
+    }
+
+    @Test
+    fun `피드백을 안 남긴 가장 최근 약속을 배너로 보여 주고 07-B에서 남기면 다음 약속으로 바뀐다`() = runTest {
+        val feedback = FakeFeedbackRepository(Now)
+        val viewModel = HomeViewModel(FakeAppointmentRepository(Now), feedback, Now)
+        viewModel.load()
+
+        assertEquals(HomeBanner(3, "어제 '을지로 저녁' 어땠어요? 피드백 남기기"), viewModel.uiState.value.banner)
+
+        feedback.submit(3, FeedbackAnswer.SIMILAR)
+        assertEquals(HomeBanner(4, "12.3 (목) '지난 주 홍대 카페' 어땠어요? 피드백 남기기"), viewModel.uiState.value.banner)
+
+        feedback.submit(4, FeedbackAnswer.MORE)
+        assertNull(viewModel.uiState.value.banner)
+    }
+
+    @Test
+    fun `약속이 없으면 빈 목록이다`() {
+        val viewModel = HomeViewModel(StubAppointments { emptyList() }, StubFeedback { emptyList() }, Now)
+
+        viewModel.load()
+
+        assertTrue(loaded(viewModel).isEmpty)
+        assertNull(viewModel.uiState.value.banner)
+    }
+
+    @Test
+    fun `인터넷이 끊기면 연결 확인 문구를, 그 밖의 실패는 불러오지 못했다는 문구를 보여 주고 다시 시도할 수 있다`() {
+        val appointments = StubAppointments { throw FakeApiException(0, "NETWORK_ERROR") }
+        val viewModel = HomeViewModel(appointments, StubFeedback { emptyList() }, Now)
+
+        viewModel.load()
+        assertEquals(HomeAppointments.Error("인터넷 연결을 확인해 주세요"), viewModel.uiState.value.appointments)
+
+        appointments.result = { throw FakeApiException(500, "INTERNAL_ERROR") }
+        viewModel.load()
+        assertEquals(HomeAppointments.Error("약속을 불러오지 못했어요"), viewModel.uiState.value.appointments)
+
+        appointments.result = { listOf(summary(7, OffsetDateTime.parse("2026-12-12T10:00+09:00"))) }
+        viewModel.load()
+        assertEquals(listOf(7L), loaded(viewModel).upcoming.map { it.id })
+    }
+
+    @Test
+    fun `대기 목록을 못 불러오면 약속 목록은 그대로 보이고 배너만 숨긴다`() {
+        val feedback = StubFeedback { listOf(pending(3, OffsetDateTime.parse("2026-12-11T09:00+09:00"))) }
+        val viewModel = HomeViewModel(StubAppointments { listOf(summary(3)) }, feedback, Now)
+        viewModel.load()
+        assertEquals(HomeBanner(3, "오늘 '약속 3' 어땠어요? 피드백 남기기"), viewModel.uiState.value.banner)
+
+        feedback.fetch = { throw FakeApiException(0, "NETWORK_ERROR") }
+        viewModel.refresh()
+
+        assertNull(viewModel.uiState.value.banner)
+        assertEquals(listOf(3L), loaded(viewModel).past.map { it.id })
+    }
+
+    @Test
+    fun `보여 주던 목록은 다시 불러오다 실패해도 남겨 둔다`() {
+        val appointments = StubAppointments { listOf(summary(3)) }
+        val viewModel = HomeViewModel(appointments, StubFeedback { emptyList() }, Now)
+        viewModel.load()
+
+        appointments.result = { throw FakeApiException(0, "NETWORK_ERROR") }
+        viewModel.refresh()
+
+        assertEquals(listOf(3L), loaded(viewModel).past.map { it.id })
+        assertFalse(viewModel.uiState.value.refreshing)
+    }
+
+    @Test
+    fun `불러오는 동안 다시 부르면 서버를 한 번만 부르고, 당겨서 새로고침 표시는 끝나면 꺼진다`() {
+        val gate = CompletableDeferred<Unit>()
+        val appointments = StubAppointments { listOf(summary(3)) }
+        appointments.gate = gate
+        val viewModel = HomeViewModel(appointments, StubFeedback { emptyList() }, Now)
+        viewModel.load()
+        viewModel.load()
+        assertEquals(HomeAppointments.Loading, viewModel.uiState.value.appointments)
+
+        gate.complete(Unit)
+        assertEquals(1, appointments.calls)
+        assertEquals(listOf(3L), loaded(viewModel).past.map { it.id })
+
+        val next = CompletableDeferred<Unit>()
+        appointments.gate = next
+        viewModel.refresh()
+        assertTrue(viewModel.uiState.value.refreshing)
+        // 새로고침하는 동안에도 보던 목록은 그대로예요
+        assertEquals(listOf(3L), loaded(viewModel).past.map { it.id })
+
+        next.complete(Unit)
+        assertFalse(viewModel.uiState.value.refreshing)
+        assertEquals(2, appointments.calls)
+    }
+}
+
+private fun summary(
+    id: Long,
+    startsAt: OffsetDateTime = OffsetDateTime.parse("2026-12-10T19:00+09:00"),
+) = AppointmentSummary(
+    id = id,
+    title = "약속 $id",
+    startsAt = startsAt,
+    status = AppointmentStatus.COLLECTING,
+    createdByMe = true,
+    mySubmitted = false,
+    submittedCount = 0,
+    participantCount = 2,
+)
+
+private fun pending(id: Long, startsAt: OffsetDateTime) =
+    PendingFeedback(id, "약속 $id", startsAt, AppointmentStatus.RESULTED, 3, emptyList())
+
+private class StubAppointments(var result: () -> List<AppointmentSummary>) : AppointmentRepository {
+    var calls = 0
+    var gate: CompletableDeferred<Unit>? = null
+
+    override suspend fun getAppointments(): List<AppointmentSummary> {
+        calls++
+        gate?.await()
+        return result()
+    }
+
+    override suspend fun getAppointment(id: Long): AppointmentDetail = unused()
+
+    override suspend fun createAppointment(request: CreateAppointmentRequest): AppointmentDetail = unused()
+
+    override suspend fun updateAppointment(id: Long, request: UpdateAppointmentRequest): AppointmentDetail = unused()
+
+    override suspend fun cancelAppointment(id: Long) = unused()
+
+    override suspend fun getInvite(inviteCode: String): InvitePreview = unused()
+
+    override suspend fun joinAppointment(inviteCode: String): AppointmentDetail = unused()
+
+    override suspend fun declineAppointment(id: Long) = unused()
+
+    override suspend fun submitMyLevel(id: Long, level: Int): AppointmentDetail = unused()
+
+    override suspend fun closeAppointment(id: Long): AppointmentDetail = unused()
+
+    override suspend fun getResult(id: Long): AppointmentResult = unused()
+
+    private fun unused(): Nothing = error("홈은 부르지 않아요")
+}
+
+private class StubFeedback(var fetch: () -> List<PendingFeedback>) : SharedStateFeedbackRepository() {
+    override suspend fun fetchPending(): List<PendingFeedback> = fetch()
+
+    override suspend fun submitFeedback(appointmentId: Long, answer: FeedbackAnswer): FeedbackResponse =
+        error("홈은 부르지 않아요")
+}

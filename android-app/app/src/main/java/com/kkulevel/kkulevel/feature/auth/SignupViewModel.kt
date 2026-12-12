@@ -15,6 +15,7 @@ data class SignupUiState(
     val passwordConfirm: String = "",
     val nickname: String = "",
     val agreed: Boolean = false,
+    val ageConfirmed: Boolean = false,
     val saving: Boolean = false,
     /** 서버가 알려 준 "이미 가입한 이메일". 이메일을 고치면 지워요. */
     val emailTaken: Boolean = false,
@@ -42,7 +43,7 @@ data class SignupUiState(
         get() = if (nickname.isBlank() || AuthRules.isNickname(nickname)) null else "2~10자로 입력해 주세요"
 
     val canSubmit: Boolean
-        get() = !saving && !emailTaken && agreed &&
+        get() = !saving && !emailTaken && agreed && ageConfirmed &&
             AuthRules.isEmail(email.trim()) &&
             AuthRules.isPassword(password) &&
             passwordConfirm == password &&
@@ -66,6 +67,8 @@ class SignupViewModel(private val session: AuthSession) : ViewModel() {
         _state.update { it.copy(nickname = value) }
 
     fun onAgreedChange(value: Boolean) = _state.update { it.copy(agreed = value) }
+
+    fun onAgeConfirmedChange(value: Boolean) = _state.update { it.copy(ageConfirmed = value) }
 
     fun onMessageShown() = _state.update { it.copy(message = null) }
 

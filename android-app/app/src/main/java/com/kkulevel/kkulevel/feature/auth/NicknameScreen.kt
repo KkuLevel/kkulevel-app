@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import com.kkulevel.kkulevel.feature.auth.ui.AgeConfirmRow
 import com.kkulevel.kkulevel.feature.auth.ui.StandInPrimaryButton
 import com.kkulevel.kkulevel.feature.auth.ui.StandInTextField
 import com.kkulevel.kkulevel.feature.auth.ui.TermsAgreeRow
@@ -88,6 +89,7 @@ fun NicknameScreen(
             )
             Spacer(Modifier.height(16.dp))
             TermsAgreeRow(state.agreed, viewModel::onAgreedChange, enabled = !state.saving)
+            AgeConfirmRow(state.ageConfirmed, viewModel::onAgeConfirmedChange, enabled = !state.saving)
         }
         StandInPrimaryButton(
             text = "다음",

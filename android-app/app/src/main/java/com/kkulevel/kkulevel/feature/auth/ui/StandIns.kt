@@ -172,6 +172,24 @@ fun TermsAgreeRow(
     onCheckedChange: (Boolean) -> Unit,
     enabled: Boolean,
     modifier: Modifier = Modifier,
+) = RequiredCheckRow("(필수) 서비스 이용약관 및 개인정보 처리방침 동의", checked, onCheckedChange, enabled, modifier)
+
+/** (필수) 만 14세 이상 확인 (01-B, 01-C). 약관이 만 14세 미만 가입을 막아서 넣었어요 (#317). */
+@Composable
+fun AgeConfirmRow(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+) = RequiredCheckRow("(필수) 만 14세 이상입니다", checked, onCheckedChange, enabled, modifier)
+
+@Composable
+private fun RequiredCheckRow(
+    text: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    enabled: Boolean,
+    modifier: Modifier,
 ) {
     Row(
         modifier = modifier
@@ -182,6 +200,6 @@ fun TermsAgreeRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Checkbox(checked = checked, onCheckedChange = null, enabled = enabled)
-        Text("(필수) 서비스 이용약관 및 개인정보 처리방침 동의", style = MaterialTheme.typography.bodySmall)
+        Text(text, style = MaterialTheme.typography.bodySmall)
     }
 }

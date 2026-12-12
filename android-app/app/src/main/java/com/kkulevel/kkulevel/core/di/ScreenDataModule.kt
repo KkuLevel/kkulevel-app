@@ -40,6 +40,7 @@ object ScreenDataModule {
         override suspend fun loginWithEmail(email: String, password: String): AuthUser =
             authCall { repository.login(EmailLogin(email, password)).asAuthUser() }
 
+        // signup·updateNickname의 terms_agreed는 늘 true예요. 01-B·01-C에서 약관 동의와 만 14세 확인을 모두 체크해야 부를 수 있어요 (#317)
         override suspend fun signup(email: String, password: String, nickname: String): AuthUser =
             authCall { repository.signup(EmailSignup(email, password, nickname, true)).asAuthUser() }
 

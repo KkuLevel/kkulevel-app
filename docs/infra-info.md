@@ -215,4 +215,5 @@ sudo reboot
 - [x] 배포 SSH를 IAP 터널과 OS Login으로 바꾸고 22번 포트를 IAP 대역에만 열기 (#244)
 - [x] DB 백업 dump를 GCS 버킷에도 올리기 (#245)
 - [ ] `10-artifact-registry.sh`를 다시 실행해 `deployed` 태그 이미지를 남기는 정리 규칙 적용 (#253)
+- [ ] #296 전에 탈퇴한 사용자의 레벨 사진 파일 정리 (#316). 손으로 지우지 않아요. 이 변경을 배포하면 앱이 뜰 때 `PHOTO_DIR`에서 탈퇴가 확인된 사용자(`users` 행이 있고 `deleted_at`이 있음)의 폴더를 지우고, 그 뒤로 매일 4시(KST)에 다시 돌아요. 배포 뒤 VM에서 `docker compose logs app | grep "Photo cleanup"`으로 지운 폴더의 userId·파일 수를 확인해요. `users` 행이 없는 폴더(WARN)와 `level_photos`에 없는 파일(INFO)은 지우지 않고 로그로만 남겨서, 나오면 따로 확인해요. 끄려면 `infra/.env`에 `PHOTO_CLEANUP_ENABLED=false` ([`internal-api.md`](internal-api.md) §9)
 - [ ] 프로젝트가 끝나면 VM 삭제와 고정 IP `kkulevel-ip` 반납 (고정 IP는 쓰지 않고 잡아만 둬도 요금이 나가요). `infra/gcp/`로 만든 리소스는 각 스크립트 맨 위의 되돌리기 명령으로 지워요

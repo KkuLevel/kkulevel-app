@@ -57,6 +57,11 @@ interface UserRepository : JpaRepository<User, Long> {
 
     fun findAllByIdInAndDeletedAtIsNull(ids: Collection<Long>): List<User>
 
+    @Query("SELECT u.id FROM User u WHERE u.id IN :ids AND u.deletedAt IS NOT NULL")
+    fun findWithdrawnIds(
+        @Param("ids") ids: Collection<Long>,
+    ): List<Long>
+
     fun findByFriendCodeAndDeletedAtIsNull(friendCode: String): User?
 
     /** 친구 코드만 읽어요. 코드가 없거나 사용자 행이 없으면 null이에요 */

@@ -11,6 +11,9 @@ kkulevel:
     credentials-path: build/test-fcm.json
   photo:
     dir: build/test-photos
+    # 다른 테스트가 쓰는 폴더를 지우지 않게 꺼요. 정리는 PhotoFileCleanerTest에서 임시 폴더로 확인해요
+    cleanup:
+      enabled: false
   # 테스트용 ID Token의 aud (support/TestIdTokens). 발급자와 키 주소는 application.yml 값을 써요
   oauth:
     kakao:

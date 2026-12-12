@@ -100,6 +100,15 @@ class UserServiceTest(
     }
 
     @Test
+    fun `탈퇴한 사용자의 id만 돌려주고 활동 중인 id와 없는 id는 뺀다`() {
+        val alice = newUser("앨리스")
+        val withdrawn = newUser("떠난사람", withdrawn = true)
+
+        assertThat(userService.findWithdrawnUserIds(listOf(alice, withdrawn, withdrawn, 999_999_999L))).containsExactly(withdrawn)
+        assertThat(userService.findWithdrawnUserIds(emptyList())).isEmpty()
+    }
+
+    @Test
     fun `친구 코드로 탈퇴하지 않은 사용자를 찾고 공백과 대소문자는 무시한다`() {
         val alice = newUser("앨리스")
         val withdrawn = newUser("떠난사람", withdrawn = true)

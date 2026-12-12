@@ -82,6 +82,16 @@ class UserService(
             .map { ActiveUser(it.id, it.nickname) }
     }
 
+    /**
+     * 주어진 id 중 탈퇴한 사용자(`users` 행이 있고 `deleted_at`이 있음)의 id예요. photo가 지워도 되는 사진 폴더를 고를 때 써요 (internal-api §8·§9).
+     * 탈퇴는 되돌릴 수 없어서, 여기 들어간 id는 앞으로도 탈퇴한 사용자예요. 없는 id와 탈퇴하지 않은 id는 빠지고, 빈 입력이면 빈 Set이에요.
+     */
+    @Transactional(readOnly = true)
+    fun findWithdrawnUserIds(userIds: Collection<Long>): Set<Long> {
+        if (userIds.isEmpty()) return emptySet()
+        return userRepository.findWithdrawnIds(userIds.toSet()).toSet()
+    }
+
     /** 친구 코드로 탈퇴하지 않은 사용자를 찾아요. 앞뒤 공백은 무시하고 대소문자는 구분하지 않아요. 없으면 null이에요. */
     @Transactional(readOnly = true)
     fun findActiveByFriendCode(rawCode: String): ActiveUser? =

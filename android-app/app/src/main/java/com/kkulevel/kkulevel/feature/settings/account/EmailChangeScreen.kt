@@ -10,6 +10,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -95,6 +96,7 @@ fun EmailChangeScreen(
                     errorMessage = stringResource(R.string.account_email_taken).takeIf { uiState.emailTaken },
                     enabled = !uiState.saving,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
+                    contentType = ContentType.EmailAddress + ContentType.NewUsername,
                 )
                 AccountFieldGap()
                 KkuInput(
@@ -108,6 +110,7 @@ fun EmailChangeScreen(
                     enabled = !uiState.saving,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
                     visualTransformation = PasswordVisualTransformation(),
+                    contentType = ContentType.Password,
                 )
             }
         }

@@ -30,6 +30,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -92,6 +93,7 @@ fun LoginScreen(
                 error = state.emailError,
                 enabled = !state.busy,
                 keyboardType = KeyboardType.Email,
+                contentType = ContentType.EmailAddress + ContentType.Username,
             )
             Spacer(Modifier.height(14.dp))
             StandInTextField(
@@ -103,6 +105,7 @@ fun LoginScreen(
                 password = true,
                 imeAction = ImeAction.Done,
                 onDone = viewModel::loginWithEmail,
+                contentType = ContentType.Password,
             )
             Spacer(Modifier.height(24.dp))
             StandInPrimaryButton(

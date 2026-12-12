@@ -2,6 +2,8 @@ package com.kkulevel.kkulevel.feature.appointment
 
 import com.kkulevel.kkulevel.core.designsystem.KKU_NETWORK_ERROR
 import com.kkulevel.kkulevel.feature.errorCode
+import java.time.LocalDate
+import java.time.LocalTime
 import java.time.OffsetDateTime
 import java.time.ZoneId
 
@@ -28,17 +30,22 @@ internal fun appointmentErrorText(code: String?): String = when (code) {
 private val Weekdays = listOf("월", "화", "수", "목", "금", "토", "일")
 
 /** "11.7 (토)". 기기 시간대로 바꿔서 써요. */
-internal fun appointmentDate(startsAt: OffsetDateTime, zone: ZoneId = ZoneId.systemDefault()): String {
-    val t = startsAt.atZoneSameInstant(zone)
-    return "${t.monthValue}.${t.dayOfMonth} (${Weekdays[t.dayOfWeek.value - 1]})"
-}
+internal fun appointmentDate(startsAt: OffsetDateTime, zone: ZoneId = ZoneId.systemDefault()): String =
+    appointmentDate(startsAt.atZoneSameInstant(zone).toLocalDate())
+
+/** "11.7 (토)" */
+internal fun appointmentDate(date: LocalDate): String =
+    "${date.monthValue}.${date.dayOfMonth} (${Weekdays[date.dayOfWeek.value - 1]})"
 
 /** "오후 1:00", "오전 12:30" */
-internal fun appointmentTime(startsAt: OffsetDateTime, zone: ZoneId = ZoneId.systemDefault()): String {
-    val t = startsAt.atZoneSameInstant(zone)
-    val period = if (t.hour < 12) "오전" else "오후"
-    val hour = if (t.hour % 12 == 0) 12 else t.hour % 12
-    return "$period $hour:${t.minute.toString().padStart(2, '0')}"
+internal fun appointmentTime(startsAt: OffsetDateTime, zone: ZoneId = ZoneId.systemDefault()): String =
+    appointmentTime(startsAt.atZoneSameInstant(zone).toLocalTime())
+
+/** "오후 1:00", "오전 12:30" */
+internal fun appointmentTime(time: LocalTime): String {
+    val period = if (time.hour < 12) "오전" else "오후"
+    val hour = if (time.hour % 12 == 0) 12 else time.hour % 12
+    return "$period $hour:${time.minute.toString().padStart(2, '0')}"
 }
 
 /** 카드와 요약 줄의 "11.7 (토) 오후 1:00 · 성수". 장소가 없으면 일시만 써요. */

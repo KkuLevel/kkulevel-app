@@ -40,6 +40,7 @@ import com.kkulevel.kkulevel.feature.auth.PendingInviteCode
 import com.kkulevel.kkulevel.feature.auth.social.initKakao
 import com.kkulevel.kkulevel.feature.onboarding.OnboardingStore
 import com.kkulevel.kkulevel.feature.feedback.FeedbackRoute
+import com.kkulevel.kkulevel.feature.appointment.AppointmentCreateRoute
 import com.kkulevel.kkulevel.feature.home.HomeRoute
 import com.kkulevel.kkulevel.feature.mypage.PhotoRoutes
 import dagger.hilt.android.AndroidEntryPoint
@@ -120,6 +121,7 @@ class MainActivity : ComponentActivity() {
                             AuthRoutes(route, navigator, this, auth, invite, onboarding, images)
 
                         KkuRoute.Home -> HomeRoute(navigator, modifier)
+                        KkuRoute.AppointmentCreate -> AppointmentCreateRoute(navigator, modifier)
                         is KkuRoute.Feedback -> FeedbackRoute(route.appointmentId, feedback, navigator, modifier)
                         KkuRoute.MyPage, is KkuRoute.PhotoManage, is KkuRoute.PhotoSource, is KkuRoute.PhotoRegister ->
                             PhotoRoutes(route, session?.user, photos, account, images, navigator, modifier)

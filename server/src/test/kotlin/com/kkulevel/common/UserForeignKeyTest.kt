@@ -68,6 +68,7 @@ class UserForeignKeyTest(
                 "onboarding_ratings.user_id",
                 "friendships.user_id",
                 "friendships.friend_id",
+                "notification_settings.user_id",
             )
     }
 }

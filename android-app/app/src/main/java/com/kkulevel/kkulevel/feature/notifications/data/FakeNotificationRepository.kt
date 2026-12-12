@@ -13,12 +13,18 @@ import java.time.OffsetDateTime
 class FakeNotificationRepository(
     private val clock: Clock = Clock.systemDefaultZone(),
     private val latencyMillis: Long = 0L,
-    initial: List<NotificationItem>? = null,
+    private val initial: List<NotificationItem>? = null,
 ) : NotificationRepository {
     private val _items = MutableStateFlow<List<NotificationItem>?>(null)
     override val items: StateFlow<List<NotificationItem>?> = _items.asStateFlow()
 
     private var stored: List<NotificationItem> = initial ?: sample()
+
+    /** 읽음 처리한 것도 처음 데이터로 되돌려요 */
+    override suspend fun clearAccountState() {
+        stored = initial ?: sample()
+        _items.value = null
+    }
 
     override suspend fun refresh() {
         delay(latencyMillis)

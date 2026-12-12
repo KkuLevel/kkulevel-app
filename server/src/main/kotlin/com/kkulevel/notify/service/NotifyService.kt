@@ -22,6 +22,9 @@ import java.time.OffsetDateTime
  *    트랜잭션 없이 부르면(스케줄러 등) [send]가 연 트랜잭션이 끝나자마자 보내요.
  * 3. FCM이 무효라고 알려 준 토큰은 새 트랜잭션에서 지워요.
  *
+ * 그 종류의 푸시를 끈 사용자(12 설정)도 기록은 남겨요. 푸시만 보내지 않아서 11 목록에는 보여요.
+ * 피드백 요청 스케줄러가 기록으로 중복을 거르므로([findSentAppointmentIds]) 기록을 빼면 안 돼요.
+ *
  * FCM 발송 실패는 로그로만 남기고 예외를 던지지 않아요. 호출한 쪽의 결과에 영향을 주지 않아요.
  * 단, 1번 저장이 실패하면(DB 오류) 호출한 쪽 트랜잭션과 같이 실패해요.
  *
@@ -31,6 +34,7 @@ import java.time.OffsetDateTime
 class NotifyService(
     private val notificationRepository: NotificationRepository,
     private val deviceTokenService: DeviceTokenService,
+    private val notificationSettingService: NotificationSettingService,
     private val pushSender: PushSender,
     transactionManager: PlatformTransactionManager,
 ) {
@@ -70,7 +74,10 @@ class NotifyService(
             .toSet()
     }
 
-    /** [userIds] 각각에게 [content] 알림을 기록하고, 커밋 뒤에 그 사용자들의 기기로 푸시를 보내요. */
+    /**
+     * [userIds] 각각에게 [content] 알림을 기록하고, 커밋 뒤에 그 사용자들의 기기로 푸시를 보내요.
+     * 이 종류의 푸시를 끈 사용자는 기록만 하고 푸시를 보내지 않아요.
+     */
     fun send(
         userIds: Collection<Long>,
         appointmentId: Long,
@@ -93,12 +100,17 @@ class NotifyService(
                     )
                 },
             )
+            val pushRecipients = recipients - notificationSettingService.findMutedUserIds(recipients, content.type)
+            if (pushRecipients.isEmpty()) {
+                log.info("Push {} skipped: all {} recipients turned it off", content.type.value, recipients.size)
+                return@executeWithoutResult
+            }
             // 토큰은 커밋 전에 읽어 둬요. 커밋 뒤 콜백에서는 원래 트랜잭션으로 조회할 수 없어요
-            val tokens = deviceTokenService.findTokens(recipients)
+            val tokens = deviceTokenService.findTokens(pushRecipients)
             val message = PushMessage(title = content.title, body = content.body, data = data(appointmentId, content))
             TransactionSynchronizationManager.registerSynchronization(
                 object : TransactionSynchronization {
-                    override fun afterCommit() = push(tokens, message, content, recipients.size)
+                    override fun afterCommit() = push(tokens, message, content, pushRecipients.size)
                 },
             )
         }

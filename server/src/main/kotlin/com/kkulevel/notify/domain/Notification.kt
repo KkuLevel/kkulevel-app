@@ -32,4 +32,9 @@ class Notification(
     /** 읽은 시각. 알림 목록(11 화면, 확장)에서 채워요 */
     var readAt: OffsetDateTime? = null
         protected set
+
+    /** 이미 읽었으면 처음 읽은 시각을 그대로 둬요 */
+    fun markRead(now: OffsetDateTime) {
+        if (readAt == null) readAt = now
+    }
 }

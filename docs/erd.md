@@ -116,8 +116,10 @@ erDiagram
     notifications {
         bigint id PK
         bigint user_id FK
-        text type "invite, result, feedback_request, submitted"
+        text type "submitted, result, feedback_request"
         bigint appointment_id FK
+        text title
+        text body
         timestamptz read_at
         timestamptz created_at
     }
@@ -132,16 +134,16 @@ erDiagram
 
     notification_settings {
         bigint user_id PK, FK
-        boolean invite
+        boolean submitted
         boolean result
-        boolean feedback
-        boolean marketing
+        boolean feedback_request
+        timestamptz updated_at
     }
 ```
 
 - 컬럼 타입은 PLAN §6에 없어서 다이어그램을 그리려고 넣은 값이에요. 실제 타입은 스키마 마이그레이션(V2부터)에서 정해요. 시각은 `timestamptz`, 레벨과 점수는 1~5 `CHECK`를 거는 것만 [서버 컨벤션 §6](../server/docs/conventions.md)에 정해져 있어요.
 - `level_labels`는 선으로 잇지 않았어요. `reference_outfits.level`, `selected_level`, `result_level`, `level_photos.level`이 모두 같은 1~5 값이라, 화면에서 레벨 숫자로 문구를 찾아 써요.
-- `notification_settings`는 확장 범위(12 설정)예요.
+- `notification_settings`는 확장 범위(12 설정)예요. 푸시 종류(`submitted`, `result`, `feedback_request`)마다 켜기·끄기 컬럼이 하나씩 있고, 처음 바꿀 때 줄이 생겨요. 줄이 없으면 모두 켠 것으로 봐요 (V16, #274). 끈 종류도 `notifications`에는 기록해요.
 - `friendships`는 확장 범위(09 친구)예요 (V15, #273). 두 사람 사이의 관계는 방향과 관계없이 행 하나예요. 요청을 수락하면 `pending`이 `accepted`로 바뀌고, 거절·삭제하면 행을 지워요. 차단하면 그 행을 차단한 사람이 `user_id`인 `blocked` 행으로 바꿔요. 차단을 따로 테이블로 두지 않은 건 한 사이에 상태가 하나뿐이고, 동시에 서로 요청해도 UQ 하나로 한 행만 남기기 위해서예요.
 
 ## 관계
@@ -160,7 +162,7 @@ erDiagram
 | `users` → `device_tokens` | `user_id` | 1 : 0..N | 사용자의 기기 |
 | `users` → `notifications` | `user_id` | 1 : 0..N | 받은 알림 |
 | `appointments` → `notifications` | `appointment_id` | 1 : 0..N | 약속에서 생긴 알림 |
-| `users` → `notification_settings` | `user_id` | 1 : 0..1 | 확장 |
+| `users` → `notification_settings` | `user_id` | 1 : 0..1 | 확장. 설정을 바꾼 적이 있는 사용자만 있어요 |
 | `users` → `friendships` | `user_id`, `friend_id` | 1 : 0..N | 확장. 요청한(차단한) 사람과 받은(차단당한) 사람 |
 
 다른 기능의 테이블을 가리키는 컬럼은 엔티티에서 연관 관계를 맺지 않고 id 값(`userId: Long`)만 가져요 ([서버 컨벤션 §6](../server/docs/conventions.md)).
@@ -180,7 +182,7 @@ erDiagram
 | `level_photos` | id | (user_id, level, slot) | 레벨당 최대 3장 |
 | `device_tokens` | | token | 토큰 하나는 사용자 한 명에게만 등록 |
 | `notifications` | id | | |
-| `notification_settings` | user_id | | |
+| `notification_settings` | user_id | | 사용자마다 설정 하나 |
 | `friendships` | id | (LEAST(user_id, friend_id), GREATEST(user_id, friend_id)) | 두 사람 사이의 관계는 방향과 관계없이 하나 |
 
 PK 칸이 빈 테이블은 PLAN §6에 PK가 적혀 있지 않은 테이블이에요. `id`를 따로 둘지 UQ 컬럼을 PK로 쓸지는 스키마 마이그레이션에서 정하고, 정하면 PLAN §6과 이 표에 적어요.

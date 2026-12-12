@@ -131,8 +131,8 @@ Android 앱 ──HTTPS/JSON──▶ Spring Boot 앱 (server/, 기능 패키지
 | `appointment_feedbacks` | appointment_id, user_id, answer(`more`/`similar`/`less`), created_at | UQ(appointment_id, user_id). "상대들이 나보다 더/비슷/덜" |
 | `level_photos` | id PK, user_id, level(1~5), slot(1~3), image_path, thumb_path, created_at, updated_at | **UQ(user_id, level, slot)**. `updated_at`은 사진을 교체하면 바뀌어요. 사진 URL의 버전(`?v=`)으로 써서 앱 이미지 캐시를 무효화해요 |
 | `device_tokens` | user_id, token UQ, platform(`ios`/`android`), updated_at | |
-| `notifications` | id PK, user_id, type(`invite`/`result`/`feedback_request`/`submitted`), appointment_id, read_at, created_at | 11 화면은 확장이지만 발송 기록용으로 MVP에서도 저장 |
-| `notification_settings` | user_id PK, invite, result, feedback, marketing | 확장 (12 설정) |
+| `notifications` | id PK, user_id, type(`submitted`/`result`/`feedback_request`), appointment_id, title, body, read_at, created_at | 11 화면은 확장이지만 발송 기록용으로 MVP에서도 저장. `title`, `body`는 보낸 푸시 문구 그대로 (#19). 초대(`invite`)는 확장이라 아직 없음 |
+| `notification_settings` | user_id PK, submitted, result, feedback_request, updated_at | 확장 (12 설정). 줄이 없으면 모두 켬. 끈 종류도 `notifications`에는 기록하고 푸시만 보내지 않음 (#274) |
 
 **친구** · 소유: friend (확장)
 

@@ -31,7 +31,7 @@ class NicknameViewModel(
     val state: StateFlow<NicknameUiState> = _state.asStateFlow()
 
     fun onNicknameChange(value: String) =
-        _state.update { it.copy(nickname = value.take(AuthRules.NICKNAME_MAX)) }
+        _state.update { it.copy(nickname = value) }
 
     fun onAgreedChange(value: Boolean) = _state.update { it.copy(agreed = value) }
 

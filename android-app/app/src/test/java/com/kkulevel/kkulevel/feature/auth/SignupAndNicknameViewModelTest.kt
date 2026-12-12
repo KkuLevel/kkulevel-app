@@ -97,6 +97,30 @@ class NicknameViewModelTest {
     }
 
     @Test
+    fun `닉네임은 공백을 뺀 전체 길이로 검증`() {
+        session.user = AuthUser(id = 2, nickname = "1234567890", onboarded = false)
+        viewModel.onAgreedChange(true)
+        viewModel.onNicknameChange("  12345678901  ")
+        assertFalse(state.canSubmit)
+        viewModel.submit()
+        assertTrue(session.calls.isEmpty())
+
+        viewModel.onNicknameChange("  1234567890  ")
+        assertTrue(state.canSubmit)
+        viewModel.submit()
+        assertEquals(listOf("nickname 1234567890"), session.calls)
+        assertEquals(AuthDestination.OnboardingIntro, state.destination)
+    }
+
+    @Test
+    fun `뒤로 가기 안내를 표시하고 다른 화면으로 이동하지 않음`() {
+        viewModel.onBackBlocked()
+        assertEquals("닉네임을 정하고 약관에 동의하면 다음으로 넘어가요", state.message)
+        assertNull(state.destination)
+        assertTrue(session.calls.isEmpty())
+    }
+
+    @Test
     fun `온보딩을 마친 사람은 홈`() {
         submit()
         assertEquals(AuthDestination.Home, state.destination)

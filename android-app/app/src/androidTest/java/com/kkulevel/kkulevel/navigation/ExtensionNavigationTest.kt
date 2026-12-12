@@ -34,7 +34,8 @@ class ExtensionNavigationTest {
                     KkuRoute.Home -> Button({ navigator.open(KkuRoute.Notifications) }, modifier) { Text("03 종") }
                     KkuRoute.AppointmentCreate -> Text("04 약속 만들기", modifier)
                     KkuRoute.Notifications -> Button({ navigator.back() }, modifier) { Text("11 뒤로") }
-                    KkuRoute.Friends -> Text("09 친구 화면", modifier)
+                    KkuRoute.Friends -> Button({ navigator.open(KkuRoute.FriendBlocks) }, modifier) { Text("09 차단 목록") }
+                    KkuRoute.FriendBlocks -> Button({ navigator.back() }, modifier) { Text("09-B 뒤로") }
                     KkuRoute.MyPage -> Button({ navigator.open(KkuRoute.Settings) }, modifier) { Text("08-A 설정") }
                     KkuRoute.Settings -> Button({ navigator.back() }, modifier) { Text("12 뒤로") }
                     is KkuRoute.LevelInput -> Button({ navigator.back() }, modifier) { Text("06 뒤로") }
@@ -233,5 +234,17 @@ class ExtensionNavigationTest {
         compose.onNodeWithText("마이").assertDoesNotExist()
         compose.onNodeWithText("12 뒤로").performClick()
         compose.onNodeWithText("08-A 설정").assertIsDisplayed()
+    }
+
+    @Test
+    fun blocksOpenFromFriendsWithoutTabBarAndBackReturnsFriends() {
+        show()
+        compose.onNodeWithText("친구").performClick()
+        compose.onNodeWithText("09 차단 목록").performClick()
+        compose.onNodeWithText("09-B 뒤로").assertIsDisplayed()
+        compose.onNodeWithText("친구").assertDoesNotExist()
+        compose.onNodeWithText("09-B 뒤로").performClick()
+        compose.onNodeWithText("09 차단 목록").assertIsDisplayed()
+        compose.onNodeWithText("친구").assertIsDisplayed()
     }
 }

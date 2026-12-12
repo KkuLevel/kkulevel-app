@@ -22,6 +22,7 @@ sealed interface KkuRoute {
     @Serializable data class Feedback(val appointmentId: Long) : KkuRoute
     @Serializable data object Notifications : KkuRoute
     @Serializable data object Friends : KkuRoute
+    @Serializable data object FriendBlocks : KkuRoute
     @Serializable data object MyPage : KkuRoute
     @Serializable data object Settings : KkuRoute
     @Serializable data object ChangeEmail : KkuRoute

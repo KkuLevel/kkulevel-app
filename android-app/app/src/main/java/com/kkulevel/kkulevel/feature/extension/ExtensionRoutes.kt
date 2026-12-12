@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.kkulevel.kkulevel.R
+import com.kkulevel.kkulevel.feature.friends.FriendBlocksRoute
 import com.kkulevel.kkulevel.feature.friends.FriendsRoute
 import com.kkulevel.kkulevel.feature.notifications.NotificationTarget
 import com.kkulevel.kkulevel.feature.notifications.NotificationsRoute
@@ -15,11 +16,13 @@ import com.kkulevel.kkulevel.feature.settings.policy.PolicyRoute
 import com.kkulevel.kkulevel.navigation.KkuNavigator
 import com.kkulevel.kkulevel.navigation.KkuRoute
 
-/** 확장 화면 09 친구, 11 알림, 12 설정과 12-A·12-B·12-C를 화면 이동에 이어 줘요 */
+/** 확장 화면 09 친구, 09-B 차단 목록, 11 알림, 12 설정과 12-A·12-B·12-C를 화면 이동에 이어 줘요 */
 @Composable
 internal fun ExtensionRoutes(route: KkuRoute, navigator: KkuNavigator, modifier: Modifier = Modifier) {
     when (route) {
-        KkuRoute.Friends -> FriendsRoute(modifier)
+        KkuRoute.Friends -> FriendsRoute(onOpenBlocks = { navigator.open(KkuRoute.FriendBlocks) }, modifier = modifier)
+
+        KkuRoute.FriendBlocks -> FriendBlocksRoute(onBack = navigator::back, modifier = modifier)
 
         KkuRoute.Notifications -> NotificationsRoute(
             onBack = navigator::back,

@@ -68,58 +68,54 @@ PR을 올리기 전에 `android-app/`에서 아래가 통과해야 해요. CI(`.
 
 > 테마·토큰은 #188, 공통 컴포넌트는 #192·#194에서 만들어요. 아래는 그때 지킬 규칙이에요.
 
-색·글자·간격은 **직접 숫자를 쓰지 말고** `core/designsystem/`의 토큰을 써요. Figma 값을 그대로 옮겨 둔 거라서 디자인이 바뀌면 토큰만 고치면 돼요. 공통 컴포넌트(입력칸, 주·보조 버튼, 레벨 슬라이더, 탭바, 카드·뱃지, 서버 사진 이미지)도 같은 폴더에 둬요. 새로 만들기 전에 있는지 먼저 찾아봐요.
+색·글자·간격은 **직접 숫자를 쓰지 말고** `core/designsystem/`의 토큰을 써요. Figma 값을 그대로 옮겨 둔 거라서 디자인이 바뀌면 토큰만 고치면 돼요. 공통 컴포넌트(`KkuInput`, `KkuPrimaryButton`·`KkuSecondaryButton`, `KkuLevelSlider`, `KkuAppointmentCard`·`KkuStatusBadge`, 서버 사진 `KkuAuthenticatedPhoto`)도 같은 폴더에 둬요. 새로 만들기 전에 있는지 먼저 찾아봐요.
 
 Figma에 없어서 임시로 정한 값(에러 색, 비활성 버튼, 탭 활성 색, 폰트 파일 등)은 `TODO(design)` 주석으로 표시해요. 디자인이 정해지면 그 값만 바꿔요.
 
 ## 4. API 호출
 
-> 네트워크·세션(토큰 저장, 401, 에러 타입, 목록 래퍼)은 #190, 저장소와 가짜 데이터는 #191, 푸시는 #197, 로그인 화면은 #204·#205에서 구현해요. 아래는 구현이 따를 규칙이에요. 구현이 들어오면 실제 이름으로 고쳐요.
-
-모든 HTTP 요청은 `core/network/`의 Retrofit·OkHttp 한 벌을 거쳐요. 공통 규칙(PLAN §5)은 여기서 처리해서 화면에서 신경 쓸 게 없어요.
+모든 HTTP 요청은 `core/network/`의 `KkuNetwork`(Retrofit·OkHttp 한 벌)를 거쳐요. 요청마다 `kkuApiCall { ... }`로 감싸서 호출해요. 공통 규칙(PLAN §5)은 여기서 처리해서 화면에서 신경 쓸 게 없어요.
 
 | 규칙 | 네트워크 계층이 해 주는 것 |
 |---|---|
-| base URL | `BuildConfig.API_BASE_URL`을 앞에 붙임 |
-| 인증 | 저장된 토큰을 `Authorization: Bearer <token>`으로 자동 첨부. 이메일 로그인(`/auth/login`)·회원가입(`/auth/signup`)과 소셜 로그인(`/auth/oauth/**`)에는 붙이지 않음. `/auth/logout` 등 나머지 auth 요청에는 붙임 |
-| 401 | 토큰을 붙인 요청이 401이면 토큰을 지우고 로그인 화면으로 이동. 이메일·소셜 로그인 및 회원가입 실패(공개 인증 경로의 401)는 기기에 예전 토큰이 남아 있어도 그대로 에러로 줌 |
-| 에러 `{"error": {"code", "message"}}` | 앱의 에러 타입으로 바꿔서 던짐. 네트워크 실패는 상태 코드 없이 `NETWORK_ERROR` 코드로 구분 |
-| 목록 `{"items": [...]}` | 목록 응답 래퍼로 한 번에 받음 |
-| 필드 `snake_case` | 변환하지 않아요. DTO에 `@SerialName("appointment_id")`처럼 JSON 키를 그대로 적어요 |
+| base URL | `KkuNetwork`에 넘긴 `BuildConfig.API_BASE_URL`을 앞에 붙임 |
+| 인증 | `SessionInterceptor`가 저장된 토큰을 `Authorization: Bearer <token>`으로 자동 첨부. 이메일 로그인(`/auth/login`)·회원가입(`/auth/signup`)과 소셜 로그인(`/auth/oauth/**`)에는 붙이지 않음. `/auth/logout` 등 나머지 auth 요청에는 붙임 |
+| 401 | 토큰을 붙인 요청이 401이면 `SessionStore.expire`가 토큰을 지우고, 세션이 비면 `MainActivity`가 `KkuRoute.Login`으로 보냄. 이메일·소셜 로그인 및 회원가입 실패(공개 인증 경로의 401)는 기기에 예전 토큰이 남아 있어도 그대로 에러로 줌 |
+| 에러 `{"error": {"code", "message"}}` | `KkuApiException(code, status)`으로 바꿔서 던짐. 네트워크 실패는 상태 코드 없이 `NETWORK_ERROR` 코드로 구분 |
+| 목록 `{"items": [...]}` | `ApiItems<T>`로 한 번에 받음 |
+| 필드 `snake_case` | 변환하지 않아요. DTO에 `@SerialName("appointment_id")`처럼 JSON 키를 그대로 적어요 (`KkuNetworkJson`) |
 
 **화면에서 API를 직접 부르지 않아요.** 기능마다 저장소를 하나 만들고, ViewModel이 저장소를 써요.
 
 - 모델은 `data/model/`에 단수 명사의 `@Serializable` 클래스로 두고, 모든 필드에 `@SerialName("snake_case")`를 명시해요. 저장소(`data/repository/<기능>Repository`)는 이 모델을 그대로 돌려줘요.
-- 에러 분기는 서버가 정한 에러 코드(`code`)로 해요. `message`는 개발자용이라 사용자에게 그대로 보여 주지 않아요. 401은 네트워크 계층이 처리하니까 화면에서 따로 처리하지 않아요.
-- 서버 구현이 없는 동안은 `data/fake/`의 가짜 저장소를 써요. `data/di/DataModule`(Hilt)이 `BuildConfig.USE_FAKE_DATA`로 가짜와 서버 구현을 골라서 끼워요. 화면 코드는 그대로예요.
+- 에러 분기는 `KkuApiException.code`(서버가 정한 에러 코드)로 해요. `message`는 개발자용이라 사용자에게 그대로 보여 주지 않아요. 401은 네트워크 계층이 처리하니까 화면에서 따로 처리하지 않아요.
+- `data/fake/`의 가짜 저장소와 `data/server/`의 서버 구현이 같은 저장소 인터페이스를 구현해요. `data/di/DataModule`(Hilt)이 `BuildConfig.USE_FAKE_DATA`로 둘 중 하나를 끼워요. 화면 코드는 그대로예요.
 
 ### 로그인과 로그아웃
 
-- 로그인 응답의 `access_token`을 기기에 암호화해서 저장해요. 소셜 로그인 설정은 [소셜 로그인](social-login.md)을 보세요.
-- 로그아웃 순서:
-  1. `DELETE /devices` (본문 `{token}`)로 이 기기의 푸시 토큰 해제. 인증이 필요해서 토큰을 지우기 **전**에 불러요
-  2. 저장된 세션 토큰 삭제
-  3. 사진 캐시 비우기. 캐시 키에 토큰이 들어가지 않으면 같은 기기에서 다음에 로그인한 사람에게 이전 사용자의 사진이 보여요
-  4. 로그인 화면으로 이동 (백스택 비우기)
-- 토큰이 만료돼서(401) 로그인 화면으로 가는 경우는 네트워크 계층이 2·3을 대신 해요.
+- 로그인·가입·소셜 로그인은 `SessionRepository`(`login`, `signup`, `oauth`)를 써요. 응답의 `access_token`은 `SessionStore.install`이 `EncryptedTokenPersistence`로 암호화해서 저장해요. 소셜 로그인 설정은 [소셜 로그인](social-login.md)을 보세요.
+- 로그아웃은 `SessionRepository.logout()` 하나로 끝나요. 순서는 이래요.
+  1. `DELETE /devices`(`RemoveDevice`)로 이 기기의 푸시 토큰 해제. 인증이 필요해서 토큰을 지우기 **전**에 불러요. 실패해도 다음 단계로 가요
+  2. `POST /auth/logout`
+  3. 성공 여부와 상관없이 `SessionStore`가 저장된 토큰을 지우고 `clearAccountData`(`KkuServicesModule`에서 연결)를 불러 사진 캐시(`AuthenticatedImages.clear`)와 계정 데이터를 비워요. 캐시를 안 비우면 같은 기기에서 다음에 로그인한 사람에게 이전 사용자의 사진이 보여요
+  4. 세션이 비면 `MainActivity`가 `KkuRoute.Login`으로 이동해요
+- 토큰이 만료돼서(401) 로그인 화면으로 가는 경우는 `SessionStore.expire`가 3·4를 대신 해요.
 
 ### 푸시 알림
 
-FCM 토큰 등록과 푸시 탭 처리는 한 곳에서 맡아요. 다른 기능에서는 아래 세 군데만 부르면 돼요.
+FCM 토큰 등록과 푸시 탭 처리는 `push/KkuPush.kt`의 `KkuPushCoordinator`가 맡아요. 다른 기능에서는 아래 세 군데만 부르면 돼요.
 
 | 언제 | 할 일 | 담당 |
 |---|---|---|
-| 약속을 만들거나 참여한 직후 | 푸시 권한을 묻고 약속 화면으로 이동 | 최서준 |
-| 로그인 성공 직후 | 이미 알림을 허용한 기기면 FCM 토큰을 `POST /devices`로 등록 | 김준엽 |
-| 로그아웃 (토큰을 지우기 **전**) | `DELETE /devices` | 김준엽 |
+| 약속을 만들거나 참여한 직후 | 푸시 권한을 묻고(`KkuNotificationPrompt.kt`) 약속 화면으로 이동 | 최서준 |
+| 로그인 성공 직후 | 이미 알림을 허용한 기기면 `KkuPushCoordinator.sync()`가 FCM 토큰을 `POST /devices`로 등록 | 김준엽 |
+| 로그아웃 (토큰을 지우기 **전**) | `SessionRepository.logout()`이 `DELETE /devices` | 김준엽 |
 
-- 푸시를 탭하면 서버가 넣은 `data.screen`(`level_input`, `result`, `feedback`)에 맞는 화면으로 이동해요.
-- 앱이 켜져 있을 때 온 푸시는 앱 안 안내(스낵바)로 보여 줘요.
+- 푸시를 탭하면 서버가 넣은 `data.screen`(`level_input`, `result`, `feedback`)을 `pushDestination`이 `KkuRoute`로 바꿔 이동해요.
+- 앱이 켜져 있을 때 온 푸시는 `KkuPushEffects`가 앱 안 안내(스낵바)로 보여 줘요.
 - Firebase 초기화에 실패해도 푸시만 꺼지고 나머지는 그대로 동작해야 해요. 테스트는 Firebase 없이 돌아야 해요.
 
 ## 5. 상태 관리
-
-> 저장소가 들고 있는 공유 상태는 #191, 화면 연결은 각 화면 Issue에서 구현해요.
 
 | 상황 | 쓸 것 |
 |---|---|

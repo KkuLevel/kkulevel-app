@@ -198,10 +198,10 @@ v0.1에 있던 `refresh`, `friends`, `/.well-known/jwks.json`, 내 평가 조회
 ## 4. 앱(Android) 가이드
 
 1. 카카오(Kakao SDK)·구글(Credential Manager) SDK로 ID Token을 받아요. `SecureRandom`으로 만든 nonce를 SDK와 서버에 같이 넘겨요 (§8 Q3, [`android-app/docs/social-login.md`](../android-app/docs/social-login.md)).
-2. `POST /auth/oauth/{provider}` 응답의 `access_token`을 기기에 암호화해서 저장해요 (세션 저장은 #190에서 구현).
+2. `POST /auth/oauth/{provider}` 응답의 `access_token`을 기기에 암호화해서 저장해요 (`SessionStore.install`, `EncryptedTokenPersistence`).
 3. 이동: `is_new`면 01-C 닉네임 설정, `onboarded == false`면 02-0, 그 외는 03 홈. 백스택을 비우고 이동해요.
-4. 401은 네트워크 계층(OkHttp 인터셉터)이 토큰을 지우고 01-A로 보내요. 화면에서 따로 처리하지 않아도 돼요 (#190에서 구현).
-5. 로그아웃: `POST /auth/logout`을 호출하고, 성공 여부와 상관없이 저장한 토큰을 지운 뒤 로그인 화면으로 이동해요(백스택 비우기).
+4. 401은 네트워크 계층(`SessionInterceptor`)이 토큰을 지우고 01-A로 보내요. 화면에서 따로 처리하지 않아도 돼요.
+5. 로그아웃(`SessionRepository.logout`): `POST /auth/logout`을 호출하고, 성공 여부와 상관없이 저장한 토큰을 지운 뒤 로그인 화면으로 이동해요(백스택 비우기).
 6. 앱에 넣는 값은 공개 키뿐이에요 (카카오 네이티브 앱 키, 구글 client id). secret은 넣지 않아요.
 7. 토큰과 ID Token을 로그에 남기지 않아요. OkHttp `HttpLoggingInterceptor`를 켤 때는 헤더 출력을 꺼요.
 8. 에러 분기는 응답의 `error.code`로 해요. `message`는 개발자용이라 화면에 그대로 보여 주지 않아요.

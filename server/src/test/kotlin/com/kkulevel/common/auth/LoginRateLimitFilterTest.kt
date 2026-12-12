@@ -35,7 +35,8 @@ class LoginRateLimitFilterTest {
 
         val blocked = send("/auth/login")
         assertThat(blocked.status).isEqualTo(429)
-        assertThat(blocked.getHeader(HttpHeaders.RETRY_AFTER)!!.toLong()).isPositive()
+        // 1분에 3개라 20초마다 하나씩 차요. 남은 시간은 20초보다 조금 짧아서 내림하면 19, 올림하면 20이에요
+        assertThat(blocked.getHeader(HttpHeaders.RETRY_AFTER)).isEqualTo("20")
         assertThat(blocked.contentAsString).contains("RATE_LIMITED")
     }
 

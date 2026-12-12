@@ -3,6 +3,7 @@ package com.kkulevel.common.auth
 import com.kkulevel.common.config.KkulevelProperties
 import com.kkulevel.common.error.ErrorCode
 import com.kkulevel.common.error.ErrorResponse
+import com.kkulevel.common.error.retryAfterSeconds
 import io.github.bucket4j.Bandwidth
 import io.github.bucket4j.Bucket
 import jakarta.servlet.FilterChain
@@ -19,7 +20,6 @@ import org.springframework.web.filter.OncePerRequestFilter
 import tools.jackson.databind.ObjectMapper
 import java.time.Duration
 import java.util.Collections
-import java.util.concurrent.TimeUnit
 
 /**
  * 로그인·회원가입 API(인증 없이 열린 경로)와 지금 비밀번호를 받는 이메일·비밀번호 변경 API를
@@ -60,8 +60,7 @@ class LoginRateLimitFilter(
         }
         // IP는 개인정보라 로그에 남기지 않아요. 몇 번 막혔는지는 proxy 접근 로그로 봐요
         log.warn("login rate limit exceeded on {}", request.requestURI)
-        val retryAfterSeconds = TimeUnit.NANOSECONDS.toSeconds(probe.nanosToWaitForRefill).coerceAtLeast(1)
-        response.setHeader(HttpHeaders.RETRY_AFTER, retryAfterSeconds.toString())
+        response.setHeader(HttpHeaders.RETRY_AFTER, retryAfterSeconds(Duration.ofNanos(probe.nanosToWaitForRefill)).toString())
         response.status = ErrorCode.RATE_LIMITED.status.value()
         response.contentType = MediaType.APPLICATION_JSON_VALUE
         response.characterEncoding = Charsets.UTF_8.name()

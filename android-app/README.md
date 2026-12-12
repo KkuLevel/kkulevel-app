@@ -44,7 +44,7 @@ GOOGLE_SERVER_CLIENT_ID=<구글 웹 클라이언트 ID>
 `local.properties` 대신 Gradle 속성(`./gradlew assembleDebug -PAPI_BASE_URL=...`)이나 같은 이름의 환경 변수로 넣어도 돼요. 셋 다 있으면 `local.properties`가 먼저예요.
 
 - debug 빌드는 http 주소로도 통신할 수 있어요. release 빌드는 https만 돼요.
-- debug 빌드는 사진·피드백 등 #191 저장소에 가짜 데이터를 기본으로 써요. 서버 데이터로 검증하려면 `./gradlew installDebug -PUSE_FAKE_DATA=false`를 실행해요. 로그인과 가입은 두 모드 모두 설정한 서버에 접속해요.
+- debug 빌드는 사진·피드백 등 #191 저장소에 가짜 데이터를 기본으로 써요. 서버 데이터로 검증하려면 `./gradlew installDebug -PUSE_FAKE_DATA=false`를 실행하거나 `local.properties`에 `USE_FAKE_DATA=false`를 넣어요. 가짜 저장소도 서버와 같은 `code`와 상태 코드의 `KkuApiException`을 던져서 화면은 두 저장소를 같은 방식으로 받아요. 로그인과 가입은 두 모드 모두 설정한 서버에 접속해요.
 - debug도 패키지 이름이 `com.kkulevel.kkulevel`이에요. Firebase, 구글 OAuth, 카카오에 이 이름으로 등록돼 있어서 바꾸지 않아요.
 
 ### release 빌드

@@ -76,6 +76,8 @@ class LoginViewModel(
                 throw e
             } catch (_: SocialSignInCancelled) {
                 // 사용자가 닫았어요
+            } catch (e: SocialSignInNoAccount) {
+                show("기기에 ${e.provider.label} 계정을 추가해 주세요")
             } catch (e: SocialSignInUnavailable) {
                 show("${e.provider.label} 로그인은 준비 중이에요. 이메일로 로그인해 주세요")
             } catch (e: ApiFailure) {

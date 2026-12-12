@@ -55,6 +55,9 @@ kkulevel:
     credentials-path: ${FCM_CREDENTIALS_PATH}
   photo:
     dir: ${PHOTO_DIR}
+    # 탈퇴한 사용자의 사진 폴더를 지워요 (photo/service/PhotoFileCleaner). 기동 때 한 번, 매일 4시(KST). false면 끄기
+    cleanup:
+      enabled: ${PHOTO_CLEANUP_ENABLED:true}
   # 로그인·회원가입·소셜 로그인·이메일 변경·비밀번호 변경 요청을 IP마다 합쳐서 1분에 이만큼만 받아요 (넘으면 429)
   # 이메일·비밀번호 변경에서 계정마다 지금 비밀번호를 15분 안에 5번 틀리면 15분 동안 맞는 비밀번호도 429예요
   rate-limit:

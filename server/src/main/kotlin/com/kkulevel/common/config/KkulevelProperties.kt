@@ -81,5 +81,12 @@ data class KkulevelProperties(
     data class Photo(
         /** 사진 저장 폴더 (`PHOTO_DIR`) */
         @field:NotBlank val dir: String,
-    )
+        val cleanup: Cleanup = Cleanup(),
+    ) {
+        /** 탈퇴한 사용자의 사진 폴더 정리 (photo/service/PhotoFileCleaner) */
+        data class Cleanup(
+            /** 기동 때와 매일 4시(KST)에 정리할지 (`PHOTO_CLEANUP_ENABLED`). 끄면 아무것도 지우지 않아요 */
+            val enabled: Boolean = true,
+        )
+    }
 }

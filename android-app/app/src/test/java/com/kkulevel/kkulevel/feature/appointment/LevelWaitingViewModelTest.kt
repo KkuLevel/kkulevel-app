@@ -1,7 +1,7 @@
 package com.kkulevel.kkulevel.feature.appointment
 
 import com.kkulevel.kkulevel.MainDispatcherRule
-import com.kkulevel.kkulevel.data.fake.FakeApiException
+import com.kkulevel.kkulevel.core.network.KkuApiException
 import com.kkulevel.kkulevel.data.fake.FakeAppointmentRepository
 import com.kkulevel.kkulevel.data.model.AppointmentDetail
 import com.kkulevel.kkulevel.data.model.AppointmentStatus
@@ -214,7 +214,7 @@ private class ScriptedAppointments(
         gate?.await()
         if (failures > 0) {
             failures--
-            throw FakeApiException(503, "NETWORK_ERROR")
+            throw KkuApiException("NETWORK_ERROR", 503)
         }
         return change(delegate.getAppointment(id))
     }

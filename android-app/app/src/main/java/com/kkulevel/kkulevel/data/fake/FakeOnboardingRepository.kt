@@ -1,5 +1,6 @@
 package com.kkulevel.kkulevel.data.fake
 
+import com.kkulevel.kkulevel.core.network.KkuApiException
 import com.kkulevel.kkulevel.data.model.LevelLabel
 import com.kkulevel.kkulevel.data.model.LevelOutfit
 import com.kkulevel.kkulevel.data.model.LoginType
@@ -34,7 +35,7 @@ class FakeOnboardingRepository(
     override suspend fun updateMe(request: UpdateMeRequest): MeResponse {
         fakeLatency(latencyMillis)
         val nickname = request.nickname?.trim()
-        if (nickname != null && nickname.length !in 2..10) throw FakeApiException(400, "INVALID_REQUEST")
+        if (nickname != null && nickname.length !in 2..10) throw KkuApiException("INVALID_REQUEST", 400)
         return synchronized(lock) {
             me =
                 me.copy(
@@ -64,14 +65,14 @@ class FakeOnboardingRepository(
 
     override suspend fun submitRatings(ratings: List<RatingItem>): SubmitRatingsResponse {
         fakeLatency(latencyMillis)
-        if (ratings.isEmpty() || ratings.any { it.score !in 1..5 }) throw FakeApiException(400, "INVALID_REQUEST")
+        if (ratings.isEmpty() || ratings.any { it.score !in 1..5 }) throw KkuApiException("INVALID_REQUEST", 400)
         val byId = outfits.associateBy { it.id }
         // 모든 기준 착장을 한 번씩 매겨야 해요
         if (ratings.map { it.outfitId }.toSet() != byId.keys || ratings.size != byId.size) {
-            throw FakeApiException(400, "INVALID_REQUEST")
+            throw KkuApiException("INVALID_REQUEST", 400)
         }
         // 점수가 전부 같으면 스케일을 만들 수 없어요
-        if (ratings.map { it.score }.toSet().size < 2) throw FakeApiException(422, "SCALE_NOT_FITTABLE")
+        if (ratings.map { it.score }.toSet().size < 2) throw KkuApiException("SCALE_NOT_FITTABLE", 422)
         synchronized(lock) {
             scores = ratings.associate { it.outfitId to it.score }
             me = me.copy(onboarded = true)

@@ -2,7 +2,7 @@ package com.kkulevel.kkulevel.feature.home
 
 import com.kkulevel.kkulevel.MainDispatcherRule
 import com.kkulevel.kkulevel.core.designsystem.KkuAppointmentStatus
-import com.kkulevel.kkulevel.data.fake.FakeApiException
+import com.kkulevel.kkulevel.core.network.KkuApiException
 import com.kkulevel.kkulevel.data.fake.FakeAppointmentRepository
 import com.kkulevel.kkulevel.data.fake.FakeFeedbackRepository
 import com.kkulevel.kkulevel.data.model.AppointmentDetail
@@ -97,13 +97,13 @@ class HomeViewModelTest {
 
     @Test
     fun `인터넷이 끊기면 연결 확인 문구를, 그 밖의 실패는 불러오지 못했다는 문구를 보여 주고 다시 시도할 수 있다`() {
-        val appointments = StubAppointments { throw FakeApiException(0, "NETWORK_ERROR") }
+        val appointments = StubAppointments { throw KkuApiException("NETWORK_ERROR", 0) }
         val viewModel = HomeViewModel(appointments, StubFeedback { emptyList() }, Now)
 
         viewModel.load()
         assertEquals(HomeAppointments.Error("인터넷 연결을 확인해 주세요"), viewModel.uiState.value.appointments)
 
-        appointments.result = { throw FakeApiException(500, "INTERNAL_ERROR") }
+        appointments.result = { throw KkuApiException("INTERNAL_ERROR", 500) }
         viewModel.load()
         assertEquals(HomeAppointments.Error("약속을 불러오지 못했어요"), viewModel.uiState.value.appointments)
 
@@ -119,7 +119,7 @@ class HomeViewModelTest {
         viewModel.load()
         assertEquals(HomeBanner(3, "오늘 '약속 3' 어땠어요? 피드백 남기기"), viewModel.uiState.value.banner)
 
-        feedback.fetch = { throw FakeApiException(0, "NETWORK_ERROR") }
+        feedback.fetch = { throw KkuApiException("NETWORK_ERROR", 0) }
         viewModel.refresh()
 
         assertNull(viewModel.uiState.value.banner)
@@ -132,7 +132,7 @@ class HomeViewModelTest {
         val viewModel = HomeViewModel(appointments, StubFeedback { emptyList() }, Now)
         viewModel.load()
 
-        appointments.result = { throw FakeApiException(0, "NETWORK_ERROR") }
+        appointments.result = { throw KkuApiException("NETWORK_ERROR", 0) }
         viewModel.refresh()
 
         assertEquals(listOf(3L), loaded(viewModel).past.map { it.id })

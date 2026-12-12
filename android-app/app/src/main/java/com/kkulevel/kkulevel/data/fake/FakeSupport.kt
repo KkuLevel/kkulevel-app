@@ -4,12 +4,6 @@ import kotlinx.coroutines.delay
 import java.time.Clock
 import java.time.ZoneId
 
-/** 가짜 저장소가 던지는 오류. 서버의 상태 코드와 에러 코드를 따라 해요. 공통 오류 타입이 생기면 그걸로 바꿔요. */
-class FakeApiException(
-    val statusCode: Int,
-    val code: String,
-) : RuntimeException("$statusCode $code")
-
 internal val SeoulZone: ZoneId = ZoneId.of("Asia/Seoul")
 
 internal fun seoulClock(): Clock = Clock.system(SeoulZone)

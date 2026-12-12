@@ -1,5 +1,6 @@
 package com.kkulevel.kkulevel.data.fake
 
+import com.kkulevel.kkulevel.core.network.KkuApiException
 import com.kkulevel.kkulevel.data.model.AppointmentStatus
 import com.kkulevel.kkulevel.data.model.FeedbackAnswer
 import com.kkulevel.kkulevel.data.model.FeedbackResponse
@@ -61,9 +62,9 @@ class FakeFeedbackRepository(
     ): FeedbackResponse {
         fakeLatency(latencyMillis)
         synchronized(lock) {
-            if (appointmentId in submitted) throw FakeApiException(409, "FEEDBACK_ALREADY_SUBMITTED")
+            if (appointmentId in submitted) throw KkuApiException("FEEDBACK_ALREADY_SUBMITTED", 409)
             if (!items.removeAll { it.appointmentId == appointmentId }) {
-                throw FakeApiException(403, "FEEDBACK_NOT_ALLOWED")
+                throw KkuApiException("FEEDBACK_NOT_ALLOWED", 403)
             }
             submitted[appointmentId] = answer
         }

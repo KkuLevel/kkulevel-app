@@ -1,5 +1,6 @@
 package com.kkulevel.kkulevel.data.fake
 
+import com.kkulevel.kkulevel.core.network.KkuApiException
 import com.kkulevel.kkulevel.data.model.LevelPhoto
 import com.kkulevel.kkulevel.data.model.PhotoFile
 import com.kkulevel.kkulevel.data.model.PhotoLimits
@@ -52,7 +53,7 @@ class FakePhotoRepository(
         fakeLatency(latencyMillis)
         requireValid(level, slot)
         return synchronized(lock) {
-            if (file.bytes.isEmpty()) throw FakeApiException(400, "PHOTO_INVALID_FILE")
+            if (file.bytes.isEmpty()) throw KkuApiException("PHOTO_INVALID_FILE", 400)
             newPhoto(nextId++, level, targetSlot(level, slot)).also { photos += it }
         }
     }
@@ -63,9 +64,9 @@ class FakePhotoRepository(
         slot: Int?,
     ): LevelPhoto {
         fakeLatency(latencyMillis)
-        if (level == null && slot == null) throw FakeApiException(400, "INVALID_REQUEST")
-        if (level != null && level !in PhotoLimits.levels) throw FakeApiException(400, "INVALID_REQUEST")
-        if (slot != null && slot !in PhotoLimits.slots) throw FakeApiException(400, "INVALID_REQUEST")
+        if (level == null && slot == null) throw KkuApiException("INVALID_REQUEST", 400)
+        if (level != null && level !in PhotoLimits.levels) throw KkuApiException("INVALID_REQUEST", 400)
+        if (slot != null && slot !in PhotoLimits.slots) throw KkuApiException("INVALID_REQUEST", 400)
         return synchronized(lock) {
             val current = find(id)
             val targetLevel = level ?: current.level
@@ -83,7 +84,7 @@ class FakePhotoRepository(
     ): LevelPhoto {
         fakeLatency(latencyMillis)
         return synchronized(lock) {
-            if (file.bytes.isEmpty()) throw FakeApiException(400, "PHOTO_INVALID_FILE")
+            if (file.bytes.isEmpty()) throw KkuApiException("PHOTO_INVALID_FILE", 400)
             val current = find(id)
             val replaced = current.withUrls()
             photos[photos.indexOf(current)] = replaced
@@ -109,7 +110,7 @@ class FakePhotoRepository(
     }
 
     private fun find(id: Long): LevelPhoto =
-        photos.firstOrNull { it.id == id } ?: throw FakeApiException(404, "PHOTO_NOT_FOUND")
+        photos.firstOrNull { it.id == id } ?: throw KkuApiException("PHOTO_NOT_FOUND", 404)
 
     private fun targetSlot(
         level: Int,
@@ -117,10 +118,10 @@ class FakePhotoRepository(
     ): Int {
         val used = photos.filter { it.level == level }.map { it.slot }.toSet()
         if (slot != null) {
-            if (slot in used) throw FakeApiException(409, "PHOTO_SLOT_TAKEN")
+            if (slot in used) throw KkuApiException("PHOTO_SLOT_TAKEN", 409)
             return slot
         }
-        return PhotoLimits.slots.firstOrNull { it !in used } ?: throw FakeApiException(409, "PHOTO_SLOT_FULL")
+        return PhotoLimits.slots.firstOrNull { it !in used } ?: throw KkuApiException("PHOTO_SLOT_FULL", 409)
     }
 
     private fun requireValid(
@@ -128,7 +129,7 @@ class FakePhotoRepository(
         slot: Int?,
     ) {
         if (level !in PhotoLimits.levels || (slot != null && slot !in PhotoLimits.slots)) {
-            throw FakeApiException(400, "INVALID_REQUEST")
+            throw KkuApiException("INVALID_REQUEST", 400)
         }
     }
 }

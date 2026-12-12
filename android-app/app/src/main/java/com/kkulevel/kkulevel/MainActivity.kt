@@ -140,7 +140,12 @@ class MainActivity : ComponentActivity() {
 
                         KkuRoute.Notifications, KkuRoute.Friends, KkuRoute.FriendBlocks, KkuRoute.Settings,
                         KkuRoute.ChangeEmail, KkuRoute.ChangePassword, KkuRoute.Terms, KkuRoute.Privacy ->
-                            ExtensionRoutes(route, navigator, Modifier.consumeWindowInsets(padding).then(modifier))
+                            ExtensionRoutes(
+                                route,
+                                navigator,
+                                Modifier.consumeWindowInsets(padding).then(modifier),
+                                friendRefreshes = push.friendRequests,
+                            )
 
                         else -> KkuRoutePlaceholder(route, navigator::back, modifier)
                     }

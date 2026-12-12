@@ -16,6 +16,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.kkulevel.kkulevel.core.designsystem.KkuTheme
+import com.kkulevel.kkulevel.push.PushTarget
+import com.kkulevel.kkulevel.push.open
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -200,6 +202,51 @@ class ExtensionNavigationTest {
         compose.runOnIdle { navigator.openFriendsFromNotifications() }
         compose.onNodeWithText("Friends", substring = true).assertIsDisplayed()
         compose.onNodeWithText("친구").assertIsDisplayed()
+
+        compose.runOnIdle { navigator.selectTab(KkuTab.Home) }
+        compose.onNodeWithText("Home", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun friendRequestPushFromADeepHomeScreenSwitchesTabsAndKeepsHome() {
+        lateinit var navigator: KkuNavigator
+        compose.setContent {
+            KkuTheme {
+                KkuNavigation(startDestination = HomeGraph) { route, nav, padding ->
+                    navigator = nav
+                    Text(route.toString(), Modifier.padding(padding))
+                }
+            }
+        }
+        compose.runOnIdle { navigator.open(KkuRoute.LevelInput(7)) }
+        compose.onNodeWithText("LevelInput", substring = true).assertIsDisplayed()
+
+        compose.runOnIdle { navigator.open(PushTarget.Friends) }
+        compose.onNodeWithText("Friends", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("친구").assertIsSelected()
+
+        // 탭 바에서 홈을 누를 때처럼 하던 화면이 그대로 돌아와요
+        compose.runOnIdle { navigator.selectTab(KkuTab.Home) }
+        compose.onNodeWithText("LevelInput", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun friendRequestPushOnTheFriendsTabStaysOnFriends() {
+        lateinit var navigator: KkuNavigator
+        compose.setContent {
+            KkuTheme {
+                KkuNavigation(startDestination = HomeGraph) { route, nav, padding ->
+                    navigator = nav
+                    Text(route.toString(), Modifier.padding(padding))
+                }
+            }
+        }
+        compose.runOnIdle { navigator.selectTab(KkuTab.Friends) }
+        compose.onNodeWithText("Friends", substring = true).assertIsDisplayed()
+
+        compose.runOnIdle { navigator.open(PushTarget.Friends) }
+        compose.onNodeWithText("Friends", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("친구").assertIsSelected()
 
         compose.runOnIdle { navigator.selectTab(KkuTab.Home) }
         compose.onNodeWithText("Home", substring = true).assertIsDisplayed()

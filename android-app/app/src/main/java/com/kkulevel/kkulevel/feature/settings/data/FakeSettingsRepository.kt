@@ -44,6 +44,7 @@ class FakeSettingsRepository(
                 submitted = patch.submitted ?: settings.submitted,
                 result = patch.result ?: settings.result,
                 feedbackRequest = patch.feedbackRequest ?: settings.feedbackRequest,
+                friendRequest = patch.friendRequest ?: settings.friendRequest,
             )
         return settings
     }

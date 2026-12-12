@@ -62,17 +62,25 @@ import com.kkulevel.kkulevel.R
 import com.kkulevel.kkulevel.feature.friends.data.Friend
 import com.kkulevel.kkulevel.feature.friends.data.FriendRequest
 import com.kkulevel.kkulevel.feature.friends.data.SentFriendRequest
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 
-/** 09 친구 화면의 진입점이에요. 하단 탭 바는 내비게이션(#189)이 감싸요 */
+/**
+ * 09 친구 화면의 진입점이에요. 하단 탭 바는 내비게이션(#189)이 감싸요.
+ * [refreshes]가 올 때마다(앱이 켜져 있을 때 온 친구 요청 푸시) 목록을 다시 받아요
+ */
 @Composable
 fun FriendsRoute(
     onOpenBlocks: () -> Unit,
     modifier: Modifier = Modifier,
+    refreshes: Flow<Unit> = emptyFlow(),
     viewModel: FriendsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     // 탭 상태가 복원되거나 09-B에서 돌아오면 목록이 낡을 수 있어요. 다시 보일 때 화면은 그대로 두고 목록만 받아요
     LifecycleEventEffect(Lifecycle.Event.ON_START) { viewModel.onStart() }
+    // 화면이 보이는 동안만 받아요. 다른 탭에 있을 때 온 푸시는 돌아올 때 ON_START가 받아요
+    LaunchedEffect(refreshes, viewModel) { refreshes.collect { viewModel.onStart() } }
     FriendsScreen(
         uiState = uiState,
         onQueryChange = viewModel::onQueryChange,

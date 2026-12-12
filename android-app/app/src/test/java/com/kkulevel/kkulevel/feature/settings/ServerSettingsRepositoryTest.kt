@@ -58,20 +58,23 @@ class ServerSettingsRepositoryTest {
     @Test
     fun `설정을 불러온다`() =
         runTest {
-            enqueue("""{"submitted":true,"result":false,"feedback_request":true}""")
+            enqueue("""{"submitted":true,"result":false,"feedback_request":true,"friend_request":false}""")
 
             val settings = repository.getNotificationSettings()
 
             val request = server.takeRequest()
             assertEquals("GET", request.method)
             assertEquals("/users/me/notification-settings", request.url.encodedPath)
-            assertEquals(NotificationSettings(submitted = true, result = false, feedbackRequest = true), settings)
+            assertEquals(
+                NotificationSettings(submitted = true, result = false, feedbackRequest = true, friendRequest = false),
+                settings,
+            )
         }
 
     @Test
     fun `바꾼 키만 보내고 서버가 돌려준 전체 값을 쓴다`() =
         runTest {
-            enqueue("""{"submitted":false,"result":false,"feedback_request":true}""")
+            enqueue("""{"submitted":false,"result":false,"feedback_request":true,"friend_request":true}""")
 
             val saved = repository.updateNotificationSettings(NotificationSettingsPatch.of(NotificationKey.RESULT, false))
 
@@ -87,12 +90,26 @@ class ServerSettingsRepositoryTest {
     @Test
     fun `피드백 요청 키는 snake_case로 보낸다`() =
         runTest {
-            enqueue("""{"submitted":true,"result":true,"feedback_request":false}""")
+            enqueue("""{"submitted":true,"result":true,"feedback_request":false,"friend_request":true}""")
 
             repository.updateNotificationSettings(NotificationSettingsPatch.of(NotificationKey.FEEDBACK_REQUEST, false))
 
             val body = KkuNetworkJson.parseToJsonElement(server.takeRequest().body!!.utf8()).jsonObject
             assertEquals(setOf("feedback_request"), body.keys)
+        }
+
+    @Test
+    fun `친구 요청 키는 friend_request로 보내고 응답에서 읽는다`() =
+        runTest {
+            enqueue("""{"submitted":true,"result":true,"feedback_request":true,"friend_request":false}""")
+
+            val saved =
+                repository.updateNotificationSettings(NotificationSettingsPatch.of(NotificationKey.FRIEND_REQUEST, false))
+
+            val body = KkuNetworkJson.parseToJsonElement(server.takeRequest().body!!.utf8()).jsonObject
+            assertEquals(setOf("friend_request"), body.keys)
+            assertEquals("false", body["friend_request"].toString())
+            assertEquals(NotificationSettings(friendRequest = false), saved)
         }
 
     @Test

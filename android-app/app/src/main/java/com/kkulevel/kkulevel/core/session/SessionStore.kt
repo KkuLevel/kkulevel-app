@@ -46,12 +46,13 @@ class SessionStore(
     suspend fun install(result: SignInResult) = mutex.withLock {
         require(result.accessToken.isNotBlank())
         val previous = active.value
+        persistence.save(result.accessToken)
+        active.value = Session(result.user, result.accessToken)
+        // 새 계정으로 바꾼 다음에 비워요. 비운 뒤 시작하는 조회가 이전 계정 토큰으로 나가지 않게 하려는 거예요
         if (previous != null && previous.user.id != result.user.id) {
             invite.value = null
             clearAccountData()
         }
-        persistence.save(result.accessToken)
-        active.value = Session(result.user, result.accessToken)
     }
 
     suspend fun updateNickname(nickname: String) = mutex.withLock {

@@ -61,8 +61,21 @@ class SessionStoreTest {
         assertEquals("second", persistence.saved)
     }
 
-    private fun signedIn(token: String) =
-        SignInResult(token, SessionUser(id = 1, nickname = "검증", onboarded = true))
+    @Test
+    fun accountDataIsClearedAfterTheNewSessionIsActive() = runBlocking {
+        var tokenWhenCleared: String? = null
+        lateinit var switching: SessionStore
+        switching = SessionStore(persistence) { tokenWhenCleared = switching.snapshot()?.token }
+        switching.install(signedIn("first"))
+        tokenWhenCleared = null
+
+        switching.install(signedIn("second", userId = 2))
+
+        assertEquals("second", tokenWhenCleared)
+    }
+
+    private fun signedIn(token: String, userId: Long = 1) =
+        SignInResult(token, SessionUser(id = userId, nickname = "검증", onboarded = true))
 
     private class FakeTokenPersistence : TokenPersistence {
         var saved: String? = null

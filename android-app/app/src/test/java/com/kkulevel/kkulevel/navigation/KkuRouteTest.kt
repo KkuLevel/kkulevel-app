@@ -16,4 +16,23 @@ class KkuRouteTest {
             assertEquals(KkuRoute.AppointmentDetail(7, showNotificationPermission = true), appointmentDestination(7, entry, true))
         }
     }
+
+    @Test
+    fun joinedAppointmentOpensLevelInputOverDetail() {
+        assertEquals(
+            listOf(KkuRoute.AppointmentDetail(7), KkuRoute.LevelInput(7)),
+            appointmentEntryRoutes(7, AppointmentEntry.Joined, false),
+        )
+    }
+
+    @Test
+    fun otherEntriesOpenOnlyTheirDestination() {
+        assertEquals(listOf(KkuRoute.AppointmentDetail(7)), appointmentEntryRoutes(7, AppointmentEntry.Created, false))
+        for (entry in AppointmentEntry.entries) {
+            assertEquals(
+                listOf(KkuRoute.AppointmentDetail(7, showNotificationPermission = true)),
+                appointmentEntryRoutes(7, entry, true),
+            )
+        }
+    }
 }

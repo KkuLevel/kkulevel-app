@@ -38,16 +38,48 @@ class FriendsViewModelTest {
         assertFalse(state.isLoading)
         assertEquals(4, state.friends.size)
         assertEquals(1, state.requests.size)
-        assertEquals("KKU0001", state.myFriendCode)
+        assertEquals("KKUMEABC", state.myFriendCode)
     }
 
     @Test
-    fun `아는 코드로 추가하면 친구 목록에 들어가고 창이 닫힌다`() {
+    fun `코드로 추가하면 요청을 보냈다고 알리고 창이 닫히며 상대가 수락하기 전에는 목록에 없다`() {
         val vm = viewModel()
-        vm.add("kku2048")
+        vm.add("suah3456")
 
-        assertTrue(vm.uiState.value.friends.any { it.nickname == "연우" })
         assertNull(vm.uiState.value.addDialog)
+        assertEquals(AddFriendNotice.Requested, vm.uiState.value.addNotice)
+        assertTrue(vm.uiState.value.friends.none { it.nickname == "수아" })
+
+        vm.onAddNoticeShown()
+        assertNull(vm.uiState.value.addNotice)
+    }
+
+    @Test
+    fun `같은 코드로 다시 요청하면 이미 보냈다는 오류를 보인다`() {
+        val vm = viewModel()
+        vm.add("SUAH3456")
+        vm.add("SUAH3456")
+
+        assertEquals(AddFriendError.RequestExists, vm.uiState.value.addDialog?.error)
+    }
+
+    @Test
+    fun `나에게 요청을 보낸 사람의 코드를 넣으면 바로 친구가 된다`() {
+        val vm = viewModel()
+        vm.add("JHUN2345")
+
+        assertEquals(AddFriendNotice.BecameFriends, vm.uiState.value.addNotice)
+        assertTrue(vm.uiState.value.friends.any { it.nickname == "지훈" })
+        assertTrue(vm.uiState.value.requests.isEmpty())
+    }
+
+    @Test
+    fun `데모 코드는 요청을 보내면 상대가 바로 수락해 목록에 보인다`() {
+        val vm = viewModel()
+        vm.add("ynwu2048")
+
+        assertEquals(AddFriendNotice.BecameFriends, vm.uiState.value.addNotice)
+        assertTrue(vm.uiState.value.friends.any { it.nickname == "연우" })
     }
 
     @Test
@@ -62,10 +94,10 @@ class FriendsViewModelTest {
     @Test
     fun `내 코드와 이미 친구인 코드는 오류를 보인다`() {
         val vm = viewModel()
-        vm.add("KKU0001")
+        vm.add("KKUMEABC")
         assertEquals(AddFriendError.Self, vm.uiState.value.addDialog?.error)
 
-        vm.onAddCodeChange("KKU1002")
+        vm.onAddCodeChange("MINJ2345")
         vm.onAddSubmit()
         assertEquals(AddFriendError.AlreadyFriend, vm.uiState.value.addDialog?.error)
     }
@@ -112,7 +144,7 @@ class FriendsViewModelTest {
         vm.onConfirm()
         assertEquals(3, vm.uiState.value.friends.size)
 
-        vm.add("KKU1002")
+        vm.add("MINJ2345")
         assertEquals(AddFriendError.NotFound, vm.uiState.value.addDialog?.error)
     }
 
@@ -169,7 +201,7 @@ class FriendsViewModelTest {
     fun `추가 중 네트워크 오류는 창에 오류로 보이고 다시 누를 수 있다`() {
         val repo = TestFriendRepository().apply { failAdd = true }
         val vm = FriendsViewModel(repo)
-        vm.add("KKU2048")
+        vm.add("SUAH3456")
 
         val dialog = vm.uiState.value.addDialog
         assertEquals(AddFriendError.Network, dialog?.error)
@@ -180,7 +212,7 @@ class FriendsViewModelTest {
     fun `추가 중에 다시 누르면 요청을 한 번만 보낸다`() {
         val repo = TestFriendRepository().apply { gate = CompletableDeferred() }
         val vm = FriendsViewModel(repo)
-        vm.add("KKU2048")
+        vm.add("SUAH3456")
         vm.onAddSubmit()
         assertEquals(1, repo.addCalls)
         assertTrue(vm.uiState.value.addDialog!!.isSubmitting)
@@ -193,7 +225,7 @@ class FriendsViewModelTest {
     fun `추가 중에 닫았다 다시 열면 옛 요청이 새 창에 영향을 주지 않는다`() {
         val repo = TestFriendRepository().apply { gate = CompletableDeferred() }
         val vm = FriendsViewModel(repo)
-        vm.add("KKU2048")
+        vm.add("SUAH3456")
         vm.onAddDismiss()
         vm.onAddClick()
         repo.gate!!.complete(Unit)
@@ -285,7 +317,7 @@ class FriendsViewModelTest {
         val repo = TestFriendRepository()
         val vm = FriendsViewModel(repo)
         repo.failLoad = true
-        vm.add("KKU2048")
+        vm.add("SUAH3456")
 
         assertNull(vm.uiState.value.addDialog)
         assertTrue(vm.uiState.value.refreshFailed)

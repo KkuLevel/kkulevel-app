@@ -47,6 +47,14 @@ enum class ErrorCode(
     PHOTO_SLOT_FULL(HttpStatus.CONFLICT, "photo slots of this level are full"),
     PHOTO_SLOT_TAKEN(HttpStatus.CONFLICT, "photo slot is taken"),
 
+    // friend
+    FRIEND_CODE_NOT_FOUND(HttpStatus.NOT_FOUND, "friend code not found"),
+    CANNOT_ADD_SELF(HttpStatus.BAD_REQUEST, "cannot add yourself as a friend"),
+    ALREADY_FRIEND(HttpStatus.CONFLICT, "already friends"),
+    FRIEND_REQUEST_EXISTS(HttpStatus.CONFLICT, "friend request is already pending"),
+    FRIEND_REQUEST_NOT_FOUND(HttpStatus.NOT_FOUND, "friend request not found"),
+    FRIEND_NOT_FOUND(HttpStatus.NOT_FOUND, "friend not found"),
+
     // scale
     SCALE_NOT_FITTABLE(HttpStatus.UNPROCESSABLE_CONTENT, "scale cannot be fitted"),
     SCALE_NOT_FOUND(HttpStatus.NOT_FOUND, "scale not found"),

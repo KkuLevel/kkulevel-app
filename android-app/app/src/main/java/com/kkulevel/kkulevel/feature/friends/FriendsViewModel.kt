@@ -2,9 +2,10 @@ package com.kkulevel.kkulevel.feature.friends
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.kkulevel.kkulevel.core.network.KkuApiException
 import com.kkulevel.kkulevel.feature.friends.data.AddFriendRequest
 import com.kkulevel.kkulevel.feature.friends.data.Friend
-import com.kkulevel.kkulevel.feature.friends.data.FriendApiException
+import com.kkulevel.kkulevel.feature.friends.data.FriendErrorCodes
 import com.kkulevel.kkulevel.feature.friends.data.FriendRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -81,8 +82,9 @@ class FriendsViewModel
             addJob = viewModelScope.launch {
                 try {
                     mutex.withLock {
-                        repository.addFriend(AddFriendRequest(code))
-                        // 추가는 됐으니 목록을 못 받아도 창은 닫아요
+                        val result = repository.addFriend(AddFriendRequest(code))
+                        val notice = if (result.becameFriends) AddFriendNotice.BecameFriends else AddFriendNotice.Requested
+                        // 요청은 갔으니 목록을 못 받아도 창은 닫아요. 상대가 수락해야 친구 목록에 보여요
                         val lists = runCatchingLists()
                         _uiState.update {
                             it.copy(
@@ -90,13 +92,14 @@ class FriendsViewModel
                                 requests = lists?.second ?: it.requests,
                                 refreshFailed = it.refreshFailed || lists == null,
                                 addDialog = null,
+                                addNotice = notice,
                             )
                         }
                     }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    val error = (e as? FriendApiException)?.toAddError() ?: AddFriendError.Network
+                    val error = (e as? KkuApiException)?.toAddError() ?: AddFriendError.Network
                     _uiState.update { state ->
                         state.copy(addDialog = state.addDialog?.copy(isSubmitting = false, error = error))
                     }
@@ -166,6 +169,10 @@ class FriendsViewModel
                 is FriendConfirm.Block ->
                     act(local = removeFriend(confirm.friend.userId)) { repository.blockFriend(confirm.friend.userId) }
             }
+        }
+
+        fun onAddNoticeShown() {
+            _uiState.update { it.copy(addNotice = null) }
         }
 
         fun onActionFailedShown() {
@@ -239,11 +246,12 @@ class FriendsViewModel
                 null
             }
 
-        private fun FriendApiException.toAddError(): AddFriendError =
+        private fun KkuApiException.toAddError(): AddFriendError =
             when (code) {
-                FriendApiException.FRIEND_CODE_NOT_FOUND -> AddFriendError.NotFound
-                FriendApiException.CANNOT_ADD_SELF -> AddFriendError.Self
-                FriendApiException.ALREADY_FRIEND -> AddFriendError.AlreadyFriend
+                FriendErrorCodes.FRIEND_CODE_NOT_FOUND -> AddFriendError.NotFound
+                FriendErrorCodes.CANNOT_ADD_SELF -> AddFriendError.Self
+                FriendErrorCodes.ALREADY_FRIEND -> AddFriendError.AlreadyFriend
+                FriendErrorCodes.FRIEND_REQUEST_EXISTS -> AddFriendError.RequestExists
                 else -> AddFriendError.Network
             }
     }

@@ -28,6 +28,9 @@
     <string name="friends_error_not_found">없는 친구 코드예요</string>
     <string name="friends_error_self">내 친구 코드는 추가할 수 없어요</string>
     <string name="friends_error_already_friend">이미 친구예요</string>
+    <string name="friends_error_request_exists">이미 친구 요청을 보냈어요</string>
+    <string name="friends_add_requested">친구 요청을 보냈어요</string>
+    <string name="friends_add_became_friends">친구가 됐어요</string>
     <string name="friends_error_network">추가하지 못했어요. 잠시 뒤에 다시 해 주세요</string>
     <string name="friends_delete_title">%1$s님을 친구에서 삭제할까요?</string>
     <string name="friends_delete_body">친구 목록에서 사라져요. 친구 코드로 다시 추가할 수 있어요.</string>

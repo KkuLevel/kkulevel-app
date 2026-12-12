@@ -35,12 +35,23 @@
 | 만든 사람 | 약속을 만든 사용자. 수정과 취소를 할 수 있음 | `appointments.creator_id` | |
 | 참여자 | 약속에 들어온 사용자. 만든 사람도 참여자임 | `appointment_participants` | |
 | 초대 코드 | 약속에 입장할 때 넣는 코드. 약속마다 하나 | `appointments.invite_code`, JSON `invite_code` | 약속 초대 코드 |
-| 친구 코드 | 사용자를 친구로 추가할 때 쓰는 코드. 확장 범위이고 초대 코드와 다른 값 | `users.friend_code` | |
 | 입장 | 초대 코드로 약속의 참여자가 되는 일 | `POST /appointments/join` | |
 | 약속 상태 | 약속이 어느 단계인지. `collecting`(입력 받는 중), `resulted`(결과 나옴), `cancelled`(취소), `done`(끝남. MVP에서는 쓰지 않음, 정책서 A-6) | `appointments.status` | |
 | 참여 상태 | 참여자가 약속에 참여하는지. `joined`(참여), `declined`(거절) | `appointment_participants.status` | |
 | 제출 | 참여자가 선택 레벨을 서버에 내는 일 | `appointment_participants.submitted_at` | |
 | 전원 제출 | 참여 중인 참여자가 모두 제출한 상태. 이때 결과를 계산함 | | |
+
+## 친구
+
+확장 범위(09 친구)예요. 규칙은 [정책서 §8](./policy.md#8-친구)에 있어요.
+
+| 용어 | 뜻 | 코드에서 쓰는 이름 | 쓰지 않는 표기 |
+|---|---|---|---|
+| 친구 코드 | 사용자를 친구로 추가할 때 넣는 8자리 코드. 처음 조회할 때 만들어지고 초대 코드와 다른 값 | `users.friend_code`, JSON `friend_code` | |
+| 친구 요청 | 친구 코드로 상대에게 보내는 요청. 상대가 수락해야 친구가 됨 | `friendships.status = pending`, JSON `request_id` | 친구 신청 |
+| 친구 | 요청을 수락해서 서로의 친구 목록에 보이는 사이 | `friendships.status = accepted` | |
+| 함께한 약속 수 | 나와 친구가 둘 다 참여한 약속 수. 취소된 약속은 세지 않음 | JSON `appointment_count` | |
+| 차단 | 친구 관계와 요청을 지우고 상대가 다시 요청하지 못하게 하는 일 | `friendships.status = blocked`, `POST /friends/{user_id}/block` | |
 
 ## 피드백
 

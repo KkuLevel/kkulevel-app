@@ -3,7 +3,7 @@ package com.kkulevel.kkulevel.feature.friends.data
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-/** `GET /friends`의 항목. 서버에 아직 없는 API라 초안 모양이에요 */
+/** `GET /friends`의 항목. 서버 `FriendResponse`와 같아요 */
 @Serializable
 data class Friend(
     @SerialName("user_id") val userId: Long,
@@ -41,3 +41,16 @@ data class FriendCodeResponse(
 data class AddFriendRequest(
     @SerialName("friend_code") val friendCode: String,
 )
+
+/** `POST /friends`의 결과. 상대가 먼저 보낸 요청이 있었으면 바로 친구가 돼서 `accepted`예요 */
+@Serializable
+data class AddFriendResponse(
+    @SerialName("status") val status: String,
+) {
+    val becameFriends: Boolean get() = status == ACCEPTED
+
+    companion object {
+        const val PENDING = "pending"
+        const val ACCEPTED = "accepted"
+    }
+}

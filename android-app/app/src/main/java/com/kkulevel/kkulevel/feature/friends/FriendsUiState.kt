@@ -4,7 +4,16 @@ import com.kkulevel.kkulevel.feature.friends.data.Friend
 import com.kkulevel.kkulevel.feature.friends.data.FriendRequest
 
 /** 친구 추가 창에 보여 줄 오류 */
-enum class AddFriendError { NotFound, Self, AlreadyFriend, Network }
+enum class AddFriendError { NotFound, Self, AlreadyFriend, RequestExists, Network }
+
+/** 친구 추가가 끝난 뒤 스낵바로 알릴 내용 */
+enum class AddFriendNotice {
+    /** 요청을 보냈어요. 상대가 수락하면 목록에 보여요 */
+    Requested,
+
+    /** 상대가 먼저 보낸 요청이 있어서 바로 친구가 됐어요 */
+    BecameFriends,
+}
 
 data class AddFriendDialogState(
     val code: String = "",
@@ -29,6 +38,7 @@ data class FriendsUiState(
     val query: String = "",
     val myFriendCode: String = "",
     val addDialog: AddFriendDialogState? = null,
+    val addNotice: AddFriendNotice? = null,
     val confirm: FriendConfirm? = null,
     val actionFailed: Boolean = false,
     /** 바꾸기는 됐는데 목록을 다시 받지 못했어요 */

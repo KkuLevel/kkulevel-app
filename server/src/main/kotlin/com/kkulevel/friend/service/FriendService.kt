@@ -1,0 +1,159 @@
+package com.kkulevel.friend.service
+
+import com.kkulevel.common.error.ApiException
+import com.kkulevel.common.error.ErrorCode
+import com.kkulevel.friend.domain.FriendCode
+import com.kkulevel.friend.domain.FriendLookupRepository
+import com.kkulevel.friend.domain.Friendship
+import com.kkulevel.friend.domain.FriendshipRepository
+import com.kkulevel.friend.domain.FriendshipStatus
+import com.kkulevel.friend.dto.AddFriendResponse
+import com.kkulevel.friend.dto.FriendRequestResponse
+import com.kkulevel.friend.dto.FriendResponse
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
+import java.time.OffsetDateTime
+
+/**
+ * 친구 요청·수락·거절·삭제·차단 (09). 두 사람 사이의 관계는 `friendships` 행 하나예요.
+ * 차단당한 사람이 친구 코드로 요청하면 없는 코드와 똑같이 답해서 차단 사실이 드러나지 않게 해요.
+ */
+@Service
+@Transactional(readOnly = true)
+class FriendService(
+    private val friendshipRepository: FriendshipRepository,
+    private val lookupRepository: FriendLookupRepository,
+) {
+    /**
+     * 친구 코드로 요청을 보내요. 상대가 나에게 먼저 보낸 요청이 있으면 그 요청을 수락해서 바로 친구가 돼요.
+     */
+    @Transactional
+    fun request(
+        userId: Long,
+        rawCode: String,
+    ): AddFriendResponse {
+        val code = FriendCode.normalize(rawCode)
+        val targetId = lookupRepository.findActiveUserIdByFriendCode(code) ?: throw codeNotFound()
+        if (targetId == userId) throw ApiException(ErrorCode.CANNOT_ADD_SELF)
+
+        val existing =
+            lockOrInsert(userId, targetId, FriendshipStatus.PENDING)
+                ?: return AddFriendResponse(FriendshipStatus.PENDING)
+        return when (existing.status) {
+            FriendshipStatus.BLOCKED -> {
+                throw codeNotFound()
+            }
+
+            FriendshipStatus.ACCEPTED -> {
+                throw ApiException(ErrorCode.ALREADY_FRIEND)
+            }
+
+            FriendshipStatus.PENDING -> {
+                if (existing.userId == userId) throw ApiException(ErrorCode.FRIEND_REQUEST_EXISTS)
+                existing.accept()
+                AddFriendResponse(FriendshipStatus.ACCEPTED)
+            }
+        }
+    }
+
+    /** 친구 목록. 탈퇴한 사람은 빠지고 닉네임 순이에요 */
+    fun getFriends(userId: Long): List<FriendResponse> {
+        val friendIds = friendshipRepository.findAllInvolving(userId, FriendshipStatus.ACCEPTED).map { it.otherThan(userId) }
+        if (friendIds.isEmpty()) return emptyList()
+        val counts = lookupRepository.countSharedAppointments(userId, friendIds).associate { it.id to it.total.toInt() }
+        return lookupRepository
+            .findActiveUsers(friendIds)
+            .map { FriendResponse(it.id, it.nickname.orEmpty(), counts[it.id] ?: 0) }
+            .sortedWith(compareBy<FriendResponse> { it.nickname }.thenBy { it.userId })
+    }
+
+    /** 받은 요청 목록. 최근 요청이 먼저고, 탈퇴한 사람의 요청은 빠져요 */
+    fun getReceivedRequests(userId: Long): List<FriendRequestResponse> {
+        val requests = friendshipRepository.findAllByFriendIdAndStatusOrderByCreatedAtDescIdDesc(userId, FriendshipStatus.PENDING)
+        if (requests.isEmpty()) return emptyList()
+        val users = lookupRepository.findActiveUsers(requests.map { it.userId }).associateBy { it.id }
+        return requests.mapNotNull { request ->
+            users[request.userId]?.let { FriendRequestResponse(request.id, it.id, it.nickname.orEmpty(), request.createdAt) }
+        }
+    }
+
+    /** 받은 사람만 수락할 수 있어요. 아니면 없는 요청처럼 404예요 */
+    @Transactional
+    fun accept(
+        userId: Long,
+        requestId: Long,
+    ) {
+        getReceivedRequest(userId, requestId).accept()
+    }
+
+    @Transactional
+    fun decline(
+        userId: Long,
+        requestId: Long,
+    ) {
+        friendshipRepository.delete(getReceivedRequest(userId, requestId))
+    }
+
+    /** 두 사람 모두의 목록에서 사라져요. 친구 코드로 다시 요청할 수 있어요 */
+    @Transactional
+    fun delete(
+        userId: Long,
+        friendId: Long,
+    ) {
+        val friendship =
+            friendshipRepository.findPairForUpdate(userId, friendId)?.takeIf { it.status == FriendshipStatus.ACCEPTED }
+                ?: throw ApiException(ErrorCode.FRIEND_NOT_FOUND, "user $friendId is not a friend")
+        friendshipRepository.delete(friendship)
+    }
+
+    /**
+     * 친구 관계나 둘 사이의 요청(어느 방향이든)을 없애고 차단해요. 차단당한 사람은 내 코드로 요청할 수 없어요.
+     * 친구도 요청 중도 아니면 404예요. 내가 이미 차단했으면 그대로 두고, 상대가 나를 차단했으면 관계가 없는 것처럼 404예요.
+     * 차단 해제는 아직 없어요.
+     */
+    @Transactional
+    fun block(
+        userId: Long,
+        targetId: Long,
+    ) {
+        if (targetId == userId) throw ApiException(ErrorCode.INVALID_REQUEST, "cannot block yourself")
+        val existing =
+            friendshipRepository.findPairForUpdate(userId, targetId)
+                ?: throw ApiException(ErrorCode.FRIEND_NOT_FOUND, "no friendship or request with user $targetId")
+        when {
+            existing.status != FriendshipStatus.BLOCKED -> existing.blockBy(userId, OffsetDateTime.now())
+            existing.userId != userId -> throw ApiException(ErrorCode.FRIEND_NOT_FOUND, "no friendship or request with user $targetId")
+        }
+    }
+
+    private fun getReceivedRequest(
+        userId: Long,
+        requestId: Long,
+    ): Friendship =
+        friendshipRepository
+            .findByIdForUpdate(requestId)
+            ?.takeIf { it.friendId == userId && it.status == FriendshipStatus.PENDING }
+            ?: throw ApiException(ErrorCode.FRIEND_REQUEST_NOT_FOUND, "friend request $requestId not found")
+
+    /**
+     * 두 사람 사이의 행을 잠가서 돌려줘요. 행이 없으면 [status]로 새로 넣고 null을 돌려줘요.
+     * 동시에 다른 요청이 먼저 넣었으면 그 행을 다시 읽어요.
+     */
+    private fun lockOrInsert(
+        userId: Long,
+        targetId: Long,
+        status: FriendshipStatus,
+    ): Friendship? {
+        repeat(ATTEMPTS) {
+            friendshipRepository.findPairForUpdate(userId, targetId)?.let { return it }
+            if (friendshipRepository.insertIfAbsent(userId, targetId, status.value, OffsetDateTime.now()) == 1) return null
+        }
+        throw IllegalStateException("friendship between $userId and $targetId keeps changing")
+    }
+
+    private fun codeNotFound() = ApiException(ErrorCode.FRIEND_CODE_NOT_FOUND)
+
+    private companion object {
+        const val ATTEMPTS = 3
+    }
+}

@@ -23,6 +23,8 @@ erDiagram
     users ||--o{ notifications : "받는다"
     appointments ||--o{ notifications : "알림이 생긴다"
     users ||--o| notification_settings : "설정한다"
+    users ||--o{ friendships : "요청하거나 차단한다"
+    users ||--o{ friendships : "요청받거나 차단당한다"
 
     users {
         bigint id PK
@@ -122,6 +124,14 @@ erDiagram
         timestamptz created_at
     }
 
+    friendships {
+        bigint id PK
+        bigint user_id FK "요청한 사람, 차단이면 차단한 사람"
+        bigint friend_id FK "받은 사람, 차단이면 차단당한 사람"
+        text status "pending, accepted, blocked"
+        timestamptz created_at
+    }
+
     notification_settings {
         bigint user_id PK, FK
         boolean submitted
@@ -134,7 +144,7 @@ erDiagram
 - 컬럼 타입은 PLAN §6에 없어서 다이어그램을 그리려고 넣은 값이에요. 실제 타입은 스키마 마이그레이션(V2부터)에서 정해요. 시각은 `timestamptz`, 레벨과 점수는 1~5 `CHECK`를 거는 것만 [서버 컨벤션 §6](../server/docs/conventions.md)에 정해져 있어요.
 - `level_labels`는 선으로 잇지 않았어요. `reference_outfits.level`, `selected_level`, `result_level`, `level_photos.level`이 모두 같은 1~5 값이라, 화면에서 레벨 숫자로 문구를 찾아 써요.
 - `notification_settings`는 확장 범위(12 설정)예요. 푸시 종류(`submitted`, `result`, `feedback_request`)마다 켜기·끄기 컬럼이 하나씩 있고, 처음 바꿀 때 줄이 생겨요. 줄이 없으면 모두 켠 것으로 봐요 (V16, #274). 끈 종류도 `notifications`에는 기록해요.
-- 확장 범위인 `friendships`(user_id, friend_id, status, created_at)는 친구 기능을 만들 때 추가해요.
+- `friendships`는 확장 범위(09 친구)예요 (V15, #273). 두 사람 사이의 관계는 방향과 관계없이 행 하나예요. 요청을 수락하면 `pending`이 `accepted`로 바뀌고, 거절·삭제하면 행을 지워요. 차단하면 그 행을 차단한 사람이 `user_id`인 `blocked` 행으로 바꿔요. 차단을 따로 테이블로 두지 않은 건 한 사이에 상태가 하나뿐이고, 동시에 서로 요청해도 UQ 하나로 한 행만 남기기 위해서예요.
 
 ## 관계
 
@@ -153,6 +163,7 @@ erDiagram
 | `users` → `notifications` | `user_id` | 1 : 0..N | 받은 알림 |
 | `appointments` → `notifications` | `appointment_id` | 1 : 0..N | 약속에서 생긴 알림 |
 | `users` → `notification_settings` | `user_id` | 1 : 0..1 | 확장. 설정을 바꾼 적이 있는 사용자만 있어요 |
+| `users` → `friendships` | `user_id`, `friend_id` | 1 : 0..N | 확장. 요청한(차단한) 사람과 받은(차단당한) 사람 |
 
 다른 기능의 테이블을 가리키는 컬럼은 엔티티에서 연관 관계를 맺지 않고 id 값(`userId: Long`)만 가져요 ([서버 컨벤션 §6](../server/docs/conventions.md)).
 
@@ -172,6 +183,7 @@ erDiagram
 | `device_tokens` | | token | 토큰 하나는 사용자 한 명에게만 등록 |
 | `notifications` | id | | |
 | `notification_settings` | user_id | | 사용자마다 설정 하나 |
+| `friendships` | id | (LEAST(user_id, friend_id), GREATEST(user_id, friend_id)) | 두 사람 사이의 관계는 방향과 관계없이 하나 |
 
 PK 칸이 빈 테이블은 PLAN §6에 PK가 적혀 있지 않은 테이블이에요. `id`를 따로 둘지 UQ 컬럼을 PK로 쓸지는 스키마 마이그레이션에서 정하고, 정하면 PLAN §6과 이 표에 적어요.
 
@@ -181,19 +193,21 @@ PK 칸이 빈 테이블은 PLAN §6에 PK가 적혀 있지 않은 테이블이�
 
 | 테이블 | 쓰기 담당 기능 | 담당 | 읽는 기능 |
 |---|---|---|---|
-| `users` | auth | 김준엽 | 전체 (id만 참조) |
+| `users` | auth (`friend_code`만 friend) | 김준엽 | 전체 (id만 참조), friend (친구 코드·닉네임·탈퇴 여부) |
 | `reference_outfits` | onboarding (시드 데이터) | 김준엽, 시드는 이종원 | onboarding |
 | `onboarding_ratings` | onboarding | 김준엽 | onboarding |
 | `level_labels` | onboarding (시드 데이터) | 김준엽, 시드는 이종원 | onboarding |
 | `user_scales` | scale | 이종원 | scale |
 | `appointments` | appointment | 최서준 | appointment, feedback |
-| `appointment_participants` | appointment | 최서준 | appointment |
+| `appointment_participants` | appointment | 최서준 | appointment, friend (함께한 약속 수) |
 | `appointment_feedbacks` | feedback | 손의권 | feedback |
 | `level_photos` | photo | 손의권 | photo |
 | `device_tokens` | notify | 손의권 | notify |
 | `notifications` | notify | 손의권 | notify |
 | `notification_settings` | notify | 손의권 | notify |
+| `friendships` | friend | 이종원 | friend |
 
 - 시드 데이터(`reference_outfits`, `level_labels`)는 실행 중에 쓰지 않고 마이그레이션으로 넣어요.
 - scale은 `appointments`와 `appointment_participants`에 쓰지 않아요. 공통 레벨과 결과 레벨을 계산해서 돌려주고, 저장은 appointment가 해요 ([`internal-api.md`](./internal-api.md) §2).
 - feedback이 약속을 읽는 방법은 Issue #20에서 정하는 중이에요.
+- friend는 auth·appointment의 Service를 바꾸지 않으려고 `users`, `appointments`, `appointment_participants`를 SQL로 읽어요 (`FriendLookupRepository`, [`internal-api.md`](./internal-api.md) §8). `users`에는 비어 있는 `friend_code`를 처음 한 번 채우는 것만 써요.

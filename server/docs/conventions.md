@@ -124,6 +124,7 @@ appointment/
 | `feedback` | 약속 후 피드백 | `appointment_feedbacks` | 손의권 |
 | `photo` | 레벨별 사진 | `level_photos` | 손의권 |
 | `notify` | 푸시 토큰, 알림 발송·기록 | `device_tokens`, `notifications`, `notification_settings` | 손의권 |
+| `friend` | 친구 코드, 친구 요청·수락·삭제·차단 (확장) | `friendships`, `users.friend_code` | 이종원 |
 
 규칙:
 
@@ -247,7 +248,7 @@ PLAN §5의 공통 규칙을 서버에서는 이렇게 지켜요. 앱의 `ApiCli
 
 경로:
 
-- PLAN §5의 경로를 그대로 써요: `/auth`, `/users`, `/onboarding`, `/appointments`, `/scale`, `/photos`, `/feedback`, `/devices`, `/notifications`. `/api` 같은 prefix는 붙이지 않아요.
+- PLAN §5의 경로를 그대로 써요: `/auth`, `/users`, `/onboarding`, `/appointments`, `/scale`, `/photos`, `/feedback`, `/devices`, `/notifications`, `/friends`. `/api` 같은 prefix는 붙이지 않아요.
 - 자원은 복수 명사, 단어 사이는 하이픈으로 써요. 예: `/appointments/{id}/participants`
 - 로그인한 사용자 자신은 `/users/me`처럼 `me`로 표현해요. 경로에 `user_id`를 받지 않아요.
 
@@ -441,6 +442,6 @@ class LevelPhoto(
 - `!!`는 쓰지 않아요. 값이 없을 수 있으면 `?:`로 예외를 던져요.
 - 로그는 SLF4J를 쓰고 `println`은 쓰지 않아요. 토큰, 비밀번호, 이메일은 로그에 남기지 않아요.
 - 브랜치, 커밋 메시지, 리뷰 규칙은 루트 README의 협업 규칙을 따라요 (#5에서 정하는 중이에요).
-- 브랜치·커밋·Issue의 **영역 이름**은 기능 패키지 이름을 써요: `auth`, `onboarding`, `appointment`, `scale`, `feedback`, `photo`, `notify`. `common/`, 뼈대, 빌드 설정, 여러 패키지에 걸친 작업은 `server`를 써요.
+- 브랜치·커밋·Issue의 **영역 이름**은 기능 패키지 이름을 써요: `auth`, `onboarding`, `appointment`, `scale`, `feedback`, `photo`, `notify`, `friend`. `common/`, 뼈대, 빌드 설정, 여러 패키지에 걸친 작업은 `server`를 써요.
   - 예: `feat(scale): 최소제곱 회귀 추가 (#12)`, `fix(photo): 4번째 업로드에 409 반환 (#21)`, `chore(server): ktlint 설정 추가 (#9)`
 - PR을 올리기 전에 `./gradlew check`가 통과해야 해요.

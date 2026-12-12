@@ -10,7 +10,7 @@ import java.time.LocalTime
 import java.time.OffsetDateTime
 import java.time.ZoneId
 
-// 03, 04, 04-B, 05, 05-B, 06, 10이 같이 쓰는 약속 문구예요. Flutter app/lib/features/appointment/widgets/appointment_texts.dart를 옮겼어요.
+// 03, 04, 04-B, 05, 05-B, 06, 10이 같이 쓰는 약속 문구예요. Flutter 앱(커밋 282b39c)의 약속 문구를 옮겼어요.
 
 /** 약속 API 오류를 보여 줄 문구로 바꿔요. 서버의 message는 보여 주지 않아요. */
 internal fun appointmentErrorText(failure: Exception): String = appointmentErrorText(errorCode(failure))

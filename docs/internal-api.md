@@ -306,6 +306,23 @@ fun findNicknames(userIds: Collection<Long>): Map<Long, String>
 
 ---
 
+## 8. 친구 기능의 다른 테이블 읽기 · friend → auth/appointment 테이블
+
+#273에서 친구 API를 만들며 auth·appointment의 Service를 바꾸지 않으려고, 필요한 값만 SQL로 읽어요 (`friend/domain/FriendLookupRepository.kt`). Service 호출이 아니라서 위 "한눈에 보기" 표에는 없어요. auth·appointment에 같은 일을 하는 공개 메서드가 생기면 그 호출로 바꿔요.
+
+| 테이블 | 하는 일 | 쓰는 곳 |
+|---|---|---|
+| `users` | `friend_code`가 비어 있으면 한 번 채워요 (`UPDATE ... WHERE friend_code IS NULL`). 다른 컬럼은 쓰지 않아요 | `GET /users/me/friend-code` |
+| `users` | 친구 코드로 탈퇴하지 않은 사용자를 찾고, id로 닉네임과 탈퇴 여부를 읽어요 | 요청, 목록, 차단 |
+| `appointments`, `appointment_participants` | 두 사람이 모두 `joined`이고 `cancelled`가 아닌 약속 수를 세요 | `GET /friends`의 `appointment_count` |
+
+- `users.friend_code`의 UQ(V12)가 겹치는 코드를 막아요. 겹치면 그 시도만 롤백하고 새 코드로 다시 해요. 사용자 행이 없으면 다시 하지 않고 바로 실패해요.
+- auth의 `User` 엔티티에는 `friend_code`를 매핑하지 않아요. 매핑하려면 `@Column(updatable = false)`로 둬요. 그러지 않으면 사용자 행 전체를 UPDATE할 때 friend가 채운 코드가 null로 덮일 수 있어요.
+- `appointment_count`는 두 사람이 모두 `joined`이고 `cancelled`가 아닌 약속 수예요 (정책서 F-7).
+- 탈퇴한 사용자는 친구 목록·받은 요청에서 빠져요. `UserService.findNicknames`는 탈퇴한 사람도 돌려줘서(§7) 쓰지 않았어요.
+
+---
+
 ## 변경 이력
 
 | 날짜 | 변경 | 작성 |
@@ -318,3 +335,4 @@ fun findNicknames(userIds: Collection<Long>): Map<Long, String>
 | 2026-12-01 | #17 확정 반영: SCALE_REQUIRED 차단이 정책서 C-9~C-11로 확정됐다고 표시 | 최서준 |
 | 2026-12-01 | §7 `UserService.findNicknames` 구현: 닉네임 없는 사용자는 빠지고 탈퇴한 사용자는 들어감 | 김준엽 |
 | 2026-12-10 | §5 `other_nicknames`, §7 참여자 목록 닉네임 연결 (#162) | 최서준 |
+| 2026-12-12 | §8 friend가 `users`·약속 테이블을 SQL로 읽는 범위 (#273) | 이종원 |

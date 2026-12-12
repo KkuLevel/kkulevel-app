@@ -72,7 +72,8 @@ Android 앱 ──HTTPS/JSON──▶ Spring Boot 앱 (server/, 기능 패키지
                               ├─ auth, onboarding        (김준엽)  /auth, /users, /onboarding
                               ├─ appointment             (최서준)  /appointments
                               ├─ scale                   (이종원)  /scale, 계산 로직
-                              └─ feedback, photo, notify (손의권)  /photos, /feedback, /devices, /notifications
+                              ├─ feedback, photo, notify (손의권)  /photos, /feedback, /devices, /notifications
+                              └─ friend                  (이종원)  /friends (확장)
                            PostgreSQL (1개)              사진 볼륨
                            FCM ◀── notify
 ```
@@ -133,7 +134,11 @@ Android 앱 ──HTTPS/JSON──▶ Spring Boot 앱 (server/, 기능 패키지
 | `notifications` | id PK, user_id, type(`submitted`/`result`/`feedback_request`), appointment_id, title, body, read_at, created_at | 11 화면은 확장이지만 발송 기록용으로 MVP에서도 저장. `title`, `body`는 보낸 푸시 문구 그대로 (#19). 초대(`invite`)는 확장이라 아직 없음 |
 | `notification_settings` | user_id PK, submitted, result, feedback_request, updated_at | 확장 (12 설정). 줄이 없으면 모두 켬. 끈 종류도 `notifications`에는 기록하고 푸시만 보내지 않음 (#274) |
 
-확장 범위 테이블인 `friendships`(user_id, friend_id, status, created_at)는 친구 기능을 만들 때 추가해요.
+**친구** · 소유: friend (확장)
+
+| 테이블 | 컬럼 | 비고 |
+|---|---|---|
+| `friendships` | id PK, user_id, friend_id, status(`pending`/`accepted`/`blocked`), created_at | 두 사람 사이에 행 하나 (UQ(LEAST, GREATEST)). `user_id`는 요청한(차단한) 사람. #273 |
 
 ## 7. 알고리즘 (현재안, 이종원 확정 예정)
 

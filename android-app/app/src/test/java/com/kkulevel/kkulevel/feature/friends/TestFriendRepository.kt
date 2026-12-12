@@ -1,6 +1,7 @@
 package com.kkulevel.kkulevel.feature.friends
 
 import com.kkulevel.kkulevel.feature.friends.data.AddFriendRequest
+import com.kkulevel.kkulevel.feature.friends.data.AddFriendResponse
 import com.kkulevel.kkulevel.feature.friends.data.FakeFriendRepository
 import com.kkulevel.kkulevel.feature.friends.data.FriendRepository
 import com.kkulevel.kkulevel.feature.friends.data.FriendRequestsResponse
@@ -31,11 +32,11 @@ class TestFriendRepository(
         return delegate.getRequests()
     }
 
-    override suspend fun addFriend(request: AddFriendRequest) {
+    override suspend fun addFriend(request: AddFriendRequest): AddFriendResponse {
         addCalls++
         gate?.await()
         if (failAdd) throw IOException("add")
-        delegate.addFriend(request)
+        return delegate.addFriend(request)
     }
 
     override suspend fun acceptRequest(requestId: Long) {

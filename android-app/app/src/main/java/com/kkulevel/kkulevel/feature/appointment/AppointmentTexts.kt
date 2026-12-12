@@ -1,6 +1,7 @@
 package com.kkulevel.kkulevel.feature.appointment
 
 import com.kkulevel.kkulevel.core.designsystem.KKU_NETWORK_ERROR
+import com.kkulevel.kkulevel.data.model.AppointmentStatus
 import com.kkulevel.kkulevel.feature.errorCode
 import java.time.LocalDate
 import java.time.LocalTime
@@ -56,4 +57,12 @@ internal fun appointmentSchedule(
 ): String {
     val time = "${appointmentDate(startsAt, zone)} ${appointmentTime(startsAt, zone)}"
     return if (place.isNullOrBlank()) time else "$time · $place"
+}
+
+/** 참여할 수 없는 약속의 안내. 입력을 받는 중이면 null이에요. */
+internal fun closedNotice(status: AppointmentStatus): String? = when (status) {
+    AppointmentStatus.COLLECTING -> null
+    AppointmentStatus.RESULTED -> "결과가 나온 약속이에요"
+    AppointmentStatus.CANCELLED -> "취소된 약속이에요"
+    AppointmentStatus.DONE -> "끝난 약속이에요"
 }

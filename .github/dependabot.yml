@@ -1,0 +1,82 @@
+# 의존성 업데이트 PR을 매주 월요일에 올려요 (기본 브랜치 dev 대상).
+# 메이저 버전 업은 올리지 않아요 (#173). DB 데이터 형식, JDK, 툴체인처럼 다른 설정과 같이 바꿔야 해서, 필요하면 이슈로 따로 진행해요.
+# 보안 업데이트(취약점 알림)는 레포 설정 > Code security에서 Dependabot alerts·security updates를 켜야 와요.
+version: 2
+updates:
+  - package-ecosystem: gradle
+    directory: /server
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Asia/Seoul
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    open-pull-requests-limit: 5
+    labels: [dependencies, server]
+    commit-message:
+      prefix: chore(server)
+    groups:
+      # 작은 업데이트는 PR 하나로 묶어요 (리뷰 부담 줄이기)
+      server-minor-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: gradle
+    directory: /android-app
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Asia/Seoul
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    open-pull-requests-limit: 5
+    labels: [dependencies, app]
+    commit-message:
+      prefix: chore(app)
+    groups:
+      android-app-minor-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Asia/Seoul
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    labels: [dependencies, ci]
+    commit-message:
+      prefix: ci
+    groups:
+      actions:
+        patterns: ["*"]
+
+  # 베이스 이미지(Dockerfile)와 Compose 이미지의 digest 갱신
+  - package-ecosystem: docker
+    directory: /server
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Asia/Seoul
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    labels: [dependencies, infra]
+    commit-message:
+      prefix: chore(infra)
+
+  - package-ecosystem: docker-compose
+    directory: /infra
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Asia/Seoul
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    labels: [dependencies, infra]
+    commit-message:
+      prefix: chore(infra)

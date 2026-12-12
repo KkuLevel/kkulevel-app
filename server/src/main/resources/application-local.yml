@@ -1,0 +1,9 @@
+# 내 PC에서 ./gradlew bootRun으로 띄울 때 쓰는 프로필이에요 (기본 프로필).
+# server/.env가 있으면 거기서 환경 변수를 읽어요. 셸에서 export한 값이 있으면 그 값이 먼저예요.
+spring:
+  config:
+    import: optional:file:.env[.properties]
+
+logging:
+  level:
+    com.kkulevel: debug

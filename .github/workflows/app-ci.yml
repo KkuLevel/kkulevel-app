@@ -1,30 +1,36 @@
 name: App CI
 
+# android-app/ 폴더나 이 워크플로 파일이 바뀔 때만 돌려요.
 on:
   pull_request:
     paths:
-      - "app/**"
+      - "android-app/**"
       - ".github/workflows/app-ci.yml"
   push:
-    branches: [main]
+    branches: [main, dev]
     paths:
-      - "app/**"
+      - "android-app/**"
       - ".github/workflows/app-ci.yml"
 
+permissions:
+  contents: read
+
 jobs:
-  analyze-and-test:
+  android-lint-test-build:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     defaults:
       run:
-        working-directory: app
+        working-directory: android-app
     steps:
-      - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          channel: stable
-          # 로컬과 같은 버전으로 고정해요. 올릴 때는 docs/flutter-conventions.md도 같이 고쳐요.
-          flutter-version: 3.50.0
-          cache: true
-      - run: flutter pub get
-      - run: flutter analyze
-      - run: flutter test
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          # android-app/app/build.gradle.kts의 toolchain과 같은 버전이에요
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
+      # local.properties 없이 빌드해요. SDK는 러너의 ANDROID_HOME을, 소셜 로그인 키는 비운 채로 써요
+      - run: ./gradlew lint testDebugUnitTest assembleDebug

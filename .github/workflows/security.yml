@@ -1,0 +1,103 @@
+name: Security
+
+# PR마다 비밀값·취약한 의존성·위험한 코드·설정을 검사해요. High·Critical이 나오면 실패해요.
+# 도구는 digest로 고정한 공식 Docker 이미지로 돌려요 (서드파티 action 없이, gitleaks-action의 조직용 라이선스 문제도 피해요).
+# Actions 무료 분량(월 2,000분)을 아끼려고 검사를 job 하나에 모았어요. 앞 검사가 실패해도 뒤 검사는 계속 돌아요.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  # deploy.yml에서 배포 전에 불러요
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  GITLEAKS_IMAGE: ghcr.io/gitleaks/gitleaks:v8.30.0@sha256:691af3c7c5a48b16f187ce3446d5f194838f91238f27270ed36eef6359a574d9
+  OSV_IMAGE: ghcr.io/google/osv-scanner:v2.3.0@sha256:6421cdd773a54fad5fd991895b4f3840beba55a2f30a8182185919e13979a2c8
+  SEMGREP_IMAGE: semgrep/semgrep:1.140.0@sha256:4372a1de903521f9f10f877b6caf15d150d17e1ca592582682c8d02b77cbd4f6
+  ACTIONLINT_IMAGE: rhysd/actionlint:1.7.8@sha256:96d4a8c87dbbfb3bdd324f8fdc285fc3df5261e2decc619a4dd7e8ee52bbfd46
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # gitleaks가 커밋 기록 전체를 봐요
+          fetch-depth: 0
+          persist-credentials: false
+
+      # 컨테이너를 러너 계정으로 돌려서 체크아웃 폴더 소유자 문제(git safe.directory)를 피해요
+      - name: Prepare
+        run: echo "RUN_AS=$(id -u):$(id -g)" >> "$GITHUB_ENV"
+
+      - name: gitleaks (비밀값)
+        if: ${{ !cancelled() }}
+        run: |
+          set +e -o pipefail
+          {
+            echo "### gitleaks"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          docker run --rm --user "$RUN_AS" -v "$PWD:/repo" -w /repo "$GITLEAKS_IMAGE" \
+            git --redact --no-banner --no-color -v --config .gitleaks.toml . 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+          status=$?
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          exit $status
+
+      - name: osv-scanner (의존성 취약점)
+        if: ${{ !cancelled() }}
+        run: |
+          lockfiles=(--lockfile /repo/server/gradle.lockfile --lockfile /repo/android-app/app/gradle.lockfile)
+          echo "### osv-scanner" >> "$GITHUB_STEP_SUMMARY"
+          docker run --rm --user "$RUN_AS" -v "$PWD:/repo:ro" "$OSV_IMAGE" \
+            scan source --format markdown "${lockfiles[@]}" >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+          # osv-scanner는 심각도와 상관없이 취약점이 하나라도 있으면 실패해요. 여기서는 CVSS 7.0 이상(High·Critical)만 실패로 봐요
+          docker run --rm --user "$RUN_AS" -v "$PWD:/repo:ro" "$OSV_IMAGE" \
+            scan source --format json "${lockfiles[@]}" 2>/dev/null > osv.json || true
+          max=$(jq '[.results[]?.packages[]?.groups[]?.max_severity | select(. != null and . != "") | tonumber] | max // 0' osv.json)
+          echo "가장 높은 CVSS: $max"
+          if jq -e --argjson m "$max" -n '$m >= 7' > /dev/null; then
+            echo "::error::High·Critical 취약점이 있는 의존성이 있어요 (CVSS $max). job summary를 확인해 주세요"
+            exit 1
+          fi
+
+      - name: Semgrep (Kotlin 코드)
+        if: ${{ !cancelled() }}
+        run: |
+          set +e -o pipefail
+          {
+            echo "### Semgrep"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          # ERROR 등급(High에 해당)만 실패로 봐요
+          docker run --rm --user "$RUN_AS" -e HOME=/tmp -v "$PWD/server:/src:ro" -w /src "$SEMGREP_IMAGE" \
+            semgrep scan --config p/kotlin --config p/secrets --metrics off --severity ERROR --error src/main 2>&1 \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+          status=$?
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          exit $status
+
+      # Trivy 버전은 .github/actions/trivy/action.yml에서 정해요
+      - name: Trivy config (Dockerfile 등 설정)
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/trivy
+        with:
+          scan-type: config
+          target: .
+
+      - name: actionlint (워크플로)
+        if: ${{ !cancelled() }}
+        run: |
+          set +e -o pipefail
+          {
+            echo "### actionlint"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          docker run --rm --user "$RUN_AS" -v "$PWD:/repo:ro" -w /repo "$ACTIONLINT_IMAGE" -color=false 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+          status=$?
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          exit $status

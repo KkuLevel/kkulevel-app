@@ -1,0 +1,143 @@
+# VM 배포용 Compose (/opt/kkulevel/infra). 실행: docker compose up -d
+# - 밖으로 여는 포트는 proxy의 80(→ 443 리다이렉트)과 443뿐이에요. app·postgres 포트는 열지 않아요.
+# - 비밀값은 /opt/kkulevel/secrets/의 파일로 받아요 (compose secrets). 레포와 이미지에는 들어가지 않아요.
+# - 공개해도 되는 값(PUBLIC_IP, 소셜 로그인 client id)은 같은 폴더의 .env에 둬요 (infra/env.example 참고).
+name: kkulevel
+
+services:
+  proxy:
+    image: caddy:2.10-alpine@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      PUBLIC_IP: ${PUBLIC_IP:?infra/.env에 PUBLIC_IP를 넣어 주세요}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks: [edge]
+    depends_on: [app]
+    read_only: true
+    tmpfs: ["/tmp"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    mem_limit: 256m
+
+  app:
+    # VM에서 빌드하지 않아요. Actions가 Artifact Registry에 올리고 스캔한 이미지를 digest로 받아요.
+    # APP_IMAGE(이미지@sha256:...)는 배포가 .env에 써요 (README "배포")
+    image: ${APP_IMAGE:?infra/.env에 APP_IMAGE가 없어요. 배포(deploy.yml)가 써 넣어요}
+    restart: unless-stopped
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      DB_URL: jdbc:postgresql://postgres:5432/kkulevel
+      DB_USERNAME: kkulevel_app
+      # DB_PASSWORD는 secrets의 /run/secrets/DB_PASSWORD 파일로 받아요 (application-prod.yml의 configtree)
+      # FCM 키가 아직 없으면 .env에서 없는 경로로 바꿔요. 앱이 키 파일을 못 찾으면 푸시를 로그로만 남겨요 (infra/README.md)
+      FCM_CREDENTIALS_PATH: ${FCM_CREDENTIALS_PATH:-/run/secrets/fcm-service-account.json}
+      PHOTO_DIR: /data/photos
+      KAKAO_CLIENT_IDS: ${KAKAO_CLIENT_IDS:-}
+      GOOGLE_CLIENT_IDS: ${GOOGLE_CLIENT_IDS:-}
+    secrets:
+      - source: db_app_password
+        target: DB_PASSWORD
+      - source: fcm_credentials
+        target: fcm-service-account.json
+    volumes:
+      - photos:/data/photos
+    networks: [edge, data]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    read_only: true
+    tmpfs: ["/tmp"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    mem_limit: 1g
+
+  postgres:
+    image: postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
+    restart: unless-stopped
+    environment:
+      # 관리자 계정(postgres)은 초기화와 백업에만 써요. 앱은 init 스크립트가 만드는 kkulevel_app 계정으로 붙어요
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+      TZ: Asia/Seoul
+    secrets:
+      - postgres_password
+      - db_app_password
+    volumes:
+      - pgdata:/var/lib/postgresql
+      # 빈 볼륨으로 처음 뜰 때 한 번만 실행돼요
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    # DataGrip 같은 DB 도구가 SSH 터널로 붙을 수 있게 VM 안(127.0.0.1)에만 열어요 (README "DB 도구로 보기").
+    # VPC 방화벽이 5432를 막고 있어서 VM 밖에서는 닿지 않아요
+    ports:
+      - "127.0.0.1:5432:5432"
+    networks: [data, db-admin]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d kkulevel"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+
+  # 매일 DB 백업 (postgres/backup.sh). VM의 /opt/kkulevel/backups에 7일치를 남겨요 (README "DB 백업").
+  # 볼륨이 아니라 VM 폴더에 두어서, 실수로 `docker compose down -v`를 해도 백업은 남아요.
+  db-backup:
+    image: postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
+    restart: unless-stopped
+    # postgres 이미지의 postgres 사용자(uid 70)로 돌아요. 백업 폴더 주인도 70이에요
+    user: "70:70"
+    entrypoint: ["sh", "/backup.sh"]
+    environment:
+      PGHOST: postgres
+      PGDATABASE: kkulevel
+      PGUSER: kkulevel_app
+      TZ: Asia/Seoul
+    secrets:
+      - db_app_password
+    volumes:
+      - ./postgres/backup.sh:/backup.sh:ro
+      - /opt/kkulevel/backups:/backups
+    networks: [data]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      # 25시간 안에 만든 백업이 없으면 unhealthy예요 (docker compose ps). 배포는 기다리지 않아요
+      test: ["CMD-SHELL", "find /backups -name 'kkulevel-*.dump' -mmin -1500 | grep -q ."]
+      interval: 10m
+      timeout: 10s
+      start_period: 10m
+    read_only: true
+    tmpfs: ["/tmp"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    mem_limit: 256m
+
+networks:
+  # proxy ↔ app. app은 FCM·카카오·구글 JWKS를 부르려고 바깥으로 나가야 해서 internal이 아니에요
+  edge: {}
+  # app ↔ postgres. 바깥과 통하지 않아요
+  data:
+    internal: true
+  # VM(127.0.0.1) ↔ postgres. internal 네트워크에만 붙은 컨테이너는 포트를 열 수 없어서 postgres에만 따로 붙여요
+  db-admin: {}
+
+volumes:
+  pgdata:
+  photos:
+  caddy-data:
+  caddy-config:
+
+secrets:
+  postgres_password:
+    file: /opt/kkulevel/secrets/postgres_password
+  db_app_password:
+    file: /opt/kkulevel/secrets/db_app_password
+  fcm_credentials:
+    file: /opt/kkulevel/secrets/fcm-service-account.json

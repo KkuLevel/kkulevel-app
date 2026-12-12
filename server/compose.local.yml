@@ -1,0 +1,25 @@
+# 로컬 개발용 PostgreSQL이에요. 앱은 ./gradlew bootRun으로 따로 띄워요.
+# 실행: docker compose -f compose.local.yml up -d (server/.env의 DB_USERNAME, DB_PASSWORD를 써요)
+# VM 배포용 Compose 파일은 따로 있어요 (#10).
+name: kkulevel-local
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: kkulevel
+      POSTGRES_USER: ${DB_USERNAME:?server/.env에 DB_USERNAME을 넣어 주세요}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?server/.env에 DB_PASSWORD를 넣어 주세요}
+      TZ: Asia/Seoul
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  postgres-data:

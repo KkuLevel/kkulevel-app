@@ -84,13 +84,12 @@ release도 지금은 debug 키로 서명해요. 배포용 서명 키는 나중�
 | 폴더 | 내용 |
 |---|---|
 | `KkuLevelApplication.kt`, `MainActivity.kt` | 앱 시작점 (Hilt) |
-| `core/network/` | Retrofit, OkHttp 설정 (#190) |
-| `core/designsystem/` | 테마, 디자인 토큰 (#188), 공통 컴포넌트 (#192, #194) |
-| `navigation/` | 화면 경로와 NavHost (#189) |
-| `data/` | 저장소와 가짜 데이터 (#191) |
+| `core/network/`, `core/session/` | Retrofit·OkHttp 설정, 로그인 세션 |
+| `core/designsystem/` | 테마, 디자인 토큰, 공통 컴포넌트 |
+| `navigation/` | 화면 경로, 탭바, NavHost |
+| `data/` | 저장소, 서버 구현과 가짜 데이터 |
+| `push/` | FCM 푸시 받기와 알림을 누르면 화면 이동 |
 | `feature/<화면>/` | 화면 하나. 그 화면의 Issue가 맡아요 |
-
-빈 폴더에는 누가 어느 Issue에서 채우는지 적은 `README.md`가 있어요.
 
 새 화면은 `feature/sample/`을 복사해서 시작해요. 규칙은 [`docs/conventions.md`](docs/conventions.md)에 있어요.
 

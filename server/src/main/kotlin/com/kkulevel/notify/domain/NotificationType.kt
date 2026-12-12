@@ -5,7 +5,7 @@ import jakarta.persistence.Converter
 
 /**
  * DB와 푸시 `data.type`에는 소문자(`submitted` 등)로 나가요.
- * [screen]은 앱이 푸시를 탭했을 때 이동할 화면이에요 (`app/lib/core/push/push_routes.dart`와 같은 값).
+ * [screen]은 앱이 푸시를 탭했을 때 이동할 화면이에요 (Android 앱 `push/KkuPush.kt`의 `pushDestination`과 같은 값).
  */
 enum class NotificationType(
     val value: String,

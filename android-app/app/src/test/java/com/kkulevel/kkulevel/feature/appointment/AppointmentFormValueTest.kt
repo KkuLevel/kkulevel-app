@@ -47,6 +47,17 @@ class AppointmentFormValueTest {
     }
 
     @Test
+    fun `경계에 걸린 이모지는 반쪽만 남기지 않고 통째로 뺀다`() {
+        // "😀"는 UTF-16 두 단위라 49자 뒤에 오면 50번째 칸에 앞 절반만 걸려요
+        val title = filled.withTitle("가".repeat(49) + "😀").title
+        assertEquals("가".repeat(49), title)
+        assertFalse(title.last().isHighSurrogate())
+        // 끝까지 들어가면 그대로 둬요
+        assertEquals("가".repeat(48) + "😀", filled.withTitle("가".repeat(48) + "😀" + "나").title)
+        assertEquals("나".repeat(99), filled.withPlace("나".repeat(99) + "😀").place)
+    }
+
+    @Test
     fun `10에서 고칠 때는 원래 시각을 기기 시간대로 바꿔 채운다`() {
         val value = AppointmentFormValue.of("을지로 저녁", OffsetDateTime.parse("2026-12-10T10:00:30Z"), null, Seoul)
 

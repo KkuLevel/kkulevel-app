@@ -71,6 +71,7 @@ class ResultViewModel @Inject constructor(
 
     private var appointmentId: Long? = null
     private var loadJob: Job? = null
+    private var photoJob: Job? = null
     private var outfitsRequested = false
 
     init {
@@ -84,11 +85,17 @@ class ResultViewModel @Inject constructor(
 
     /**
      * 화면이 보일 때마다 불러요. 결과는 나온 뒤에 바뀌지 않아서(A-7) 한 번 받으면 다시 부르지 않아요.
+     * 사진만 받지 못했으면 다시 보일 때 사진을 다시 받아요.
      * 들어올 때는 약속부터 다시 받아요. 홈·05-B·푸시 어디서 들어와도 결과가 나왔는지 맞추려고요.
      */
     fun load(id: Long) {
         appointmentId = id
-        if (state.value.result != null || loadJob?.isActive == true) return
+        val current = state.value
+        if (current.result != null) {
+            if (current.photoFailed) current.level?.let(::loadPhoto)
+            return
+        }
+        if (loadJob?.isActive == true) return
         state.update { it.copy(loading = true, loadError = null) }
         loadJob = viewModelScope.launch {
             try {
@@ -136,9 +143,12 @@ class ResultViewModel @Inject constructor(
                 }
             }
         }
-        if (level in state.value.photoPaths) return
-        viewModelScope.launch {
-            screenRequest({ photos.refresh(level) }) {
+        if (level in state.value.photoPaths || photoJob?.isActive == true) return
+        photoJob = viewModelScope.launch {
+            screenRequest({
+                photos.refresh(level)
+                state.update { if (level == it.level) it.copy(photoFailed = false) else it }
+            }) {
                 state.update { if (level in it.photoPaths) it else it.copy(photoFailed = true) }
             }
         }

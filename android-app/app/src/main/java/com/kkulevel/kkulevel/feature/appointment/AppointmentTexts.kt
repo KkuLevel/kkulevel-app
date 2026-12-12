@@ -1,6 +1,7 @@
 package com.kkulevel.kkulevel.feature.appointment
 
 import com.kkulevel.kkulevel.core.designsystem.KKU_NETWORK_ERROR
+import com.kkulevel.kkulevel.data.model.AppointmentDetail
 import com.kkulevel.kkulevel.data.model.AppointmentParticipant
 import com.kkulevel.kkulevel.data.model.AppointmentStatus
 import com.kkulevel.kkulevel.feature.errorCode
@@ -59,6 +60,16 @@ internal fun appointmentSchedule(
     val time = "${appointmentDate(startsAt, zone)} ${appointmentTime(startsAt, zone)}"
     return if (place.isNullOrBlank()) time else "$time · $place"
 }
+
+/** 10의 [공유]로 보내는 초대 문구 (#101). 링크 공유는 확장 범위라 코드만 보내요 (N-2). */
+internal fun inviteShareText(appointment: AppointmentDetail, zone: ZoneId = ZoneId.systemDefault()): String =
+    buildList {
+        add("[꾸레벨] '${appointment.title}' 약속에 초대해요")
+        add("일시: ${appointmentDate(appointment.startsAt, zone)} ${appointmentTime(appointment.startsAt, zone)}")
+        appointment.place?.takeIf { it.isNotBlank() }?.let { add("장소: $it") }
+        add("초대 코드: ${appointment.inviteCode}")
+        add("꾸레벨 앱 홈 > + > 초대 코드로 입장에서 코드를 넣어 주세요")
+    }.joinToString("\n")
 
 /** 참여할 수 없는 약속의 안내. 입력을 받는 중이면 null이에요. */
 internal fun closedNotice(status: AppointmentStatus): String? = when (status) {

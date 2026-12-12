@@ -41,6 +41,7 @@ import com.kkulevel.kkulevel.feature.auth.social.initKakao
 import com.kkulevel.kkulevel.feature.onboarding.OnboardingStore
 import com.kkulevel.kkulevel.feature.feedback.FeedbackRoute
 import com.kkulevel.kkulevel.feature.appointment.AppointmentCreateRoute
+import com.kkulevel.kkulevel.feature.appointment.AppointmentDetailRoute
 import com.kkulevel.kkulevel.feature.appointment.AppointmentJoinRoute
 import com.kkulevel.kkulevel.feature.appointment.LevelInputRoute
 import com.kkulevel.kkulevel.feature.appointment.LevelWaitingRoute
@@ -127,6 +128,7 @@ class MainActivity : ComponentActivity() {
                         KkuRoute.Home -> HomeRoute(navigator, modifier)
                         KkuRoute.AppointmentCreate -> AppointmentCreateRoute(navigator, modifier)
                         is KkuRoute.AppointmentJoin -> AppointmentJoinRoute(route.inviteCode, navigator, modifier)
+                        is KkuRoute.AppointmentDetail -> AppointmentDetailRoute(route.appointmentId, navigator, modifier)
                         is KkuRoute.LevelInput -> LevelInputRoute(route.appointmentId, images, navigator, modifier)
                         is KkuRoute.LevelWaiting -> LevelWaitingRoute(route.appointmentId, navigator, modifier)
                         is KkuRoute.Result -> ResultRoute(route.appointmentId, images, navigator, modifier)

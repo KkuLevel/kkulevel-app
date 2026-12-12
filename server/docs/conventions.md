@@ -372,6 +372,7 @@ class LevelPhoto(
 | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | PostgreSQL 접속 (로그인 세션도 여기에 저장해요) |
 | `FCM_CREDENTIALS_PATH` | Firebase 서비스 계정 키 파일 위치 |
 | `PHOTO_DIR` | 사진 저장 폴더 |
+| `PHOTO_CLEANUP_ENABLED` | 탈퇴한 사용자의 사진 폴더 정리. 기본 `true`, 끄려면 `false` |
 
 코드에서 환경 변수를 직접 읽지 않고 `@ConfigurationProperties` 클래스(`common/config/KkulevelProperties.kt`)로 받아요. 값이 비어 있으면 앱이 뜨지 않아요. 새 환경 변수가 생기면 이 클래스, `application.yml`, `.env.example`, 위 표를 같이 고쳐요.
 

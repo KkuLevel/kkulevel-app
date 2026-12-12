@@ -45,8 +45,10 @@
 | 14 | friend → appointment | `AppointmentService.countSharedAppointments(userId, otherUserIds)` | 가짜 없이 처음부터 구현 |
 | 15 | auth → friend·notify·photo (이벤트) | `UserWithdrawnEvent(userId)` | 가짜 없이 처음부터 구현 |
 | 16 | friend → notify | `NotifyService.send(userIds, null, content)` | 가짜 없이 처음부터 구현 |
+| 17 | photo → auth | `UserService.findWithdrawnUserIds(userIds)` | 가짜 없이 처음부터 구현 |
+| 18 | photo → auth | `UserService.findActiveUsers(userIds)` | 가짜 없이 처음부터 구현 |
 
-5~7행의 역할 분담은 #20에 따라 확정됐어요. 스케줄러는 feedback에 두므로 이전 제안의 `scheduler(notify) → notify` 행은 쓰지 않아요. 8행은 #71, 스케줄러는 #90으로 dev에 병합됐어요. 9행은 auth에 구현됐고, appointment가 참여자 목록과 `other_nicknames`에 써요 (§7, #162). 10행은 dev에 구현돼 있으며 결과 계산 전에 사용해요 (§2). 11~14행은 friend가 쓰는 호출이고 §8에 있어요 (#295). 15행은 메서드 호출이 아니라 Spring 애플리케이션 이벤트예요 (§9, #296). 16행은 친구 요청 알림이고 §3에 있어요 (#297).
+5~7행의 역할 분담은 #20에 따라 확정됐어요. 스케줄러는 feedback에 두므로 이전 제안의 `scheduler(notify) → notify` 행은 쓰지 않아요. 8행은 #71, 스케줄러는 #90으로 dev에 병합됐어요. 9행은 auth에 구현됐고, appointment가 참여자 목록과 `other_nicknames`에 써요 (§7, #162). 10행은 dev에 구현돼 있으며 결과 계산 전에 사용해요 (§2). 11~14행은 friend가 쓰는 호출이고 §8에 있어요 (#295). 15행은 메서드 호출이 아니라 Spring 애플리케이션 이벤트예요 (§9, #296). 16행은 친구 요청 알림이고 §3에 있어요 (#297). 17·18행은 photo가 `PHOTO_DIR`의 사용자 폴더가 탈퇴한 사용자 것인지 확인할 때 써요 (§8·§9, #316).
 
 `scale`과 `notify`는 다른 기능을 호출하지 않아요. notify는 §9의 탈퇴 이벤트를 받기만 해요.
 
@@ -333,6 +335,7 @@ fun findNicknames(userIds: Collection<Long>): Map<Long, String>
 ```kotlin
 // auth/service/UserService.kt
 fun findActiveUsers(userIds: Collection<Long>): List<ActiveUser>
+fun findWithdrawnUserIds(userIds: Collection<Long>): Set<Long>
 fun findActiveByFriendCode(rawCode: String): ActiveUser?
 fun getOrAssignFriendCode(userId: Long): String
 
@@ -344,7 +347,8 @@ fun countSharedAppointments(userId: Long, otherUserIds: Collection<Long>): Map<L
 
 | 메서드 | 동작 | 쓰는 곳 |
 |---|---|---|
-| `findActiveUsers` | 탈퇴하지 않은 사용자의 id와 닉네임이에요. 탈퇴한 사용자와 없는 id는 빠지고 중복 id는 한 번만 봐요. 빈 입력이면 빈 목록이에요 | 친구 목록, 받은 요청 목록, 친구 요청 알림의 보낸 사람 닉네임(§3) |
+| `findActiveUsers` | 탈퇴하지 않은 사용자의 id와 닉네임이에요. 탈퇴한 사용자와 없는 id는 빠지고 중복 id는 한 번만 봐요. 빈 입력이면 빈 목록이에요 | 친구 목록, 받은 요청 목록, 친구 요청 알림의 보낸 사람 닉네임(§3), photo의 사진 폴더 정리(§9) |
+| `findWithdrawnUserIds` | 탈퇴한 사용자(`users` 행이 있고 `deleted_at`이 있음)의 id예요. 활동 중인 id와 없는 id는 빠지고, 빈 입력이면 빈 Set이에요 | photo의 사진 폴더 정리(§9, #316) |
 | `findActiveByFriendCode` | 친구 코드로 탈퇴하지 않은 사용자를 찾아요. 앞뒤 공백은 무시하고 대소문자는 구분하지 않아요. 없거나 탈퇴했으면 `null`이에요 | 요청 보내기 |
 | `getOrAssignFriendCode` | 내 친구 코드를 돌려줘요. 없으면 8자리로 만들어 채우고 그 뒤로는 바뀌지 않아요 | `GET /users/me/friend-code` |
 | `countSharedAppointments` | 두 사람이 모두 `joined`이고 `cancelled`가 아닌 약속 수예요 (정책서 F-7). 함께한 약속이 없는 사람은 빠지고, 빈 입력이면 빈 Map이에요 | `GET /friends`의 `appointment_count` |
@@ -385,7 +389,12 @@ sessionTokenService.revokeAll(userId)               // 정리가 끝난 뒤에 �
 - 그 사용자가 보낸 친구 요청 알림은 지워요. 친구 요청 자체를 friend가 지우므로 알림만 남으면 받은 사람의 목록(11)에 없는 요청을 가리키는 알림이 남아요 (#297).
 - 탈퇴와 동시에 다른 사람이 그 사용자에게 친구 요청을 보내면, 정리한 뒤에 행이 하나 생길 수 있어요. 목록은 탈퇴한 사람을 빼고 보여 줘서(§8 `findActiveUsers`) 화면에는 나오지 않아요.
 - 탈퇴하는 본인이 같은 때 보낸 요청(이미 세션 확인을 통과한 `POST /devices`, `POST /photos`)이 정리 뒤에 커밋되면 그 행은 남을 수 있어요.
-- #296 전에 탈퇴한 사용자의 행은 `V17__cleanup_withdrawn_user_data.sql`이 한 번 지워요. 사진 파일은 SQL로 지울 수 없어서 `PHOTO_DIR`에 남아요.
+- #296 전에 탈퇴한 사용자의 행은 `V17__cleanup_withdrawn_user_data.sql`이 한 번 지워요. 사진 파일은 SQL로 지울 수 없어서 photo의 `PhotoFileCleaner`가 지워요 (#316).
+  - 서버가 뜰 때 한 번(기동을 막지 않게 스케줄러 스레드에서), 그 뒤로 매일 4시(KST)에 돌아요. `PHOTO_CLEANUP_ENABLED=false`(`kkulevel.photo.cleanup.enabled`)로 꺼요.
+  - `UserService.findWithdrawnUserIds`(§8)로 탈퇴가 확인된 사용자(`users` 행이 있고 `deleted_at`이 있음)의 폴더만 통째로 지우고, 폴더마다 userId와 파일 수를 INFO로 남겨요. 탈퇴는 되돌릴 수 없어서 빈 DB나 옛 dump로 떠도 탈퇴하지 않은 사람의 폴더는 지우지 않아요.
+  - `users` 행이 없는 사용자의 폴더는 지우지 않고 WARN으로 userId만 남겨요. 사용자 확인 조회가 실패하면 아무것도 지우지 않아요.
+  - 활동 중인 사용자의 폴더에서 `level_photos`에 없는 파일은 지우지 않아요. 24시간이 지난 것의 개수와 경로만 INFO로 남겨요(올리는 중인 사진은 파일을 먼저 쓰고 행을 나중에 커밋해요).
+  - 이름이 사용자 id가 아닌 폴더, `PHOTO_DIR` 바로 아래 파일, 심볼릭 링크가 가리키는 곳은 건드리지 않아요. `PHOTO_DIR`에는 레벨 사진만 있어요. 프로필 사진(`users.profile_image_path`)은 앱이 보낸 문자열이라 여기 저장하지 않아요.
 - 새 기능이 사용자별 데이터를 가지면 같은 방식으로 자기 리스너를 두고 이 표에 더해요.
 
 ---
@@ -406,3 +415,4 @@ sessionTokenService.revokeAll(userId)               // 정리가 끝난 뒤에 �
 | 2026-12-13 | §8 friend의 `users`·약속 테이블 SQL을 `UserService`·`AppointmentService` 호출로 변경 (#295) | 이종원 |
 | 2026-12-13 | §9 탈퇴 이벤트 `UserWithdrawnEvent`와 friend·notify·photo 리스너 (#296) | 이종원 |
 | 2026-12-13 | §3 친구 요청 알림 `FriendRequest`(24시간 중복 거르기), `send`의 `appointmentId`를 nullable로, §9 보낸 친구 요청 알림 삭제 (#297) | 이종원 |
+| 2026-12-13 | §8 `findWithdrawnUserIds`, §9 `PHOTO_DIR`에 남은 탈퇴한 사용자 폴더 정리 (#316) | 이종원 |

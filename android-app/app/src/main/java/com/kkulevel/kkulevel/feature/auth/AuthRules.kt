@@ -1,29 +1,19 @@
 package com.kkulevel.kkulevel.feature.auth
 
-/** 서버(`auth/dto/AuthDtos.kt`, `auth/domain/Nickname.kt`)와 같은 입력 규칙이에요. */
+import com.kkulevel.kkulevel.data.model.AccountInputRules
+
+/** 서버(`auth/dto/AuthDtos.kt`, `auth/domain/Nickname.kt`)와 같은 입력 규칙이에요. 이메일·비밀번호는 12-A·12-B와 같이 써요. */
 object AuthRules {
-    const val EMAIL_MAX = 320
-    const val PASSWORD_MAX = 64
+    const val EMAIL_MAX = AccountInputRules.EMAIL_MAX
+    const val PASSWORD_MAX = AccountInputRules.PASSWORD_MAX
     const val NICKNAME_MIN = 2
     const val NICKNAME_MAX = 10
 
-    private const val PASSWORD_MIN = 8
+    fun isEmail(value: String): Boolean = AccountInputRules.isEmail(value)
 
-    /** bcrypt가 받는 한도. 한글은 한 글자가 3바이트라 64자 안에서도 넘을 수 있어요. */
-    private const val PASSWORD_MAX_BYTES = 72
+    fun isPassword(value: String): Boolean = AccountInputRules.isPassword(value)
 
-    private val EMAIL = Regex("""[^@\s]+@[^@\s]+\.[^@\s]+""")
-
-    fun isEmail(value: String): Boolean = EMAIL.matches(value)
-
-    fun isPassword(value: String): Boolean =
-        value.length in PASSWORD_MIN..PASSWORD_MAX &&
-            value.any { it in 'A'..'Z' || it in 'a'..'z' } &&
-            value.any { it in '0'..'9' } &&
-            fitsPasswordBytes(value)
-
-    fun fitsPasswordBytes(value: String): Boolean =
-        value.toByteArray(Charsets.UTF_8).size <= PASSWORD_MAX_BYTES
+    fun fitsPasswordBytes(value: String): Boolean = AccountInputRules.fitsPasswordBytes(value)
 
     /** 서버도 앞뒤 공백을 지운 뒤 `String.length`로 세요. */
     fun isNickname(value: String): Boolean = value.trim().length in NICKNAME_MIN..NICKNAME_MAX

@@ -43,6 +43,7 @@ import com.kkulevel.kkulevel.feature.feedback.FeedbackRoute
 import com.kkulevel.kkulevel.feature.appointment.AppointmentCreateRoute
 import com.kkulevel.kkulevel.feature.appointment.AppointmentJoinRoute
 import com.kkulevel.kkulevel.feature.appointment.LevelInputRoute
+import com.kkulevel.kkulevel.feature.appointment.LevelWaitingRoute
 import com.kkulevel.kkulevel.feature.home.HomeRoute
 import com.kkulevel.kkulevel.feature.mypage.PhotoRoutes
 import dagger.hilt.android.AndroidEntryPoint
@@ -126,6 +127,7 @@ class MainActivity : ComponentActivity() {
                         KkuRoute.AppointmentCreate -> AppointmentCreateRoute(navigator, modifier)
                         is KkuRoute.AppointmentJoin -> AppointmentJoinRoute(route.inviteCode, navigator, modifier)
                         is KkuRoute.LevelInput -> LevelInputRoute(route.appointmentId, images, navigator, modifier)
+                        is KkuRoute.LevelWaiting -> LevelWaitingRoute(route.appointmentId, navigator, modifier)
                         is KkuRoute.Feedback -> FeedbackRoute(route.appointmentId, feedback, navigator, modifier)
                         KkuRoute.MyPage, is KkuRoute.PhotoManage, is KkuRoute.PhotoSource, is KkuRoute.PhotoRegister ->
                             PhotoRoutes(route, session?.user, photos, account, images, navigator, modifier)

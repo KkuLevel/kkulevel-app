@@ -52,6 +52,17 @@ class User(
         if (termsAgreedAt == null) termsAgreedAt = now
     }
 
+    /** 이메일 가입 계정의 로그인 이메일을 바꿔요. 중복은 `uq_users_email`이 막아요. */
+    fun changeEmail(email: String) {
+        check(loginType == LoginType.EMAIL) { "only email accounts have an email" }
+        this.email = email
+    }
+
+    fun changePasswordHash(passwordHash: String) {
+        check(loginType == LoginType.EMAIL) { "only email accounts have a password" }
+        this.passwordHash = passwordHash
+    }
+
     /**
      * 탈퇴해요. 다시 로그인하면 새 계정이 되도록 로그인 식별 정보를 지워요 (auth-contract Q4 제안).
      * 닉네임은 다른 사람의 지난 약속 기록에 남도록 그대로 둬요.

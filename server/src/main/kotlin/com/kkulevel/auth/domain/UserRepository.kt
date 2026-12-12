@@ -1,6 +1,8 @@
 package com.kkulevel.auth.domain
 
+import jakarta.persistence.LockModeType
 import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Lock
 import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
@@ -42,6 +44,16 @@ interface UserRepository : JpaRepository<User, Long> {
         loginType: LoginType,
         email: String,
     ): Boolean
+
+    /**
+     * 사용자 행을 `SELECT ... FOR UPDATE`로 읽어요. 트랜잭션이 끝날 때까지 다른 변경·탈퇴가 기다려요.
+     * 엔티티를 저장하면 모든 컬럼을 UPDATE해서, 잠그지 않으면 동시에 한 다른 변경이나 탈퇴를 되돌릴 수 있어요.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT u FROM User u WHERE u.id = :userId")
+    fun findByIdForUpdate(
+        @Param("userId") userId: Long,
+    ): User?
 
     fun findAllByIdInAndDeletedAtIsNull(ids: Collection<Long>): List<User>
 

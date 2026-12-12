@@ -13,7 +13,7 @@ import org.springframework.mock.web.MockHttpServletResponse
 import org.springframework.security.web.FilterChainProxy
 import tools.jackson.databind.json.JsonMapper
 
-/** 로그인·회원가입 요청 횟수 제한 (CLAUDE.md §6, §10 "로그인 반복 시도 → 429") */
+/** 로그인·회원가입과 이메일·비밀번호 변경 요청 횟수 제한 (CLAUDE.md §6, §10 "로그인 반복 시도 → 429") */
 class LoginRateLimitFilterTest {
     private val filter =
         LoginRateLimitFilter(KkulevelProperties.RateLimit(loginPerMinute = LIMIT, maxClients = 2), JsonMapper.builder().build())
@@ -50,6 +50,26 @@ class LoginRateLimitFilterTest {
     }
 
     @Test
+    fun `이메일·비밀번호 변경도 로그인과 같은 한도를 합쳐서 쓴다`() {
+        send("/auth/login")
+        send("/users/me/password", method = "PUT")
+        send("/users/me/email", method = "PUT")
+
+        assertThat(send("/users/me/password", method = "PUT").status).isEqualTo(429)
+        assertThat(send("/auth/login").status).isEqualTo(429)
+    }
+
+    @Test
+    fun `경로를 퍼센트 인코딩해도 디코딩한 경로로 센다`() {
+        send("/auth/logi%6e")
+        send("/users/me/%70assword", method = "PUT")
+        send("/users/me/%65mail", method = "PUT")
+
+        assertThat(send("/auth/%6Fauth/kakao").status).isEqualTo(429)
+        assertThat(send("/auth/login").status).isEqualTo(429)
+    }
+
+    @Test
     fun `다른 IP는 따로 센다`() {
         repeat(LIMIT.toInt() + 1) { send("/auth/login", ip = "10.0.0.1") }
 
@@ -62,6 +82,8 @@ class LoginRateLimitFilterTest {
             assertThat(send("/auth/logout").status).isEqualTo(200)
             assertThat(send("/users/me", method = "GET").status).isEqualTo(200)
             assertThat(send("/auth/login", method = "GET").status).isEqualTo(200)
+            assertThat(send("/users/me", method = "PATCH").status).isEqualTo(200)
+            assertThat(send("/users/me/password", method = "POST").status).isEqualTo(200)
         }
         assertThat(send("/auth/login").status).isEqualTo(200)
     }

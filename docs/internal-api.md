@@ -39,8 +39,12 @@
 | 8 | feedback → notify | `NotifyService.findSentAppointmentIds(appointmentIds, type)` | 빈 Set |
 | 9 | appointment → auth | `UserService.findNicknames(userIds)` | 빈 Map |
 | 10 | appointment → scale | `ScaleService.hasScale(userId)` | `true` |
+| 11 | friend → auth | `UserService.findActiveUsers(userIds)` | 가짜 없이 처음부터 구현 |
+| 12 | friend → auth | `UserService.findActiveByFriendCode(rawCode)` | 가짜 없이 처음부터 구현 |
+| 13 | friend → auth | `UserService.getOrAssignFriendCode(userId)` | 가짜 없이 처음부터 구현 |
+| 14 | friend → appointment | `AppointmentService.countSharedAppointments(userId, otherUserIds)` | 가짜 없이 처음부터 구현 |
 
-5~7행의 역할 분담은 #20에 따라 확정됐어요. 스케줄러는 feedback에 두므로 이전 제안의 `scheduler(notify) → notify` 행은 쓰지 않아요. 8행은 #71, 스케줄러는 #90으로 dev에 병합됐어요. 9행은 auth에 구현됐고, appointment가 참여자 목록과 `other_nicknames`에 써요 (§7, #162). 10행은 dev에 구현돼 있으며 결과 계산 전에 사용해요 (§2).
+5~7행의 역할 분담은 #20에 따라 확정됐어요. 스케줄러는 feedback에 두므로 이전 제안의 `scheduler(notify) → notify` 행은 쓰지 않아요. 8행은 #71, 스케줄러는 #90으로 dev에 병합됐어요. 9행은 auth에 구현됐고, appointment가 참여자 목록과 `other_nicknames`에 써요 (§7, #162). 10행은 dev에 구현돼 있으며 결과 계산 전에 사용해요 (§2). 11~14행은 friend가 쓰는 호출이고 §8에 있어요 (#295).
 
 `scale`과 `notify`는 다른 기능을 호출하지 않아요.
 
@@ -306,20 +310,34 @@ fun findNicknames(userIds: Collection<Long>): Map<Long, String>
 
 ---
 
-## 8. 친구 기능의 다른 테이블 읽기 · friend → auth/appointment 테이블
+## 8. 친구 · friend → auth, appointment
 
-#273에서 친구 API를 만들며 auth·appointment의 Service를 바꾸지 않으려고, 필요한 값만 SQL로 읽어요 (`friend/domain/FriendLookupRepository.kt`). Service 호출이 아니라서 위 "한눈에 보기" 표에는 없어요. auth·appointment에 같은 일을 하는 공개 메서드가 생기면 그 호출로 바꿔요.
+#273에서 친구 API를 만들 때는 auth·appointment를 바꾸지 않으려고 friend가 두 기능의 테이블을 SQL로 읽고 썼어요. #295에서 아래 Service 호출로 바꿨고, friend 패키지에는 다른 기능의 테이블을 다루는 SQL이 없어요. auth 김준엽, appointment 최서준이 이 변경에 동의했어요.
 
-| 테이블 | 하는 일 | 쓰는 곳 |
+```kotlin
+// auth/service/UserService.kt
+fun findActiveUsers(userIds: Collection<Long>): List<ActiveUser>
+fun findActiveByFriendCode(rawCode: String): ActiveUser?
+fun getOrAssignFriendCode(userId: Long): String
+
+// appointment/service/AppointmentService.kt
+fun countSharedAppointments(userId: Long, otherUserIds: Collection<Long>): Map<Long, Int>
+```
+
+`ActiveUser(id, nickname)`은 `auth/dto`에 있어요. `nickname`은 가입 직후에는 null일 수 있어요.
+
+| 메서드 | 동작 | 쓰는 곳 |
 |---|---|---|
-| `users` | `friend_code`가 비어 있으면 한 번 채워요 (`UPDATE ... WHERE friend_code IS NULL`). 다른 컬럼은 쓰지 않아요 | `GET /users/me/friend-code` |
-| `users` | 친구 코드로 탈퇴하지 않은 사용자를 찾고, id로 닉네임과 탈퇴 여부를 읽어요 | 요청, 목록, 차단 |
-| `appointments`, `appointment_participants` | 두 사람이 모두 `joined`이고 `cancelled`가 아닌 약속 수를 세요 | `GET /friends`의 `appointment_count` |
+| `findActiveUsers` | 탈퇴하지 않은 사용자의 id와 닉네임이에요. 탈퇴한 사용자와 없는 id는 빠지고 중복 id는 한 번만 봐요. 빈 입력이면 빈 목록이에요 | 친구 목록, 받은 요청 목록 |
+| `findActiveByFriendCode` | 친구 코드로 탈퇴하지 않은 사용자를 찾아요. 앞뒤 공백은 무시하고 대소문자는 구분하지 않아요. 없거나 탈퇴했으면 `null`이에요 | 요청 보내기 |
+| `getOrAssignFriendCode` | 내 친구 코드를 돌려줘요. 없으면 8자리로 만들어 채우고 그 뒤로는 바뀌지 않아요 | `GET /users/me/friend-code` |
+| `countSharedAppointments` | 두 사람이 모두 `joined`이고 `cancelled`가 아닌 약속 수예요 (정책서 F-7). 함께한 약속이 없는 사람은 빠지고, 빈 입력이면 빈 Map이에요 | `GET /friends`의 `appointment_count` |
 
-- `users.friend_code`의 UQ(V12)가 겹치는 코드를 막아요. 겹치면 그 시도만 롤백하고 새 코드로 다시 해요. 사용자 행이 없으면 다시 하지 않고 바로 실패해요.
-- auth의 `User` 엔티티에는 `friend_code`를 매핑하지 않아요. 매핑하려면 `@Column(updatable = false)`로 둬요. 그러지 않으면 사용자 행 전체를 UPDATE할 때 friend가 채운 코드가 null로 덮일 수 있어요.
-- `appointment_count`는 두 사람이 모두 `joined`이고 `cancelled`가 아닌 약속 수예요 (정책서 F-7).
-- 탈퇴한 사용자는 친구 목록·받은 요청에서 빠져요. `UserService.findNicknames`는 탈퇴한 사람도 돌려줘서(§7) 쓰지 않았어요.
+- `findActiveUsers`는 탈퇴한 사람도 돌려주는 `findNicknames`(§7)와 달라요. 탈퇴한 사람을 친구 목록에서 빼야 해서 따로 뒀어요.
+- 친구 코드는 글자 32가지(0·O, 1·I 제외) 8자리예요. `users.friend_code`의 UQ(V12)가 겹치는 코드를 막고, 겹치면 그 시도만 롤백한 뒤 새 코드로 최대 5번 다시 해요. 사용자 행이 없으면 다시 하지 않고 `IllegalStateException`으로 바로 실패해요.
+- `getOrAssignFriendCode`는 호출한 쪽 트랜잭션을 잠시 멈추고 시도마다 새 트랜잭션을 열어요. UQ 위반이 호출한 쪽 트랜잭션을 망가뜨리지 않게 하려는 거예요. 읽기 전용 트랜잭션 안에서 불러도 돼요. 다만 바깥 트랜잭션을 멈추고 새 트랜잭션으로 쓰므로, 같은 트랜잭션에서 방금 만든(커밋 전) 사용자에게는 쓸 수 없어요.
+- `User` 엔티티는 `friend_code`를 `@Column(insertable = false, updatable = false)`로 읽기만 매핑해요. 코드는 `UserRepository.assignFriendCode`(`WHERE friend_code IS NULL`)로만 채워서, 사용자 행 전체를 UPDATE해도 채워진 코드가 null로 덮이지 않아요.
+- 나머지 메서드는 읽기 전용 트랜잭션이라 호출하는 쪽 트랜잭션 안에서 불러도 돼요.
 
 ---
 
@@ -336,3 +354,4 @@ fun findNicknames(userIds: Collection<Long>): Map<Long, String>
 | 2026-12-01 | §7 `UserService.findNicknames` 구현: 닉네임 없는 사용자는 빠지고 탈퇴한 사용자는 들어감 | 김준엽 |
 | 2026-12-10 | §5 `other_nicknames`, §7 참여자 목록 닉네임 연결 (#162) | 최서준 |
 | 2026-12-12 | §8 friend가 `users`·약속 테이블을 SQL로 읽는 범위 (#273) | 이종원 |
+| 2026-12-13 | §8 friend의 `users`·약속 테이블 SQL을 `UserService`·`AppointmentService` 호출로 변경 (#295) | 이종원 |

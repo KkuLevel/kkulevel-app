@@ -1,17 +1,23 @@
 package com.kkulevel.auth.service
 
+import com.kkulevel.auth.domain.FriendCode
 import com.kkulevel.auth.domain.Nickname
 import com.kkulevel.auth.domain.User
 import com.kkulevel.auth.domain.UserRepository
+import com.kkulevel.auth.dto.ActiveUser
 import com.kkulevel.auth.dto.MeResponse
 import com.kkulevel.auth.dto.UpdateMeRequest
 import com.kkulevel.common.auth.SessionTokenService
 import com.kkulevel.common.error.ApiException
 import com.kkulevel.common.error.ErrorCode
 import com.kkulevel.scale.service.ScaleService
+import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.data.repository.findByIdOrNull
 import org.springframework.stereotype.Service
+import org.springframework.transaction.PlatformTransactionManager
+import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
+import org.springframework.transaction.support.TransactionTemplate
 import java.time.OffsetDateTime
 
 /** 내 정보 (`/users/me`). 항상 `@LoginUser`로 받은 내 id로만 다뤄요. */
@@ -21,7 +27,12 @@ class UserService(
     private val userRepository: UserRepository,
     private val sessionTokenService: SessionTokenService,
     private val scaleService: ScaleService,
+    transactionManager: PlatformTransactionManager,
+    // 테스트에서 겹치는 코드를 만들려고 바꿔 끼워요
+    private val newFriendCode: () -> String = { FriendCode.generate() },
 ) {
+    private val transaction = TransactionTemplate(transactionManager)
+
     @Transactional(readOnly = true)
     fun me(userId: Long): MeResponse = toResponse(activeUser(userId))
 
@@ -55,6 +66,50 @@ class UserService(
             .toMap()
     }
 
+    /**
+     * 탈퇴하지 않은 사용자의 id와 닉네임이에요. friend가 목록에서 탈퇴한 사람을 뺄 때 써요 (internal-api §8).
+     * [findNicknames]와 달리 탈퇴한 사용자는 빠지고, 닉네임이 없는 사용자는 닉네임이 null로 들어가요.
+     * 없는 id와 중복 id는 무시해요. 빈 입력이면 빈 목록이에요.
+     */
+    @Transactional(readOnly = true)
+    fun findActiveUsers(userIds: Collection<Long>): List<ActiveUser> {
+        if (userIds.isEmpty()) return emptyList()
+        return userRepository
+            .findAllByIdInAndDeletedAtIsNull(userIds.toSet())
+            .map { ActiveUser(it.id, it.nickname) }
+    }
+
+    /** 친구 코드로 탈퇴하지 않은 사용자를 찾아요. 앞뒤 공백은 무시하고 대소문자는 구분하지 않아요. 없으면 null이에요. */
+    @Transactional(readOnly = true)
+    fun findActiveByFriendCode(rawCode: String): ActiveUser? =
+        userRepository.findByFriendCodeAndDeletedAtIsNull(FriendCode.normalize(rawCode))?.let { ActiveUser(it.id, it.nickname) }
+
+    /**
+     * 내 친구 코드를 돌려줘요. 없으면 처음 한 번 만들어 채우고, 그 뒤로는 바뀌지 않아요.
+     * 사용자 행이 없으면 다시 하지 않고 [IllegalStateException]으로 바로 실패해요.
+     *
+     * 겹치는 코드는 UQ 위반이 나서 그 시도의 트랜잭션만 롤백하고 새 코드로 다시 해요. 위반이 호출한 쪽 트랜잭션을
+     * 망가뜨리지 않도록 이 메서드는 호출한 쪽 트랜잭션을 잠시 멈추고 시도마다 새 트랜잭션을 열어요.
+     */
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    fun getOrAssignFriendCode(userId: Long): String {
+        userRepository.findFriendCode(userId)?.let { return it }
+        var collision: DataIntegrityViolationException? = null
+        repeat(FRIEND_CODE_ATTEMPTS) {
+            try {
+                transaction.executeWithoutResult { userRepository.assignFriendCode(userId, newFriendCode()) }
+            } catch (e: DataIntegrityViolationException) {
+                collision = e
+                return@repeat
+            }
+            // 같은 사람이 동시에 조회해서 다른 요청이 먼저 채웠어도 채워진 값을 돌려줘요
+            // 그래도 없으면 사용자 행이 없는 거라 다시 해도 소용없어요
+            return userRepository.findFriendCode(userId)
+                ?: throw IllegalStateException("user $userId not found while assigning a friend code")
+        }
+        throw IllegalStateException("could not assign a friend code to user $userId", collision)
+    }
+
     /** 탈퇴해요. 이 사용자의 모든 세션을 지워서 다른 기기에서도 바로 로그아웃돼요. */
     fun withdraw(userId: Long) {
         activeUser(userId).withdraw(OffsetDateTime.now())
@@ -67,4 +122,8 @@ class UserService(
             ?: throw ApiException(ErrorCode.UNAUTHORIZED, "user is not active")
 
     private fun toResponse(user: User) = MeResponse.of(user, onboarded = scaleService.hasScale(user.id))
+
+    private companion object {
+        const val FRIEND_CODE_ATTEMPTS = 5
+    }
 }

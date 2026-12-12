@@ -314,6 +314,21 @@ class AppointmentService(
     }
 
     /**
+     * [userId]와 [otherUserIds]의 각 사람이 함께 참여한(`joined`) 약속 수예요. 취소된 약속은 세지 않아요 (정책서 F-7).
+     * friend가 `GET /friends`의 `appointment_count`에 써요 (internal-api §8).
+     * 함께한 약속이 없는 사람은 결과에 없어요. 빈 입력이면 빈 Map이에요.
+     */
+    fun countSharedAppointments(
+        userId: Long,
+        otherUserIds: Collection<Long>,
+    ): Map<Long, Int> {
+        if (otherUserIds.isEmpty()) return emptyMap()
+        return participantRepository
+            .countSharedAppointments(userId, otherUserIds.toSet(), ParticipantStatus.JOINED, AppointmentStatus.CANCELLED)
+            .associate { it.userId to it.count.toInt() }
+    }
+
+    /**
      * 결과가 나온 약속(`resulted`·`done`) 중 **시작 시각과 결과가 나온 시각 중 늦은 쪽**이 [startedAfter]와 [startedBefore] 사이인 약속과,
      * 그 약속에 참여 중인 사람 전원을 돌려줘요. feedback의 피드백 요청 스케줄러가 알림 보낼 대상을 찾을 때 써요 (#20).
      *

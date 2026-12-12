@@ -124,7 +124,7 @@ appointment/
 | `feedback` | 약속 후 피드백 | `appointment_feedbacks` | 손의권 |
 | `photo` | 레벨별 사진 | `level_photos` | 손의권 |
 | `notify` | 푸시 토큰, 알림 발송·기록 | `device_tokens`, `notifications`, `notification_settings` | 손의권 |
-| `friend` | 친구 코드, 친구 요청·수락·삭제·차단 (확장) | `friendships`, `users.friend_code` | 이종원 |
+| `friend` | 친구 코드, 친구 요청·수락·삭제·차단 (확장) | `friendships` | 이종원 |
 
 규칙:
 

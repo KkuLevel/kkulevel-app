@@ -1,4 +1,4 @@
-package com.kkulevel.friend.domain
+package com.kkulevel.auth.domain
 
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test

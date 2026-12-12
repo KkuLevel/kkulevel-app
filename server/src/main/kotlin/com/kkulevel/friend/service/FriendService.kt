@@ -1,9 +1,9 @@
 package com.kkulevel.friend.service
 
+import com.kkulevel.appointment.service.AppointmentService
+import com.kkulevel.auth.service.UserService
 import com.kkulevel.common.error.ApiException
 import com.kkulevel.common.error.ErrorCode
-import com.kkulevel.friend.domain.FriendCode
-import com.kkulevel.friend.domain.FriendLookupRepository
 import com.kkulevel.friend.domain.Friendship
 import com.kkulevel.friend.domain.FriendshipRepository
 import com.kkulevel.friend.domain.FriendshipStatus
@@ -11,6 +11,7 @@ import com.kkulevel.friend.dto.AddFriendResponse
 import com.kkulevel.friend.dto.FriendRequestResponse
 import com.kkulevel.friend.dto.FriendResponse
 import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import java.time.OffsetDateTime
 
@@ -22,8 +23,13 @@ import java.time.OffsetDateTime
 @Transactional(readOnly = true)
 class FriendService(
     private val friendshipRepository: FriendshipRepository,
-    private val lookupRepository: FriendLookupRepository,
+    private val userService: UserService,
+    private val appointmentService: AppointmentService,
 ) {
+    /** 내 친구 코드. 처음 조회할 때 auth가 만들어 채워요. 읽기 전용 트랜잭션에 묶이지 않게 트랜잭션 없이 불러요 */
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    fun getMyFriendCode(userId: Long): String = userService.getOrAssignFriendCode(userId)
+
     /**
      * 친구 코드로 요청을 보내요. 상대가 나에게 먼저 보낸 요청이 있으면 그 요청을 수락해서 바로 친구가 돼요.
      */
@@ -32,8 +38,7 @@ class FriendService(
         userId: Long,
         rawCode: String,
     ): AddFriendResponse {
-        val code = FriendCode.normalize(rawCode)
-        val targetId = lookupRepository.findActiveUserIdByFriendCode(code) ?: throw codeNotFound()
+        val targetId = userService.findActiveByFriendCode(rawCode)?.id ?: throw codeNotFound()
         if (targetId == userId) throw ApiException(ErrorCode.CANNOT_ADD_SELF)
 
         val existing =
@@ -60,8 +65,8 @@ class FriendService(
     fun getFriends(userId: Long): List<FriendResponse> {
         val friendIds = friendshipRepository.findAllInvolving(userId, FriendshipStatus.ACCEPTED).map { it.otherThan(userId) }
         if (friendIds.isEmpty()) return emptyList()
-        val counts = lookupRepository.countSharedAppointments(userId, friendIds).associate { it.id to it.total.toInt() }
-        return lookupRepository
+        val counts = appointmentService.countSharedAppointments(userId, friendIds)
+        return userService
             .findActiveUsers(friendIds)
             .map { FriendResponse(it.id, it.nickname.orEmpty(), counts[it.id] ?: 0) }
             .sortedWith(compareBy<FriendResponse> { it.nickname }.thenBy { it.userId })
@@ -71,7 +76,7 @@ class FriendService(
     fun getReceivedRequests(userId: Long): List<FriendRequestResponse> {
         val requests = friendshipRepository.findAllByFriendIdAndStatusOrderByCreatedAtDescIdDesc(userId, FriendshipStatus.PENDING)
         if (requests.isEmpty()) return emptyList()
-        val users = lookupRepository.findActiveUsers(requests.map { it.userId }).associateBy { it.id }
+        val users = userService.findActiveUsers(requests.map { it.userId }).associateBy { it.id }
         return requests.mapNotNull { request ->
             users[request.userId]?.let { FriendRequestResponse(request.id, it.id, it.nickname.orEmpty(), request.createdAt) }
         }

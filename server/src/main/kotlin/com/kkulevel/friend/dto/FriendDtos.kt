@@ -1,11 +1,13 @@
 package com.kkulevel.friend.dto
 
-import com.kkulevel.friend.domain.FriendCode
 import com.kkulevel.friend.domain.FriendshipStatus
 import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.Size
 import java.time.OffsetDateTime
+
+/** 입력은 `users.friend_code` 컬럼 길이까지만 받아요 */
+private const val FRIEND_CODE_MAX_INPUT_LENGTH = 16
 
 /** `GET /users/me/friend-code` (09 친구 추가 창). */
 @Schema(description = "내 친구 코드")
@@ -19,11 +21,11 @@ data class FriendCodeResponse(
 data class AddFriendRequest(
     @field:Schema(
         description = "상대의 친구 코드. 앞뒤 공백은 무시하고 대소문자는 구분하지 않아요",
-        maxLength = FriendCode.MAX_INPUT_LENGTH,
+        maxLength = FRIEND_CODE_MAX_INPUT_LENGTH,
         example = "KX7M2Q9A",
     )
     @field:NotBlank
-    @field:Size(max = FriendCode.MAX_INPUT_LENGTH)
+    @field:Size(max = FRIEND_CODE_MAX_INPUT_LENGTH)
     val friendCode: String,
 )
 

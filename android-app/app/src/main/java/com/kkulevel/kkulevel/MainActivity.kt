@@ -30,7 +30,18 @@ import com.kkulevel.kkulevel.push.KkuNotificationPermissionSheet
 import com.kkulevel.kkulevel.push.KkuNotificationPrompt
 import com.kkulevel.kkulevel.push.KkuPushCoordinator
 import com.kkulevel.kkulevel.push.KkuPushEffects
+import com.kkulevel.kkulevel.core.designsystem.image.AuthenticatedImages
 import com.kkulevel.kkulevel.core.session.SessionRepository
+import com.kkulevel.kkulevel.data.repository.PhotoRepository
+import com.kkulevel.kkulevel.data.repository.FeedbackRepository
+import com.kkulevel.kkulevel.feature.auth.AuthRoutes
+import com.kkulevel.kkulevel.feature.auth.AuthSession
+import com.kkulevel.kkulevel.feature.auth.PendingInviteCode
+import com.kkulevel.kkulevel.feature.auth.social.initKakao
+import com.kkulevel.kkulevel.feature.onboarding.OnboardingStore
+import com.kkulevel.kkulevel.feature.feedback.FeedbackHome
+import com.kkulevel.kkulevel.feature.feedback.FeedbackRoute
+import com.kkulevel.kkulevel.feature.mypage.PhotoRoutes
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
@@ -42,11 +53,18 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var push: KkuPushCoordinator
 
     @Inject lateinit var notificationPrompt: KkuNotificationPrompt
+    @Inject lateinit var auth: AuthSession
+    @Inject lateinit var invite: PendingInviteCode
+    @Inject lateinit var onboarding: OnboardingStore
+    @Inject lateinit var images: AuthenticatedImages
+    @Inject lateinit var photos: PhotoRepository
+    @Inject lateinit var feedback: FeedbackRepository
     @Inject lateinit var account: SessionRepository
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) push.handleTap(intent)
+        initKakao(applicationContext, BuildConfig.KAKAO_NATIVE_APP_KEY)
         enableEdgeToEdge()
         setContent {
             var startup by remember { mutableStateOf<Result<SessionUser?>?>(null) }
@@ -95,7 +113,19 @@ class MainActivity : ComponentActivity() {
                         KkuPushEffects(push, navigator, readyForAppointments && appGraphActive)
                     },
                 ) { route, navigator, padding ->
-                    KkuRoutePlaceholder(route, navigator::back, Modifier.padding(padding))
+                    val modifier = Modifier.padding(padding)
+                    when (route) {
+                        KkuRoute.Login, KkuRoute.Signup, KkuRoute.Nickname, KkuRoute.OnboardingIntro,
+                        is KkuRoute.OnboardingRate, KkuRoute.OnboardingDone ->
+                            AuthRoutes(route, navigator, this, auth, invite, onboarding, images)
+
+                        KkuRoute.Home -> FeedbackHome(feedback, navigator, modifier)
+                        is KkuRoute.Feedback -> FeedbackRoute(route.appointmentId, feedback, navigator, modifier)
+                        KkuRoute.MyPage, is KkuRoute.PhotoManage, is KkuRoute.PhotoSource, is KkuRoute.PhotoRegister ->
+                            PhotoRoutes(route, session?.user, photos, account, images, navigator, modifier)
+
+                        else -> KkuRoutePlaceholder(route, navigator::back, modifier)
+                    }
                 }
             }
         }

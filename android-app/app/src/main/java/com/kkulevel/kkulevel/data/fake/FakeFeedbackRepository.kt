@@ -40,6 +40,16 @@ class FakeFeedbackRepository(
             )
     }
 
+    private val seedItems = items.toList()
+
+    override fun resetAccountData() {
+        synchronized(lock) {
+            items.clear()
+            items.addAll(seedItems)
+            submitted.clear()
+        }
+    }
+
     override suspend fun fetchPending(): List<PendingFeedback> {
         fakeLatency(latencyMillis)
         return synchronized(lock) { items.sortedByDescending { it.startsAt } }

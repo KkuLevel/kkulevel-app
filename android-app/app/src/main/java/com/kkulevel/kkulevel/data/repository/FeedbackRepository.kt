@@ -11,6 +11,8 @@ import kotlinx.coroutines.flow.StateFlow
  * 대기 중인 피드백 목록은 저장소가 들고 있어요. 제출하면 목록을 다시 불러와 [pending]에 반영해요.
  */
 interface FeedbackRepository {
+    suspend fun clearAccountState()
+
     /** 피드백을 남길 지난 약속. 아직 불러오지 않았으면 null이에요. */
     val pending: StateFlow<List<PendingFeedback>?>
 

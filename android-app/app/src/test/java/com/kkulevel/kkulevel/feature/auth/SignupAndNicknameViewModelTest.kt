@@ -1,0 +1,90 @@
+package com.kkulevel.kkulevel.feature.auth
+
+import com.kkulevel.kkulevel.MainDispatcherRule
+import org.junit.Rule
+import org.junit.Test
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+
+class SignupViewModelTest {
+    @get:Rule val mainDispatcher = MainDispatcherRule()
+
+    private val session = FakeAuthSession()
+    private val viewModel = SignupViewModel(session)
+    private val state get() = viewModel.state.value
+
+    private fun fill() {
+        viewModel.onEmailChange("a@b.co")
+        viewModel.onPasswordChange("abcd1234")
+        viewModel.onPasswordConfirmChange("abcd1234")
+        viewModel.onNicknameChange("꾸밈초보")
+        viewModel.onAgreedChange(true)
+    }
+
+    @Test
+    fun `약관까지 채워야 가입 가능`() {
+        fill()
+        viewModel.onAgreedChange(false)
+        assertFalse(state.canSubmit)
+        viewModel.onAgreedChange(true)
+        assertTrue(state.canSubmit)
+    }
+
+    @Test
+    fun `가입하면 02-0으로`() {
+        fill()
+        viewModel.submit()
+        assertEquals(AuthDestination.OnboardingIntro, state.destination)
+    }
+
+    @Test
+    fun `이미 가입한 이메일이면 이메일 칸에 표시하고, 고치면 지움`() {
+        session.failure = ApiFailure("AUTH_EMAIL_TAKEN")
+        fill()
+        viewModel.submit()
+        assertEquals("이미 가입한 이메일이에요", state.emailError)
+        assertFalse(state.canSubmit)
+        viewModel.onEmailChange("c@d.co")
+        assertNull(state.emailError)
+        assertTrue(state.canSubmit)
+    }
+}
+
+class NicknameViewModelTest {
+    @get:Rule val mainDispatcher = MainDispatcherRule()
+
+    private val session = FakeAuthSession()
+    private val viewModel = NicknameViewModel(session, FakeInvite())
+    private val state get() = viewModel.state.value
+
+    private fun submit() {
+        viewModel.onNicknameChange(" 꾸밈 ")
+        viewModel.onAgreedChange(true)
+        viewModel.submit()
+    }
+
+    @Test
+    fun `공백을 지워 저장하고, 온보딩 전이면 02-0`() {
+        session.user = AuthUser(id = 2, nickname = "꾸밈", onboarded = false)
+        submit()
+        assertEquals(listOf("nickname 꾸밈"), session.calls)
+        assertEquals(AuthDestination.OnboardingIntro, state.destination)
+    }
+
+    @Test
+    fun `온보딩을 마친 사람은 홈`() {
+        submit()
+        assertEquals(AuthDestination.Home, state.destination)
+    }
+
+    @Test
+    fun `INVALID_REQUEST면 닉네임 문구`() {
+        session.failure = ApiFailure("INVALID_REQUEST")
+        submit()
+        assertEquals("사용할 수 없는 닉네임이에요. 다른 닉네임을 입력해 주세요", state.message)
+        assertNull(state.destination)
+        assertFalse(state.saving)
+    }
+}

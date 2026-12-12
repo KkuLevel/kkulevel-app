@@ -1,6 +1,7 @@
 package com.kkulevel.kkulevel.feature.appointment
 
 import com.kkulevel.kkulevel.core.designsystem.KKU_NETWORK_ERROR
+import com.kkulevel.kkulevel.data.model.AppointmentParticipant
 import com.kkulevel.kkulevel.data.model.AppointmentStatus
 import com.kkulevel.kkulevel.feature.errorCode
 import java.time.LocalDate
@@ -65,4 +66,33 @@ internal fun closedNotice(status: AppointmentStatus): String? = when (status) {
     AppointmentStatus.RESULTED -> "결과가 나온 약속이에요"
     AppointmentStatus.CANCELLED -> "취소된 약속이에요"
     AppointmentStatus.DONE -> "끝난 약속이에요"
+}
+
+/**
+ * 레벨 구간 설명 (05·06). 02가 서버에서 받는 `level_labels`(V9 시드)와 같은 문구예요.
+ * 05·06은 이 문구를 서버에서 받지 않아서, 서버 문구가 바뀌면 여기도 같이 바꿔요.
+ */
+internal fun levelLabel(level: Int): String = when (level) {
+    1 -> "집 앞 편의점"
+    2 -> "동네 카페"
+    3 -> "친구랑 저녁 약속"
+    4 -> "데이트·소개팅"
+    5 -> "꾸꾸꾸꾸꾸"
+    else -> throw IllegalArgumentException("level must be in 1..5: $level")
+}
+
+/**
+ * 참여자를 부르는 이름. 나는 언제나 "나"예요.
+ * 다른 사람은 닉네임(#162)으로, 닉네임이 없으면 만든 사람은 "만든 사람", 나머지는 순서대로 "참여자 1", "참여자 2"예요.
+ */
+internal fun participantNames(participants: List<AppointmentParticipant>): List<String> {
+    var others = 0
+    return participants.map { participant ->
+        val fallback = when {
+            participant.isMe -> return@map "나"
+            participant.isCreator -> "만든 사람"
+            else -> "참여자 ${++others}"
+        }
+        participant.nickname?.takeIf { it.isNotBlank() } ?: fallback
+    }
 }

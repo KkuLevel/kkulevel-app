@@ -11,6 +11,7 @@ import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.transaction.PlatformTransactionManager
@@ -23,6 +24,7 @@ class UserServiceTest(
     @Autowired private val userRepository: UserRepository,
     @Autowired private val sessionTokenService: SessionTokenService,
     @Autowired private val scaleService: ScaleService,
+    @Autowired private val eventPublisher: ApplicationEventPublisher,
     @Autowired private val transactionManager: PlatformTransactionManager,
     @Autowired private val jdbcTemplate: JdbcTemplate,
 ) {
@@ -34,7 +36,7 @@ class UserServiceTest(
     }
 
     private fun serviceWithCodes(newCode: () -> String) =
-        UserService(userRepository, sessionTokenService, scaleService, transactionManager, newCode)
+        UserService(userRepository, sessionTokenService, scaleService, eventPublisher, transactionManager, newCode)
 
     private fun setFriendCode(
         userId: Long,

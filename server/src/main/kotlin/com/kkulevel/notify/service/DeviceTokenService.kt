@@ -34,6 +34,12 @@ class DeviceTokenService(
     fun findTokens(userIds: Collection<Long>): List<String> =
         if (userIds.isEmpty()) emptyList() else deviceTokenRepository.findAllByUserIdIn(userIds).map { it.token }
 
+    /** 탈퇴한 사용자의 토큰을 모두 지워요. 탈퇴 트랜잭션 안에서 불러요 (internal-api §9). */
+    @Transactional
+    fun deleteAllOf(userId: Long) {
+        deviceTokenRepository.deleteAllByUserId(userId)
+    }
+
     /** FCM이 무효라고 알려 준 토큰([PushResult.invalidTokens])을 지워요. */
     @Transactional
     fun removeInvalid(tokens: Collection<String>) {

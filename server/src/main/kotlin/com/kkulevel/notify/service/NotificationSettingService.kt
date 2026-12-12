@@ -36,6 +36,12 @@ class NotificationSettingService(
         return NotificationSettingsResponse.from(setting)
     }
 
+    /** 탈퇴한 사용자의 설정 줄을 지워요. 줄이 없어도 그대로 성공이에요 (internal-api §9). */
+    @Transactional
+    fun deleteOf(userId: Long) {
+        notificationSettingRepository.deleteByUserId(userId)
+    }
+
     /** 발송용: [userIds] 중 [type] 푸시를 끈 사용자. 비어 있으면 쿼리 없이 빈 Set이에요. */
     fun findMutedUserIds(
         userIds: Collection<Long>,

@@ -8,15 +8,17 @@ import com.kkulevel.friend.domain.Friendship
 import com.kkulevel.friend.domain.FriendshipRepository
 import com.kkulevel.friend.domain.FriendshipStatus
 import com.kkulevel.friend.dto.AddFriendResponse
+import com.kkulevel.friend.dto.BlockedUserResponse
 import com.kkulevel.friend.dto.FriendRequestResponse
 import com.kkulevel.friend.dto.FriendResponse
+import com.kkulevel.friend.dto.SentFriendRequestResponse
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import java.time.OffsetDateTime
 
 /**
- * 친구 요청·수락·거절·삭제·차단 (09). 두 사람 사이의 관계는 `friendships` 행 하나예요.
+ * 친구 요청·수락·거절·취소·삭제·차단·차단 해제 (09). 두 사람 사이의 관계는 `friendships` 행 하나예요.
  * 차단당한 사람이 친구 코드로 요청하면 없는 코드와 똑같이 답해서 차단 사실이 드러나지 않게 해요.
  */
 @Service
@@ -82,6 +84,26 @@ class FriendService(
         }
     }
 
+    /** 보낸 요청 목록. 아직 답을 받지 않은 요청만 최근 순이고, 받는 사람이 탈퇴했으면 빠져요 */
+    fun getSentRequests(userId: Long): List<SentFriendRequestResponse> {
+        val requests = friendshipRepository.findAllByUserIdAndStatusOrderByCreatedAtDescIdDesc(userId, FriendshipStatus.PENDING)
+        if (requests.isEmpty()) return emptyList()
+        val users = userService.findActiveUsers(requests.map { it.friendId }).associateBy { it.id }
+        return requests.mapNotNull { request ->
+            users[request.friendId]?.let { SentFriendRequestResponse(request.id, it.id, it.nickname.orEmpty(), request.createdAt) }
+        }
+    }
+
+    /** 내가 차단한 사람 목록. 최근에 차단한 사람이 먼저고, 나를 차단한 사람과 탈퇴한 사람은 빠져요 */
+    fun getBlockedUsers(userId: Long): List<BlockedUserResponse> {
+        val blocks = friendshipRepository.findAllByUserIdAndStatusOrderByCreatedAtDescIdDesc(userId, FriendshipStatus.BLOCKED)
+        if (blocks.isEmpty()) return emptyList()
+        val users = userService.findActiveUsers(blocks.map { it.friendId }).associateBy { it.id }
+        return blocks.mapNotNull { block ->
+            users[block.friendId]?.let { BlockedUserResponse(it.id, it.nickname.orEmpty(), block.createdAt) }
+        }
+    }
+
     /** 받은 사람만 수락할 수 있어요. 아니면 없는 요청처럼 404예요 */
     @Transactional
     fun accept(
@@ -99,6 +121,20 @@ class FriendService(
         friendshipRepository.delete(getReceivedRequest(userId, requestId))
     }
 
+    /** 보낸 사람만 취소할 수 있어요. 요청이 지워져서 받은 사람의 목록에서도 사라져요. 아니거나 이미 처리됐으면 404예요 */
+    @Transactional
+    fun cancel(
+        userId: Long,
+        requestId: Long,
+    ) {
+        val request =
+            friendshipRepository
+                .findByIdForUpdate(requestId)
+                ?.takeIf { it.userId == userId && it.status == FriendshipStatus.PENDING }
+                ?: throw requestNotFound(requestId)
+        friendshipRepository.delete(request)
+    }
+
     /** 두 사람 모두의 목록에서 사라져요. 친구 코드로 다시 요청할 수 있어요 */
     @Transactional
     fun delete(
@@ -114,7 +150,6 @@ class FriendService(
     /**
      * 친구 관계나 둘 사이의 요청(어느 방향이든)을 없애고 차단해요. 차단당한 사람은 내 코드로 요청할 수 없어요.
      * 친구도 요청 중도 아니면 404예요. 내가 이미 차단했으면 그대로 두고, 상대가 나를 차단했으면 관계가 없는 것처럼 404예요.
-     * 차단 해제는 아직 없어요.
      */
     @Transactional
     fun block(
@@ -131,6 +166,29 @@ class FriendService(
         }
     }
 
+    /**
+     * 내가 건 차단을 풀어요. 행을 지워서 친구 관계는 돌아오지 않고, 다시 친구가 되려면 새로 요청해요.
+     * 내가 차단하지 않았으면(상대가 나를 차단한 경우 포함) 관계가 없는 것처럼 404예요.
+     */
+    @Transactional
+    fun unblock(
+        userId: Long,
+        targetId: Long,
+    ) {
+        val block =
+            friendshipRepository
+                .findPairForUpdate(userId, targetId)
+                ?.takeIf { it.status == FriendshipStatus.BLOCKED && it.userId == userId }
+                ?: throw ApiException(ErrorCode.FRIEND_NOT_FOUND, "user $targetId is not blocked")
+        friendshipRepository.delete(block)
+    }
+
+    /** 탈퇴한 사용자의 관계를 방향과 상태에 관계없이 모두 지워요. 탈퇴 트랜잭션 안에서 불러요 */
+    @Transactional
+    fun deleteAllOf(userId: Long) {
+        friendshipRepository.deleteAllInvolving(userId)
+    }
+
     private fun getReceivedRequest(
         userId: Long,
         requestId: Long,
@@ -138,7 +196,7 @@ class FriendService(
         friendshipRepository
             .findByIdForUpdate(requestId)
             ?.takeIf { it.friendId == userId && it.status == FriendshipStatus.PENDING }
-            ?: throw ApiException(ErrorCode.FRIEND_REQUEST_NOT_FOUND, "friend request $requestId not found")
+            ?: throw requestNotFound(requestId)
 
     /**
      * 두 사람 사이의 행을 잠가서 돌려줘요. 행이 없으면 [status]로 새로 넣고 null을 돌려줘요.
@@ -157,6 +215,8 @@ class FriendService(
     }
 
     private fun codeNotFound() = ApiException(ErrorCode.FRIEND_CODE_NOT_FOUND)
+
+    private fun requestNotFound(requestId: Long) = ApiException(ErrorCode.FRIEND_REQUEST_NOT_FOUND, "friend request $requestId not found")
 
     private companion object {
         const val ATTEMPTS = 3

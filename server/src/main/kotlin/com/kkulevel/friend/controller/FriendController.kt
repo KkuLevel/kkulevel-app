@@ -5,9 +5,11 @@ import com.kkulevel.common.dto.ItemsResponse
 import com.kkulevel.friend.domain.FriendshipStatus
 import com.kkulevel.friend.dto.AddFriendRequest
 import com.kkulevel.friend.dto.AddFriendResponse
+import com.kkulevel.friend.dto.BlockedUserResponse
 import com.kkulevel.friend.dto.FriendCodeResponse
 import com.kkulevel.friend.dto.FriendRequestResponse
 import com.kkulevel.friend.dto.FriendResponse
+import com.kkulevel.friend.dto.SentFriendRequestResponse
 import com.kkulevel.friend.service.FriendService
 import io.swagger.v3.oas.annotations.Operation
 import jakarta.validation.Valid
@@ -56,11 +58,36 @@ class FriendController(
         @LoginUser userId: Long,
     ): ItemsResponse<FriendResponse> = ItemsResponse(friendService.getFriends(userId))
 
-    @Operation(summary = "받은 친구 요청", description = "아직 답하지 않은 받은 요청을 최근 순으로. 보낸 요청은 없어요.")
+    @Operation(
+        summary = "받은 친구 요청",
+        description = "아직 답하지 않은 받은 요청을 최근 순으로. 보낸 요청은 GET /friends/requests/sent에 있어요.",
+    )
     @GetMapping("/friends/requests")
     fun getRequests(
         @LoginUser userId: Long,
     ): ItemsResponse<FriendRequestResponse> = ItemsResponse(friendService.getReceivedRequests(userId))
+
+    @Operation(
+        summary = "보낸 친구 요청",
+        description = "내가 보내고 상대가 아직 답하지 않은 요청을 최근 순으로. user_id와 nickname은 받는 사람이에요. 받는 사람이 탈퇴했으면 빠져요.",
+    )
+    @GetMapping("/friends/requests/sent")
+    fun getSentRequests(
+        @LoginUser userId: Long,
+    ): ItemsResponse<SentFriendRequestResponse> = ItemsResponse(friendService.getSentRequests(userId))
+
+    @Operation(
+        summary = "보낸 친구 요청 취소",
+        description =
+            "요청을 보낸 사람만. 요청이 지워져서 받은 사람의 목록에서도 사라지고, 다시 요청할 수 있어요. " +
+                "없거나 내가 보낸 요청이 아니거나 이미 처리된 요청이면 404 FRIEND_REQUEST_NOT_FOUND예요.",
+    )
+    @DeleteMapping("/friends/requests/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun cancel(
+        @LoginUser userId: Long,
+        @PathVariable id: Long,
+    ) = friendService.cancel(userId, id)
 
     @Operation(summary = "친구 요청 수락", description = "요청을 받은 사람만. 아니거나 이미 처리한 요청이면 404 FRIEND_REQUEST_NOT_FOUND예요.")
     @PostMapping("/friends/requests/{id}/accept")
@@ -94,7 +121,7 @@ class FriendController(
         description =
             "친구 관계나 둘 사이의 요청(어느 방향이든)을 지우고, 상대가 내 코드로 요청하면 없는 코드처럼 404를 받게 해요. " +
                 "친구도 요청 중도 아니면 404 FRIEND_NOT_FOUND, 나 자신이면 400 INVALID_REQUEST예요. " +
-                "이미 차단했으면 그대로 204예요. 차단 해제는 아직 없어요.",
+                "이미 차단했으면 그대로 204예요.",
     )
     @PostMapping("/friends/{userId}/block")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -102,4 +129,23 @@ class FriendController(
         @LoginUser me: Long,
         @PathVariable userId: Long,
     ) = friendService.block(me, userId)
+
+    @Operation(summary = "차단 목록", description = "내가 차단한 사람을 최근에 차단한 순으로. 나를 차단한 사람과 탈퇴한 사람은 빠져요.")
+    @GetMapping("/friends/blocks")
+    fun getBlocks(
+        @LoginUser userId: Long,
+    ): ItemsResponse<BlockedUserResponse> = ItemsResponse(friendService.getBlockedUsers(userId))
+
+    @Operation(
+        summary = "차단 해제",
+        description =
+            "내가 건 차단만 풀어요. 친구 관계는 돌아오지 않고, 두 사람 모두 친구 코드로 다시 요청할 수 있어요. " +
+                "내가 차단하지 않은 상대(나를 차단한 상대 포함)면 404 FRIEND_NOT_FOUND예요.",
+    )
+    @DeleteMapping("/friends/{userId}/block")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun unblock(
+        @LoginUser me: Long,
+        @PathVariable userId: Long,
+    ) = friendService.unblock(me, userId)
 }

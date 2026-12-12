@@ -25,10 +25,9 @@ class FakeSettingsRepository(
         simulate()
         settings =
             settings.copy(
-                appointmentInvite = patch.appointmentInvite ?: settings.appointmentInvite,
+                submitted = patch.submitted ?: settings.submitted,
                 result = patch.result ?: settings.result,
                 feedbackRequest = patch.feedbackRequest ?: settings.feedbackRequest,
-                marketing = patch.marketing ?: settings.marketing,
             )
         return settings
     }

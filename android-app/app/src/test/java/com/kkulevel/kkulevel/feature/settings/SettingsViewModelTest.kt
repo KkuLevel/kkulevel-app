@@ -40,8 +40,11 @@ class SettingsViewModelTest {
 
             val state = vm.uiState.value
             assertFalse(state.isLoading)
-            assertTrue(state.notifications.appointmentInvite)
-            assertFalse(state.notifications.marketing)
+            assertEquals(
+                listOf(NotificationKey.SUBMITTED, NotificationKey.RESULT, NotificationKey.FEEDBACK_REQUEST),
+                NotificationKey.entries,
+            )
+            assertEquals(NotificationSettings(), state.notifications)
             assertTrue(state.showAccountSection)
         }
 
@@ -91,13 +94,13 @@ class SettingsViewModelTest {
             val vm = SettingsViewModel(repo)
             advanceUntilIdle()
 
-            vm.onToggle(NotificationKey.MARKETING, true)
-            assertTrue(vm.uiState.value.notifications.marketing)
-            assertTrue(NotificationKey.MARKETING in vm.uiState.value.pendingKeys)
+            vm.onToggle(NotificationKey.SUBMITTED, false)
+            assertFalse(vm.uiState.value.notifications.submitted)
+            assertTrue(NotificationKey.SUBMITTED in vm.uiState.value.pendingKeys)
 
             advanceUntilIdle()
             assertTrue(vm.uiState.value.pendingKeys.isEmpty())
-            assertTrue(repo.getNotificationSettings().marketing)
+            assertFalse(repo.getNotificationSettings().submitted)
         }
 
     @Test
@@ -136,7 +139,7 @@ class SettingsViewModelTest {
                         gate.await()
                         current =
                             current.copy(
-                                marketing = patch.marketing ?: current.marketing,
+                                submitted = patch.submitted ?: current.submitted,
                                 result = patch.result ?: current.result,
                             )
                         return current
@@ -147,19 +150,42 @@ class SettingsViewModelTest {
             val vm = SettingsViewModel(repo)
             advanceUntilIdle()
 
-            vm.onToggle(NotificationKey.MARKETING, true)
-            vm.onToggle(NotificationKey.MARKETING, false)
+            vm.onToggle(NotificationKey.SUBMITTED, false)
+            vm.onToggle(NotificationKey.SUBMITTED, true)
             vm.onToggle(NotificationKey.RESULT, false)
             advanceUntilIdle()
             assertEquals(2, calls.size)
-            assertTrue(vm.uiState.value.notifications.marketing)
+            assertFalse(vm.uiState.value.notifications.submitted)
 
             gate.complete(Unit)
             advanceUntilIdle()
-            assertTrue(vm.uiState.value.notifications.marketing)
+            assertFalse(vm.uiState.value.notifications.submitted)
             assertFalse(vm.uiState.value.notifications.result)
             assertTrue(vm.uiState.value.pendingKeys.isEmpty())
         }
+
+    @Test
+    fun `키마다 PATCH에는 해당 서버 키 하나만 실린다`() {
+        val expected =
+            mapOf(
+                NotificationKey.SUBMITTED to """{"submitted":false}""",
+                NotificationKey.RESULT to """{"result":false}""",
+                NotificationKey.FEEDBACK_REQUEST to """{"feedback_request":false}""",
+            )
+        NotificationKey.entries.forEach {
+            assertEquals(expected[it], Json.encodeToString(NotificationSettingsPatch.of(it, false)))
+        }
+    }
+
+    @Test
+    fun `모델에는 서버에 없는 초대와 마케팅 키가 없다`() {
+        assertEquals(
+            setOf("SUBMITTED", "RESULT", "FEEDBACK_REQUEST"),
+            NotificationKey.entries.map { it.name }.toSet(),
+        )
+        val json = Json { encodeDefaults = true }.encodeToString(NotificationSettings())
+        assertEquals("""{"submitted":true,"result":true,"feedback_request":true}""", json)
+    }
 
     @Test
     fun `PATCH 본문에는 바뀐 키만 들어간다`() {
@@ -171,7 +197,7 @@ class SettingsViewModelTest {
     fun `응답 JSON을 모델로 읽는다`() {
         val parsed =
             Json.decodeFromString<NotificationSettings>(
-                """{"appointment_invite":true,"result":true,"feedback_request":true,"marketing":false}""",
+                """{"submitted":true,"result":true,"feedback_request":true}""",
             )
         assertEquals(NotificationSettings(), parsed)
     }

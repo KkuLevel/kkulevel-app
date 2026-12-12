@@ -210,13 +210,7 @@ private fun SettingsContent(
             .padding(horizontal = Style.BodyPadding),
     ) {
         SectionLabel(R.string.settings_section_notifications)
-        val toggles =
-            listOf(
-                NotificationKey.APPOINTMENT_INVITE to R.string.settings_notification_appointment_invite,
-                NotificationKey.RESULT to R.string.settings_notification_result,
-                NotificationKey.FEEDBACK_REQUEST to R.string.settings_notification_feedback_request,
-                NotificationKey.MARKETING to R.string.settings_notification_marketing,
-            )
+        val toggles = NotificationKey.entries.map { it to it.labelRes() }
         toggles.forEachIndexed { index, (key, label) ->
             ToggleRow(
                 label = label,
@@ -241,6 +235,14 @@ private fun SettingsContent(
         }
     }
 }
+
+@StringRes
+private fun NotificationKey.labelRes(): Int =
+    when (this) {
+        NotificationKey.SUBMITTED -> R.string.settings_notification_submitted
+        NotificationKey.RESULT -> R.string.settings_notification_result
+        NotificationKey.FEEDBACK_REQUEST -> R.string.settings_notification_feedback_request
+    }
 
 @Composable
 private fun SectionLabel(

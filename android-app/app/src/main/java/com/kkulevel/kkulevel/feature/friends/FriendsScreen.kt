@@ -35,6 +35,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -84,6 +85,8 @@ fun FriendsRoute(modifier: Modifier = Modifier, viewModel: FriendsViewModel = hi
         onConfirm = viewModel::onConfirm,
         onConfirmDismiss = viewModel::onConfirmDismiss,
         onActionFailedShown = viewModel::onActionFailedShown,
+        onRefreshFailedShown = viewModel::onRefreshFailedShown,
+        onRefreshRetry = viewModel::onRefreshRetry,
         onRetry = viewModel::load,
         modifier = modifier,
     )
@@ -104,12 +107,14 @@ fun FriendsScreen(
     onConfirm: () -> Unit,
     onConfirmDismiss: () -> Unit,
     onActionFailedShown: () -> Unit,
+    onRefreshFailedShown: () -> Unit,
+    onRefreshRetry: () -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // Material 기본 글자 스타일(줄 높이 24sp)을 빼고 서체의 기본 줄 높이를 써요. 와이어프레임의 줄 높이가 "normal"이에요
     CompositionLocalProvider(LocalTextStyle provides TextStyle.Default) {
-        FriendsContent(uiState, onQueryChange, onAddClick, onAddCodeChange, onAddSubmit, onAddDismiss, onAccept, onDecline, onDeleteClick, onBlockClick, onConfirm, onConfirmDismiss, onActionFailedShown, onRetry, modifier)
+        FriendsContent(uiState, onQueryChange, onAddClick, onAddCodeChange, onAddSubmit, onAddDismiss, onAccept, onDecline, onDeleteClick, onBlockClick, onConfirm, onConfirmDismiss, onActionFailedShown, onRefreshFailedShown, onRefreshRetry, onRetry, modifier)
     }
 }
 
@@ -128,6 +133,8 @@ private fun FriendsContent(
     onConfirm: () -> Unit,
     onConfirmDismiss: () -> Unit,
     onActionFailedShown: () -> Unit,
+    onRefreshFailedShown: () -> Unit,
+    onRefreshRetry: () -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier,
 ) {
@@ -137,6 +144,15 @@ private fun FriendsContent(
         if (uiState.actionFailed) {
             snackbarHostState.showSnackbar(actionFailedMessage)
             onActionFailedShown()
+        }
+    }
+    val refreshFailedMessage = stringResource(R.string.friends_refresh_failed)
+    val retryLabel = stringResource(R.string.friends_retry)
+    LaunchedEffect(uiState.refreshFailed) {
+        if (uiState.refreshFailed) {
+            val result = snackbarHostState.showSnackbar(refreshFailedMessage, actionLabel = retryLabel)
+            onRefreshFailedShown()
+            if (result == SnackbarResult.ActionPerformed) onRefreshRetry()
         }
     }
 
@@ -593,7 +609,7 @@ private fun FriendsScreenPreview() {
                 ),
             onQueryChange = {}, onAddClick = {}, onAddCodeChange = {}, onAddSubmit = {}, onAddDismiss = {},
             onAccept = {}, onDecline = {}, onDeleteClick = {}, onBlockClick = {}, onConfirm = {},
-            onConfirmDismiss = {}, onActionFailedShown = {}, onRetry = {},
+            onConfirmDismiss = {}, onActionFailedShown = {}, onRefreshFailedShown = {}, onRefreshRetry = {}, onRetry = {},
         )
     }
 }

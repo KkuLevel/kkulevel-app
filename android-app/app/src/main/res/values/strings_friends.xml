@@ -18,6 +18,7 @@
     <string name="friends_empty_search">검색 결과가 없어요</string>
     <string name="friends_load_failed">친구 목록을 불러오지 못했어요</string>
     <string name="friends_retry">다시 시도</string>
+    <string name="friends_refresh_failed">목록을 새로 불러오지 못했어요</string>
     <string name="friends_action_failed">처리하지 못했어요. 잠시 뒤에 다시 해 주세요</string>
     <string name="friends_add_dialog_title">친구 추가</string>
     <string name="friends_add_dialog_label">친구 코드</string>

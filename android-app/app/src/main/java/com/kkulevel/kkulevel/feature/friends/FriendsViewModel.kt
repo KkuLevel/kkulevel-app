@@ -88,6 +88,7 @@ class FriendsViewModel
                             it.copy(
                                 friends = lists?.first ?: it.friends,
                                 requests = lists?.second ?: it.requests,
+                                refreshFailed = it.refreshFailed || lists == null,
                                 addDialog = null,
                             )
                         }
@@ -103,18 +104,46 @@ class FriendsViewModel
             }
         }
 
-        fun onAccept(requestId: Long) = actOnRequest(requestId) { repository.acceptRequest(requestId) }
+        fun onAccept(requestId: Long) =
+            actOnRequest(requestId, local = { state ->
+                val request = state.requests.firstOrNull { it.requestId == requestId }
+                val friends =
+                    if (request == null || state.friends.any { it.userId == request.userId }) {
+                        state.friends
+                    } else {
+                        state.friends + Friend(request.userId, request.nickname, 0)
+                    }
+                state.copy(friends = friends, requests = state.requests.filterNot { it.requestId == requestId })
+            }) { repository.acceptRequest(requestId) }
 
-        fun onDecline(requestId: Long) = actOnRequest(requestId) { repository.declineRequest(requestId) }
+        fun onDecline(requestId: Long) =
+            actOnRequest(requestId, local = { state ->
+                state.copy(requests = state.requests.filterNot { it.requestId == requestId })
+            }) { repository.declineRequest(requestId) }
 
         private fun actOnRequest(
             requestId: Long,
+            local: (FriendsUiState) -> FriendsUiState,
             block: suspend () -> Unit,
         ) {
-            if (requestId in _uiState.value.pendingRequestIds) return
+            // 이미 처리해서 목록에서 빠진 요청은 다시 보내지 않아요
+            val state = _uiState.value
+            if (requestId in state.pendingRequestIds || state.requests.none { it.requestId == requestId }) return
             _uiState.update { it.copy(pendingRequestIds = it.pendingRequestIds + requestId) }
-            act(onDone = { _uiState.update { it.copy(pendingRequestIds = it.pendingRequestIds - requestId) } }, block)
+            act(
+                local = local,
+                onDone = { _uiState.update { it.copy(pendingRequestIds = it.pendingRequestIds - requestId) } },
+                block = block,
+            )
         }
+
+        private fun removeFriend(userId: Long): (FriendsUiState) -> FriendsUiState =
+            { state ->
+                state.copy(
+                    friends = state.friends.filterNot { it.userId == userId },
+                    requests = state.requests.filterNot { it.userId == userId },
+                )
+            }
 
         fun onDeleteClick(friend: Friend) {
             _uiState.update { it.copy(confirm = FriendConfirm.Delete(friend)) }
@@ -132,8 +161,10 @@ class FriendsViewModel
             val confirm = _uiState.value.confirm ?: return
             _uiState.update { it.copy(confirm = null) }
             when (confirm) {
-                is FriendConfirm.Delete -> act { repository.deleteFriend(confirm.friend.userId) }
-                is FriendConfirm.Block -> act { repository.blockFriend(confirm.friend.userId) }
+                is FriendConfirm.Delete ->
+                    act(local = removeFriend(confirm.friend.userId)) { repository.deleteFriend(confirm.friend.userId) }
+                is FriendConfirm.Block ->
+                    act(local = removeFriend(confirm.friend.userId)) { repository.blockFriend(confirm.friend.userId) }
             }
         }
 
@@ -141,8 +172,32 @@ class FriendsViewModel
             _uiState.update { it.copy(actionFailed = false) }
         }
 
-        /** 바꾸는 요청을 보내고 목록을 다시 받아요. 바꾸기가 실패해도 서버 기준으로 맞춰요 */
+        fun onRefreshFailedShown() {
+            _uiState.update { it.copy(refreshFailed = false) }
+        }
+
+        /** 목록만 다시 받아요. 또 실패하면 같은 안내를 다시 보여요 */
+        fun onRefreshRetry() {
+            viewModelScope.launch {
+                mutex.withLock {
+                    val lists = runCatchingLists()
+                    _uiState.update {
+                        it.copy(
+                            friends = lists?.first ?: it.friends,
+                            requests = lists?.second ?: it.requests,
+                            refreshFailed = lists == null,
+                        )
+                    }
+                }
+            }
+        }
+
+        /**
+         * 바꾸는 요청을 보내요. 성공하면 [local]로 화면을 먼저 고치고 목록을 다시 받아요.
+         * 다시 받기가 실패하면 고친 화면을 두고 안내해요. 바꾸기가 실패하면 화면은 그대로예요
+         */
         private fun act(
+            local: (FriendsUiState) -> FriendsUiState,
             onDone: () -> Unit = {},
             block: suspend () -> Unit,
         ) {
@@ -158,13 +213,14 @@ class FriendsViewModel
                             } catch (e: Exception) {
                                 true
                             }
+                        if (!failed) _uiState.update(local)
                         val lists = runCatchingLists()
                         _uiState.update {
                             it.copy(
                                 friends = lists?.first ?: it.friends,
                                 requests = lists?.second ?: it.requests,
-                                // 바꾸기는 됐고 다시 받기만 실패한 경우는 실패로 알리지 않아요
                                 actionFailed = it.actionFailed || failed,
+                                refreshFailed = it.refreshFailed || (!failed && lists == null),
                             )
                         }
                     }

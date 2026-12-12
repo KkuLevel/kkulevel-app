@@ -31,6 +31,8 @@ data class FriendsUiState(
     val addDialog: AddFriendDialogState? = null,
     val confirm: FriendConfirm? = null,
     val actionFailed: Boolean = false,
+    /** 바꾸기는 됐는데 목록을 다시 받지 못했어요 */
+    val refreshFailed: Boolean = false,
     /** 수락·거절을 보내는 중인 요청. 버튼을 막는 데 써요 */
     val pendingRequestIds: Set<Long> = emptySet(),
 ) {

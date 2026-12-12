@@ -26,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -62,7 +63,8 @@ fun KkuNavigation(
     val controller = rememberNavController()
     val snackbars = remember { SnackbarHostState() }
     val shouldAsk by rememberUpdatedState(shouldAskForNotifications)
-    val navigator = remember(controller, snackbars) { KkuNavigator(controller, snackbars) { shouldAsk() } }
+    val scope = rememberCoroutineScope()
+    val navigator = remember(controller, snackbars, scope) { KkuNavigator(controller, snackbars, scope) { shouldAsk() } }
     val current by controller.currentBackStackEntryAsState()
     val destination = current?.destination
     val appGraphActive = destination?.let {
@@ -115,6 +117,10 @@ fun KkuNavigation(
                 kkuScreen<KkuRoute.MyPage>(content)
                 kkuScreen<KkuRoute.PhotoManage>(content)
                 kkuScreen<KkuRoute.Settings>(content)
+                kkuScreen<KkuRoute.ChangeEmail>(content)
+                kkuScreen<KkuRoute.ChangePassword>(content)
+                kkuScreen<KkuRoute.Terms>(content)
+                kkuScreen<KkuRoute.Privacy>(content)
             }
             kkuScreen<KkuRoute.PhotoSource>(content)
             kkuScreen<KkuRoute.PhotoRegister>(content)

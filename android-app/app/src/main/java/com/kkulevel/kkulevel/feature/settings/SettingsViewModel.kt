@@ -36,7 +36,7 @@ class SettingsViewModel
                     // 로그인 방식만 못 읽으면 토글은 보여 주고 계정 구역만 숨겨요
                     val loginType =
                         try {
-                            repository.getLoginType()
+                            repository.getMe().loginType
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Exception) {

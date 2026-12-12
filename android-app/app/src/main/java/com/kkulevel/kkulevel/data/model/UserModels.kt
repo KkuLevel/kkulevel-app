@@ -25,6 +25,8 @@ data class MeResponse(
     @SerialName("nickname") val nickname: String? = null,
     @SerialName("profile_image_path") val profileImagePath: String? = null,
     @SerialName("login_type") val loginType: LoginType,
+    /** 이메일 가입 계정만 값이 있고 소셜 계정은 null이에요 */
+    @SerialName("email") val email: String? = null,
     @SerialName("onboarded") val onboarded: Boolean,
     @SerialName("terms_agreed") val termsAgreed: Boolean,
 )

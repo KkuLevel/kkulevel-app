@@ -58,3 +58,25 @@ data class NotificationSettingsPatch(
             }
     }
 }
+
+/** `PUT /users/me/email` */
+@Serializable
+data class ChangeEmailRequest(
+    @SerialName("email") val email: String,
+    @SerialName("current_password") val currentPassword: String,
+)
+
+/** `PUT /users/me/password`. 성공하면 204이고, 이 기기 세션은 남고 다른 기기는 로그아웃돼요 */
+@Serializable
+data class ChangePasswordRequest(
+    @SerialName("current_password") val currentPassword: String,
+    @SerialName("new_password") val newPassword: String,
+)
+
+/** 이메일·비밀번호 변경에서 서버가 보내는 에러 코드예요 */
+object AccountErrorCode {
+    const val WRONG_PASSWORD = "AUTH_WRONG_PASSWORD"
+    const val EMAIL_TAKEN = "AUTH_EMAIL_TAKEN"
+    const val NOT_EMAIL_ACCOUNT = "AUTH_NOT_EMAIL_ACCOUNT"
+    const val INVALID_REQUEST = "INVALID_REQUEST"
+}

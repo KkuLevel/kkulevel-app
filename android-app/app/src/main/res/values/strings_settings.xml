@@ -16,4 +16,35 @@
     <string name="settings_load_failed">설정을 불러오지 못했어요</string>
     <string name="settings_retry">다시 시도</string>
     <string name="settings_toggle_failed">알림 설정을 바꾸지 못했어요. 잠시 뒤에 다시 해 주세요</string>
+    <!-- 12-A·12-B 계정 -->
+    <string name="account_current_email">지금 이메일</string>
+    <string name="account_new_email">새 이메일</string>
+    <string name="account_new_email_placeholder">새 이메일 주소</string>
+    <string name="account_new_email_helper">로그인할 때 이 주소를 써요</string>
+    <string name="account_email_taken">이미 가입된 이메일이에요</string>
+    <string name="account_password_check">비밀번호 확인</string>
+    <string name="account_password_check_helper">본인 확인을 위해 지금 비밀번호를 입력해 주세요</string>
+    <string name="account_current_password">지금 비밀번호</string>
+    <string name="account_wrong_password">비밀번호가 맞지 않아요</string>
+    <string name="account_new_password">새 비밀번호</string>
+    <string name="account_new_password_helper">8~64자로 영문과 숫자를 섞어 주세요</string>
+    <string name="account_new_password_length">8~64자로 입력해 주세요</string>
+    <string name="account_new_password_mix">영문과 숫자를 섞어 주세요</string>
+    <string name="account_new_password_too_long">비밀번호가 너무 길어요. 조금 줄여 주세요</string>
+    <string name="account_new_password_same">지금 비밀번호와 달라야 해요</string>
+    <string name="account_confirm_password">새 비밀번호 확인</string>
+    <string name="account_confirm_password_placeholder">새 비밀번호 다시 입력</string>
+    <string name="account_password_mismatch">새 비밀번호가 서로 달라요</string>
+    <string name="account_password_note">바꾸면 이 기기를 뺀 다른 기기에서는 로그아웃돼요.</string>
+    <string name="account_save">저장</string>
+    <string name="account_email_load_failed">이메일을 불러오지 못했어요</string>
+    <string name="account_email_changed">이메일을 바꿨어요</string>
+    <string name="account_password_changed">비밀번호를 바꿨어요</string>
+    <string name="account_not_email_account">이메일로 가입한 계정만 바꿀 수 있어요</string>
+    <string name="account_invalid_request">입력한 내용을 다시 확인해 주세요</string>
+    <string name="account_network">인터넷 연결을 확인해 주세요</string>
+    <string name="account_failed">저장하지 못했어요. 잠시 뒤에 다시 해 주세요</string>
+
+    <!-- 12-C 약관·방침 -->
+    <string name="policy_load_failed">문서를 열지 못했어요</string>
 </resources>

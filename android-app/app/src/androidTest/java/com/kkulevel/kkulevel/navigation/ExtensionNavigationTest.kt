@@ -123,6 +123,57 @@ class ExtensionNavigationTest {
     }
 
     @Test
+    fun settingsOpensEachAccountAndPolicyScreenAndBackReturnsSettings() {
+        lateinit var navigator: KkuNavigator
+        compose.setContent {
+            KkuTheme {
+                KkuNavigation(startDestination = MyPageGraph) { route, nav, padding ->
+                    navigator = nav
+                    val modifier = Modifier.padding(padding)
+                    when (route) {
+                        KkuRoute.Settings -> Text("12 설정", modifier)
+                        KkuRoute.ChangeEmail, KkuRoute.ChangePassword, KkuRoute.Terms, KkuRoute.Privacy ->
+                            Button({ nav.back() }, modifier) { Text("$route 뒤로") }
+                        else -> Text(route.toString(), modifier)
+                    }
+                }
+            }
+        }
+        compose.runOnIdle { navigator.open(KkuRoute.Settings) }
+        for (route in listOf(KkuRoute.ChangeEmail, KkuRoute.ChangePassword, KkuRoute.Terms, KkuRoute.Privacy)) {
+            compose.runOnIdle { navigator.open(route) }
+            compose.onNodeWithText("$route 뒤로").assertIsDisplayed()
+            compose.onNodeWithText("마이").assertDoesNotExist()
+            compose.onNodeWithText("$route 뒤로").performClick()
+            compose.onNodeWithText("12 설정").assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun backWithMessageReturnsToSettingsAndShowsTheSnackbar() {
+        lateinit var navigator: KkuNavigator
+        compose.setContent {
+            KkuTheme {
+                KkuNavigation(startDestination = MyPageGraph) { route, nav, padding ->
+                    navigator = nav
+                    val modifier = Modifier.padding(padding)
+                    when (route) {
+                        KkuRoute.Settings -> Text("12 설정", modifier)
+                        KkuRoute.ChangePassword ->
+                            Button({ nav.backWithMessage("비밀번호를 바꿨어요") }, modifier) { Text("12-B 저장") }
+                        else -> Text(route.toString(), modifier)
+                    }
+                }
+            }
+        }
+        compose.runOnIdle { navigator.open(KkuRoute.Settings) }
+        compose.runOnIdle { navigator.open(KkuRoute.ChangePassword) }
+        compose.onNodeWithText("12-B 저장").performClick()
+        compose.onNodeWithText("12 설정").assertIsDisplayed()
+        compose.onNodeWithText("비밀번호를 바꿨어요").assertIsDisplayed()
+    }
+
+    @Test
     fun bellOpensNotificationsWithoutTabBarAndBackReturnsHome() {
         show()
         compose.onNodeWithText("03 종").performClick()

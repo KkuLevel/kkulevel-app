@@ -5,11 +5,14 @@ import androidx.navigation.NavHostController
 import androidx.navigation.NavOptionsBuilder
 import androidx.navigation.NavDestination.Companion.hasRoute
 import java.io.IOException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 
 class KkuNavigator internal constructor(
     private val controller: NavHostController,
     internal val snackbars: SnackbarHostState,
+    private val scope: CoroutineScope,
     private val shouldAskForNotifications: suspend () -> Boolean,
 ) {
     fun open(route: KkuRoute) {
@@ -18,6 +21,18 @@ class KkuNavigator internal constructor(
 
     fun back() {
         controller.popBackStack()
+    }
+
+    /**
+     * 지금 화면을 닫고 돌아간 화면 위에 [message]를 스낵바로 띄워요.
+     * 닫힌 화면의 코루틴은 취소되니 내비게이션 범위에서 띄워요
+     */
+    fun backWithMessage(message: String) {
+        controller.popBackStack()
+        scope.launch {
+            snackbars.currentSnackbarData?.dismiss()
+            snackbars.showSnackbar(message)
+        }
     }
 
     fun openHome() {

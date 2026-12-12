@@ -1,6 +1,7 @@
 package com.kkulevel.kkulevel.feature.settings
 
 import com.kkulevel.kkulevel.data.model.LoginType
+import com.kkulevel.kkulevel.data.model.MeResponse
 import com.kkulevel.kkulevel.feature.settings.data.FakeSettingsRepository
 import com.kkulevel.kkulevel.feature.settings.data.NotificationKey
 import com.kkulevel.kkulevel.feature.settings.data.NotificationSettings
@@ -51,10 +52,12 @@ class SettingsViewModelTest {
     @Test
     fun `소셜 로그인 계정은 계정 구역을 숨긴다`() =
         runTest {
-            val vm = SettingsViewModel(FakeSettingsRepository(loginType = LoginType.KAKAO))
-            advanceUntilIdle()
+            for (loginType in listOf(LoginType.KAKAO, LoginType.GOOGLE, LoginType.APPLE)) {
+                val vm = SettingsViewModel(FakeSettingsRepository(loginType = loginType))
+                advanceUntilIdle()
 
-            assertFalse(vm.uiState.value.showAccountSection)
+                assertFalse("$loginType", vm.uiState.value.showAccountSection)
+            }
         }
 
     @Test
@@ -63,7 +66,7 @@ class SettingsViewModelTest {
             val base = FakeSettingsRepository()
             val repo =
                 object : SettingsRepository by base {
-                    override suspend fun getLoginType(): LoginType = throw RuntimeException("fail")
+                    override suspend fun getMe(): MeResponse = throw RuntimeException("fail")
                 }
             val vm = SettingsViewModel(repo)
             advanceUntilIdle()
@@ -145,7 +148,17 @@ class SettingsViewModelTest {
                         return current
                     }
 
-                    override suspend fun getLoginType() = LoginType.EMAIL
+                    override suspend fun getMe() = FakeSettingsRepository().getMe()
+
+                    override suspend fun changeEmail(
+                        email: String,
+                        currentPassword: String,
+                    ) = throw UnsupportedOperationException()
+
+                    override suspend fun changePassword(
+                        currentPassword: String,
+                        newPassword: String,
+                    ) = throw UnsupportedOperationException()
                 }
             val vm = SettingsViewModel(repo)
             advanceUntilIdle()

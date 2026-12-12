@@ -15,6 +15,7 @@ import mockwebserver3.MockWebServer
 import okhttp3.MediaType.Companion.toMediaType
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
@@ -95,18 +96,113 @@ class ServerSettingsRepositoryTest {
         }
 
     @Test
-    fun `로그인 방식은 내 정보의 login_type에서 읽는다`() =
+    fun `내 정보에서 로그인 방식과 이메일을 읽는다`() =
         runTest {
             enqueue(
-                """{"id":1,"nickname":"검증","profile_image_path":null,"login_type":"email","onboarded":true,"terms_agreed":true}""",
+                """{"id":1,"nickname":"검증","profile_image_path":null,"login_type":"email","email":"minji@example.com","onboarded":true,"terms_agreed":true}""",
             )
 
-            val loginType = repository.getLoginType()
+            val me = repository.getMe()
 
             val request = server.takeRequest()
             assertEquals("GET", request.method)
             assertEquals("/users/me", request.url.encodedPath)
-            assertEquals(LoginType.EMAIL, loginType)
+            assertEquals(LoginType.EMAIL, me.loginType)
+            assertEquals("minji@example.com", me.email)
+        }
+
+    @Test
+    fun `소셜 계정은 이메일이 null이다`() =
+        runTest {
+            enqueue(
+                """{"id":1,"nickname":"검증","profile_image_path":null,"login_type":"kakao","email":null,"onboarded":true,"terms_agreed":true}""",
+            )
+
+            val me = repository.getMe()
+
+            assertEquals(LoginType.KAKAO, me.loginType)
+            assertNull(me.email)
+        }
+
+    @Test
+    fun `이메일 변경은 새 이메일과 지금 비밀번호를 PUT으로 보낸다`() =
+        runTest {
+            enqueue(
+                """{"id":1,"nickname":"검증","profile_image_path":null,"login_type":"email","email":"new@example.com","onboarded":true,"terms_agreed":true}""",
+            )
+
+            val me = repository.changeEmail("new@example.com", "password1")
+
+            val request = server.takeRequest()
+            assertEquals("PUT", request.method)
+            assertEquals("/users/me/email", request.url.encodedPath)
+            val body = KkuNetworkJson.parseToJsonElement(request.body!!.utf8()).jsonObject
+            assertEquals(setOf("email", "current_password"), body.keys)
+            assertEquals("\"new@example.com\"", body["email"].toString())
+            assertEquals("new@example.com", me.email)
+        }
+
+    @Test
+    fun `비밀번호 변경은 204를 받는다`() =
+        runTest {
+            server.enqueue(MockResponse.Builder().code(204).build())
+
+            repository.changePassword("password1", "newpassword2")
+
+            val request = server.takeRequest()
+            assertEquals("PUT", request.method)
+            assertEquals("/users/me/password", request.url.encodedPath)
+            val body = KkuNetworkJson.parseToJsonElement(request.body!!.utf8()).jsonObject
+            assertEquals(setOf("current_password", "new_password"), body.keys)
+        }
+
+    @Test
+    fun `지금 비밀번호가 틀리면 AUTH_WRONG_PASSWORD로 알린다`() =
+        runTest {
+            enqueue("""{"error":{"code":"AUTH_WRONG_PASSWORD","message":"current password is incorrect"}}""", code = 400)
+
+            try {
+                repository.changePassword("wrong", "newpassword2")
+                fail("400인데 성공했어요")
+            } catch (e: KkuApiException) {
+                assertEquals("AUTH_WRONG_PASSWORD", e.code)
+                assertEquals(400, e.status)
+            }
+        }
+
+    private suspend fun assertFails(
+        code: String,
+        status: Int,
+        request: suspend () -> Unit,
+    ) {
+        enqueue("""{"error":{"code":"$code","message":"test"}}""", code = status)
+        try {
+            request()
+            fail("$status 인데 성공했어요")
+        } catch (e: KkuApiException) {
+            assertEquals(code, e.code)
+            assertEquals(status, e.status)
+        }
+    }
+
+    @Test
+    fun `이미 가입된 이메일이면 AUTH_EMAIL_TAKEN으로 알린다`() =
+        runTest {
+            assertFails("AUTH_EMAIL_TAKEN", 409) { repository.changeEmail("taken@example.com", "password1") }
+        }
+
+    @Test
+    fun `소셜 계정이면 AUTH_NOT_EMAIL_ACCOUNT로 알린다`() =
+        runTest {
+            assertFails("AUTH_NOT_EMAIL_ACCOUNT", 403) { repository.changeEmail("new@example.com", "password1") }
+            assertFails("AUTH_NOT_EMAIL_ACCOUNT", 403) { repository.changePassword("password1", "newpassword2") }
+        }
+
+    @Test
+    fun `너무 자주 시도하면 RATE_LIMITED로 알린다`() =
+        runTest {
+            assertFails("RATE_LIMITED", 429) { repository.changeEmail("new@example.com", "password1") }
+            assertFails("RATE_LIMITED", 429) { repository.changePassword("password1", "newpassword2") }
         }
 
     @Test

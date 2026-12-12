@@ -52,6 +52,7 @@
 | 친구 | 요청을 수락해서 서로의 친구 목록에 보이는 사이 | `friendships.status = accepted` | |
 | 함께한 약속 수 | 나와 친구가 둘 다 참여한 약속 수. 취소된 약속은 세지 않음 | JSON `appointment_count` | |
 | 차단 | 친구 관계와 요청을 지우고 상대가 다시 요청하지 못하게 하는 일 | `friendships.status = blocked`, `POST /friends/{user_id}/block` | |
+| 차단 해제 | 내가 건 차단을 푸는 일. 친구로 돌아가지 않고 다시 요청할 수 있게 됨 | `DELETE /friends/{user_id}/block`, JSON `blocked_at` | |
 
 ## 피드백
 

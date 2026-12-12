@@ -43,10 +43,11 @@
 | 12 | friend → auth | `UserService.findActiveByFriendCode(rawCode)` | 가짜 없이 처음부터 구현 |
 | 13 | friend → auth | `UserService.getOrAssignFriendCode(userId)` | 가짜 없이 처음부터 구현 |
 | 14 | friend → appointment | `AppointmentService.countSharedAppointments(userId, otherUserIds)` | 가짜 없이 처음부터 구현 |
+| 15 | auth → friend·notify·photo (이벤트) | `UserWithdrawnEvent(userId)` | 가짜 없이 처음부터 구현 |
 
-5~7행의 역할 분담은 #20에 따라 확정됐어요. 스케줄러는 feedback에 두므로 이전 제안의 `scheduler(notify) → notify` 행은 쓰지 않아요. 8행은 #71, 스케줄러는 #90으로 dev에 병합됐어요. 9행은 auth에 구현됐고, appointment가 참여자 목록과 `other_nicknames`에 써요 (§7, #162). 10행은 dev에 구현돼 있으며 결과 계산 전에 사용해요 (§2). 11~14행은 friend가 쓰는 호출이고 §8에 있어요 (#295).
+5~7행의 역할 분담은 #20에 따라 확정됐어요. 스케줄러는 feedback에 두므로 이전 제안의 `scheduler(notify) → notify` 행은 쓰지 않아요. 8행은 #71, 스케줄러는 #90으로 dev에 병합됐어요. 9행은 auth에 구현됐고, appointment가 참여자 목록과 `other_nicknames`에 써요 (§7, #162). 10행은 dev에 구현돼 있으며 결과 계산 전에 사용해요 (§2). 11~14행은 friend가 쓰는 호출이고 §8에 있어요 (#295). 15행은 메서드 호출이 아니라 Spring 애플리케이션 이벤트예요 (§9, #296).
 
-`scale`과 `notify`는 다른 기능을 호출하지 않아요.
+`scale`과 `notify`는 다른 기능을 호출하지 않아요. notify는 §9의 탈퇴 이벤트를 받기만 해요.
 
 ---
 
@@ -341,6 +342,38 @@ fun countSharedAppointments(userId: Long, otherUserIds: Collection<Long>): Map<L
 
 ---
 
+## 9. 탈퇴 정리 · auth → friend, notify, photo (이벤트)
+
+#296에서 추가했어요. 사용자가 탈퇴하면(`DELETE /users/me`) 다른 기능이 가진 그 사용자의 행도 지워야 해요. auth가 각 기능의 Service를 직접 부르면 friend → auth 호출과 순환이 생겨서, auth는 이벤트를 발행하기만 하고 각 기능이 자기 리스너에서 자기 테이블을 지워요.
+
+```kotlin
+// common/event/UserWithdrawnEvent.kt
+data class UserWithdrawnEvent(val userId: Long)
+
+// auth/service/UserService.kt의 withdraw
+user.withdraw(now)                                  // deleted_at 채우기
+eventPublisher.publishEvent(UserWithdrawnEvent(userId))
+sessionTokenService.revokeAll(userId)               // 정리가 끝난 뒤에 세션 삭제
+```
+
+| 받는 기능 | 리스너 | 지우는 것 |
+|---|---|---|
+| friend | `friend/service/FriendWithdrawalListener` | `friendships`에서 그 사용자가 들어간 행 전부 (방향·상태 관계없이) |
+| notify | `notify/service/NotifyWithdrawalListener` | `device_tokens`의 그 사용자 토큰 전부, `notification_settings`의 그 사용자 줄 |
+| photo | `photo/service/PhotoWithdrawalListener` | `level_photos`의 그 사용자 행 전부와 저장 파일(원본·썸네일) |
+
+- **같은 트랜잭션에서 처리해요.** `UserService.withdraw`는 사용자 행에 `deleted_at`을 채운 뒤 같은 트랜잭션 안에서 이벤트를 발행하고, 리스너가 모두 끝나면 세션을 지워요. 리스너는 `@EventListener`(동기)라 그 트랜잭션에 참여해요. 리스너 하나라도 실패하면 세션을 지우기 전에 예외가 나서 탈퇴까지 롤백되고 앱은 500을 받아요. 세션도 남아서 같은 토큰으로 다시 탈퇴할 수 있고, 탈퇴는 됐는데 친구 관계나 기기 토큰이 남는 상태가 생기지 않아요. 커밋 뒤에 처리하면(`AFTER_COMMIT`) 정리가 실패해도 알 수 없고 다시 할 방법이 없어서 쓰지 않았어요.
+- 사진 파일은 `PhotoService`의 기존 삭제 경로를 써서 **커밋한 뒤에** 지워요. 롤백되면 파일이 남아요. 커밋 뒤에 파일 하나를 못 지우면 로그만 남기고 나머지 파일을 지워요. 탈퇴 응답은 성공이에요.
+- 리스너끼리 순서는 정하지 않았어요. 서로 다른 테이블만 지워서 순서와 관계없어요.
+- 이벤트 타입은 `common/event`에 있어요. 리스너는 이벤트를 받기만 하고 auth를 호출하지 않으며, auth 패키지를 import하지도 않아요 (서버 컨벤션 §1).
+- 받은 알림 기록(`notifications`), 약속·피드백 기록, 스케일, 온보딩 평가는 이 이벤트로 지우지 않아요. 지난 약속 기록에 닉네임이 남는 것과 같은 이유예요 (§7).
+- 탈퇴와 동시에 다른 사람이 그 사용자에게 친구 요청을 보내면, 정리한 뒤에 행이 하나 생길 수 있어요. 목록은 탈퇴한 사람을 빼고 보여 줘서(§8 `findActiveUsers`) 화면에는 나오지 않아요.
+- 탈퇴하는 본인이 같은 때 보낸 요청(이미 세션 확인을 통과한 `POST /devices`, `POST /photos`)이 정리 뒤에 커밋되면 그 행은 남을 수 있어요.
+- #296 전에 탈퇴한 사용자의 행은 `V17__cleanup_withdrawn_user_data.sql`이 한 번 지워요. 사진 파일은 SQL로 지울 수 없어서 `PHOTO_DIR`에 남아요.
+- 새 기능이 사용자별 데이터를 가지면 같은 방식으로 자기 리스너를 두고 이 표에 더해요.
+
+---
+
 ## 변경 이력
 
 | 날짜 | 변경 | 작성 |
@@ -355,3 +388,4 @@ fun countSharedAppointments(userId: Long, otherUserIds: Collection<Long>): Map<L
 | 2026-12-10 | §5 `other_nicknames`, §7 참여자 목록 닉네임 연결 (#162) | 최서준 |
 | 2026-12-12 | §8 friend가 `users`·약속 테이블을 SQL로 읽는 범위 (#273) | 이종원 |
 | 2026-12-13 | §8 friend의 `users`·약속 테이블 SQL을 `UserService`·`AppointmentService` 호출로 변경 (#295) | 이종원 |
+| 2026-12-13 | §9 탈퇴 이벤트 `UserWithdrawnEvent`와 friend·notify·photo 리스너 (#296) | 이종원 |

@@ -32,7 +32,7 @@ data class SignupUiState(
         get() = when {
             password.isEmpty() || AuthRules.isPassword(password) -> null
             !AuthRules.fitsPasswordBytes(password) -> "비밀번호가 너무 길어요. 조금 줄여 주세요"
-            else -> "8자 이상, 영문과 숫자를 섞어 주세요"
+            else -> "8~64자로 영문과 숫자를 섞어 주세요"
         }
 
     val confirmError: String?
@@ -57,13 +57,13 @@ class SignupViewModel(private val session: AuthSession) : ViewModel() {
         _state.update { it.copy(email = value.take(AuthRules.EMAIL_MAX), emailTaken = false) }
 
     fun onPasswordChange(value: String) =
-        _state.update { it.copy(password = value.take(AuthRules.PASSWORD_MAX)) }
+        _state.update { it.copy(password = value) }
 
     fun onPasswordConfirmChange(value: String) =
-        _state.update { it.copy(passwordConfirm = value.take(AuthRules.PASSWORD_MAX)) }
+        _state.update { it.copy(passwordConfirm = value) }
 
     fun onNicknameChange(value: String) =
-        _state.update { it.copy(nickname = value.take(AuthRules.NICKNAME_MAX)) }
+        _state.update { it.copy(nickname = value) }
 
     fun onAgreedChange(value: Boolean) = _state.update { it.copy(agreed = value) }
 

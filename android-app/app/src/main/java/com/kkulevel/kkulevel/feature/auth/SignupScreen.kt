@@ -79,7 +79,7 @@ fun SignupScreen(
                 value = state.password,
                 onValueChange = viewModel::onPasswordChange,
                 placeholder = "비밀번호 입력",
-                helper = "8자 이상, 영문과 숫자를 섞어 주세요",
+                helper = "8~64자로 영문과 숫자를 섞어 주세요",
                 error = state.passwordError,
                 enabled = !state.saving,
                 password = true,

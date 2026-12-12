@@ -40,6 +40,29 @@ class SignupViewModelTest {
     }
 
     @Test
+    fun `64자를 넘는 비밀번호는 일부만 저장하지 않고 가입을 막음`() {
+        fill()
+        val password = "Abcd1234" + "a".repeat(57)
+        viewModel.onPasswordChange(password)
+        viewModel.onPasswordConfirmChange(password)
+
+        assertFalse(state.canSubmit)
+        viewModel.submit()
+        assertTrue(session.calls.isEmpty())
+    }
+
+    @Test
+    fun `닉네임은 공백을 뺀 길이로 검증하고 그대로 저장`() {
+        fill()
+        viewModel.onNicknameChange("  12345678901  ")
+        assertFalse(state.canSubmit)
+        viewModel.onNicknameChange("  1234567890  ")
+        assertTrue(state.canSubmit)
+        viewModel.submit()
+        assertEquals(listOf("signup a@b.co 1234567890"), session.calls)
+    }
+
+    @Test
     fun `이미 가입한 이메일이면 이메일 칸에 표시하고, 고치면 지움`() {
         session.failure = ApiFailure("AUTH_EMAIL_TAKEN")
         fill()

@@ -1,9 +1,14 @@
 package com.kkulevel.kkulevel.feature.notifications
 
 import com.kkulevel.kkulevel.core.network.KkuApiException
+import com.kkulevel.kkulevel.core.network.ApiItems
 import com.kkulevel.kkulevel.core.network.KkuNetworkJson
+import com.kkulevel.kkulevel.feature.notifications.data.NotificationItem
 import com.kkulevel.kkulevel.feature.notifications.data.NotificationApi
 import com.kkulevel.kkulevel.feature.notifications.data.ServerNotificationRepository
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -29,6 +34,15 @@ private fun notificationJson(
     readAt: String? = null,
 ) = """{"id":$id,"type":"$type","appointment_id":7,"title":"결과가 나왔어요","body":"본문",
 "created_at":"2026-12-12T21:0$id:00+09:00","read_at":${readAt?.let { "\"$it\"" } ?: "null"}}"""
+
+private fun item(id: Long) =
+    NotificationItem(
+        id = id,
+        type = "result",
+        title = "t",
+        body = "b",
+        createdAt = OffsetDateTime.parse("2026-12-12T21:00:00+09:00"),
+    )
 
 class ServerNotificationRepositoryTest {
     private val server = MockWebServer()
@@ -161,4 +175,39 @@ class ServerNotificationRepositoryTest {
 
             assertNull(repository.items.value)
         }
+
+    @Test
+    fun 멈춘_요청이_있어도_비우기는_바로_끝나고_늦은_응답은_반영되지_않는다() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val api =
+            object : NotificationApi {
+                override suspend fun list(): ApiItems<NotificationItem> {
+                    gate.await()
+                    return ApiItems(listOf(item(1)))
+                }
+
+                override suspend fun markRead(id: Long) = Unit
+
+                override suspend fun markAllRead() = Unit
+            }
+        val repo = ServerNotificationRepository(api, clock)
+        val refresh = launch { repo.refresh() }
+        runCurrent()
+
+        repo.clearAccountState()
+
+        gate.complete(Unit)
+        refresh.join()
+        assertNull(repo.items.value)
+    }
+
+    @Test
+    fun 비운_뒤_새로_시작한_불러오기는_반영된다() = runTest {
+        list(notificationJson(1))
+        repository.clearAccountState()
+
+        repository.refresh()
+
+        assertEquals(listOf(1L), repository.items.value!!.map { it.id })
+    }
 }

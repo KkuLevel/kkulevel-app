@@ -10,6 +10,7 @@ import com.kkulevel.kkulevel.data.repository.SharedStateFeedbackRepository
 import com.kkulevel.kkulevel.data.repository.SharedStatePhotoRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -165,6 +166,85 @@ class SharedStateTest {
             org.junit.Assert.fail()
         } catch (_: IllegalArgumentException) {
         }
+        assertTrue(repo.photosByLevel.value.isEmpty())
+    }
+
+    @Test
+    fun 멈춘_불러오기가_있어도_계정_상태_비우기는_바로_끝나고_늦은_응답은_반영되지_않는다() = runTest {
+        val repo = CountingFeedbackRepository(mutableListOf(pendingItem(1)))
+        repo.gate = CompletableDeferred()
+        val refresh = launch { repo.refreshPending() }
+        runCurrent()
+
+        repo.clearAccountState()
+
+        assertEquals(null, repo.pending.value)
+        repo.gate!!.complete(Unit)
+        refresh.join()
+        assertEquals(null, repo.pending.value)
+    }
+
+    @Test
+    fun 비운_뒤_새로_시작한_불러오기는_정상으로_반영된다() = runTest {
+        val repo = CountingFeedbackRepository(mutableListOf(pendingItem(1)))
+        repo.clearAccountState()
+
+        repo.refreshPending()
+
+        assertEquals(listOf(1L), repo.pending.value!!.map { it.appointmentId })
+    }
+
+    @Test
+    fun 비운_직후_새_불러오기는_멈춘_이전_요청을_기다리지_않는다() = runTest {
+        val repo = CountingFeedbackRepository(mutableListOf(pendingItem(1)))
+        val oldGate = CompletableDeferred<Unit>()
+        repo.gate = oldGate
+        val old = launch { repo.refreshPending() }
+        runCurrent()
+
+        repo.clearAccountState()
+        repo.gate = null
+        // 이전 요청이 아직 멈춰 있어도 끝나야 해요
+        repo.refreshPending()
+
+        assertEquals(listOf(1L), repo.pending.value!!.map { it.appointmentId })
+        assertTrue(old.isActive)
+        oldGate.complete(Unit)
+        old.join()
+        assertEquals(listOf(1L), repo.pending.value!!.map { it.appointmentId })
+    }
+
+    @Test
+    fun 사진도_멈춘_불러오기가_있어도_비우기가_바로_끝나고_늦은_응답은_반영되지_않는다() = runTest {
+        val repo = InMemoryPhotoRepository(mutableListOf(photo(1, 3, 1)))
+        repo.gate = CompletableDeferred()
+        val refresh = launch { repo.refresh(3) }
+        runCurrent()
+
+        repo.clearAccountState()
+
+        assertTrue(repo.photosByLevel.value.isEmpty())
+        repo.gate!!.complete(Unit)
+        refresh.join()
+        assertTrue(repo.photosByLevel.value.isEmpty())
+
+        repo.gate = null
+        repo.refresh(3)
+        assertEquals(listOf(1L), repo.photosByLevel.value.getValue(3).map { it.id })
+    }
+
+    @Test
+    fun 사진_변경_중에_비워도_이전_계정_결과가_상태에_남지_않는다() = runTest {
+        val repo = InMemoryPhotoRepository(mutableListOf(photo(1, 3, 1), photo(2, 3, 2)))
+        repo.refresh(3)
+        repo.gate = CompletableDeferred()
+        val delete = launch { repo.delete(1) }
+        runCurrent()
+
+        repo.clearAccountState()
+        repo.gate!!.complete(Unit)
+        delete.join()
+
         assertTrue(repo.photosByLevel.value.isEmpty())
     }
 }

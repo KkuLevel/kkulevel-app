@@ -9,6 +9,9 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.kkulevel.kkulevel.core.designsystem.KkuTheme
@@ -52,6 +55,13 @@ class AppointmentDetailScreenTest {
         ),
     )
 
+    // 화면이 한 화면에 다 들어오면 스크롤 semantics가 없어서 performScrollTo가 실패해요. 스크롤이 있을 때만 움직여요
+    private fun SemanticsNodeInteraction.scrollIfScrollable(): SemanticsNodeInteraction {
+        var parent: SemanticsNode? = fetchSemanticsNode().parent
+        while (parent != null && SemanticsActions.ScrollBy !in parent.config) parent = parent.parent
+        return if (parent != null) performScrollTo() else this
+    }
+
     private fun show(state: AppointmentDetailUiState) = compose.setContent {
         KkuTheme {
             AppointmentDetailScreen(
@@ -86,7 +96,7 @@ class AppointmentDetailScreenTest {
         compose.onNodeWithContentDescription("지훈 완료").assertIsDisplayed()
         compose.onNodeWithContentDescription("서연 대기").assertIsDisplayed()
         compose.onNodeWithText("수정").performClick()
-        compose.onNodeWithText("약속 취소").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("약속 취소").scrollIfScrollable().assertIsDisplayed()
 
         assertEquals(listOf("edit"), events)
     }
@@ -108,7 +118,7 @@ class AppointmentDetailScreenTest {
     fun closeAsksFirstThenCloses() {
         show(AppointmentDetailUiState(appointment = mine, loading = false))
 
-        compose.onNodeWithText("지금 결과 보기").performScrollTo().performClick()
+        compose.onNodeWithText("지금 결과 보기").scrollIfScrollable().performClick()
         compose.onNodeWithText("지금 결과를 낼까요?").assertIsDisplayed()
         compose.onNodeWithText("아직 입력하지 않은 1명은 결과 레벨 없이 끝나요. 이후에는 레벨을 고칠 수 없어요.").assertIsDisplayed()
         compose.onNodeWithText("결과 내기").performClick()
@@ -120,11 +130,11 @@ class AppointmentDetailScreenTest {
     fun cancelAsksFirstAndCanBeDismissed() {
         show(AppointmentDetailUiState(appointment = mine, loading = false))
 
-        compose.onNodeWithText("약속 취소").performScrollTo().performClick()
+        compose.onNodeWithText("약속 취소").scrollIfScrollable().performClick()
         compose.onNodeWithText("그만두기").performClick()
         assertEquals(emptyList<String>(), events)
 
-        compose.onNodeWithText("약속 취소").performScrollTo().performClick()
+        compose.onNodeWithText("약속 취소").scrollIfScrollable().performClick()
         compose.onNode(hasText("약속 취소") and hasAnyAncestor(isDialog())).performClick()
         assertEquals(listOf("cancel"), events)
     }

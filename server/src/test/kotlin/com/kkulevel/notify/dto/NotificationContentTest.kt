@@ -17,7 +17,21 @@ class NotificationContentTest {
     @Test
     fun `결과 알림은 06으로, 피드백 요청은 07-B로 보낸다`() {
         assertThat(NotificationContent.Result("브런치").type.screen).isEqualTo("result")
+        assertThat(NotificationContent.Result("브런치").actorUserId).isNull()
         assertThat(NotificationContent.FeedbackRequest("브런치").type.value).isEqualTo("feedback_request")
         assertThat(NotificationContent.FeedbackRequest("브런치").type.screen).isEqualTo("feedback")
+    }
+
+    @Test
+    fun `친구 요청 알림은 보낸 사람 닉네임을 넣고 닉네임이 없으면 누군가로 보낸다`() {
+        val content = NotificationContent.FriendRequest(requesterId = 11, requesterNickname = "지훈")
+
+        assertThat(content.type.value).isEqualTo("friend_request")
+        assertThat(content.type.screen).isEqualTo("friends")
+        assertThat(content.actorUserId).isEqualTo(11)
+        assertThat(content.title).isEqualTo("친구 요청")
+        assertThat(content.body).isEqualTo("지훈님이 친구 요청을 보냈어요")
+        assertThat(NotificationContent.FriendRequest(11, null).body).isEqualTo("누군가 친구 요청을 보냈어요")
+        assertThat(NotificationContent.FriendRequest(11, " ").body).isEqualTo("누군가 친구 요청을 보냈어요")
     }
 }

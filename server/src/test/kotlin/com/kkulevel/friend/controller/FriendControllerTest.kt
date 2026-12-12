@@ -2,10 +2,12 @@ package com.kkulevel.friend.controller
 
 import com.jayway.jsonpath.JsonPath
 import com.kkulevel.support.IntegrationTest
+import com.kkulevel.support.TestPushes
 import com.kkulevel.support.TestTokens
 import org.assertj.core.api.Assertions.assertThat
 import org.hamcrest.Matchers.matchesPattern
 import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.MediaType
@@ -25,9 +27,16 @@ class FriendControllerTest(
     @Autowired private val mockMvc: MockMvc,
     @Autowired private val jdbcTemplate: JdbcTemplate,
 ) {
+    @BeforeEach
+    fun clearPushes() {
+        TestPushes.calls.clear()
+    }
+
     @AfterEach
     fun cleanUp() {
         jdbcTemplate.update("DELETE FROM friendships")
+        jdbcTemplate.update("DELETE FROM notifications WHERE type = 'friend_request'")
+        jdbcTemplate.update("DELETE FROM device_tokens WHERE token LIKE 'friend-test-%'")
         jdbcTemplate.update(
             "DELETE FROM appointment_participants WHERE appointment_id IN (SELECT id FROM appointments WHERE invite_code LIKE 'FR%')",
         )
@@ -111,6 +120,130 @@ class FriendControllerTest(
         }
         friends(A).andExpect { jsonPath("$.items[0].user_id") { value(B) } }
         requests(B).andExpect { jsonPath("$.items.length()") { value(0) } }
+    }
+
+    // 친구 요청 알림
+
+    @Test
+    fun `요청하면 받는 사람의 알림 목록에 약속 없는 친구 요청 알림이 생긴다`() {
+        addFriend(A, friendCode(B)).andExpect { status { isCreated() } }
+
+        notifications(B).andExpect {
+            jsonPath("$.items.length()") { value(1) }
+            jsonPath("$.items[0].type") { value("friend_request") }
+            jsonPath("$.items[0].appointment_id") { value(null) }
+            jsonPath("$.items[0].title") { value("친구 요청") }
+            jsonPath("$.items[0].body") { value("테스트${A}님이 친구 요청을 보냈어요") }
+            jsonPath("$.items[0].read_at") { value(null) }
+        }
+        // 보낸 사람에게는 알림이 없다
+        notifications(A).andExpect { jsonPath("$.items.length()") { value(0) } }
+    }
+
+    @Test
+    fun `요청하면 커밋 뒤에 받는 사람의 기기로만 친구 요청 푸시가 나간다`() {
+        registerDevice(A, "friend-test-a")
+        registerDevice(B, "friend-test-b")
+
+        addFriend(A, friendCode(B)).andExpect { status { isCreated() } }
+
+        val (tokens, message) = TestPushes.calls.single()
+        assertThat(tokens).containsExactly("friend-test-b")
+        assertThat(message.title).isEqualTo("친구 요청")
+        assertThat(message.body).isEqualTo("테스트${A}님이 친구 요청을 보냈어요")
+        assertThat(message.data).isEqualTo(mapOf("type" to "friend_request", "screen" to "friends"))
+    }
+
+    @Test
+    fun `요청을 취소하고 다시 요청해도 24시간 안에는 알림과 푸시가 한 번만 나간다`() {
+        registerDevice(B, "friend-test-b")
+        addFriend(A, friendCode(B))
+        repeat(2) {
+            delete(A, "/friends/requests/${sent(A).readLong("$.items[0].request_id")}").andExpect { status { isNoContent() } }
+            addFriend(A, friendCode(B)).andExpect { status { isCreated() } }
+        }
+
+        notifications(B).andExpect { jsonPath("$.items.length()") { value(1) } }
+        assertThat(TestPushes.calls).hasSize(1)
+        // 다른 사람의 요청은 따로 알려요
+        addFriend(C, friendCode(B)).andExpect { status { isCreated() } }
+        notifications(B).andExpect { jsonPath("$.items.length()") { value(2) } }
+    }
+
+    @Test
+    fun `거절당하고 다시 요청해도 24시간 안에는 알림이 한 번만 남는다`() {
+        addFriend(A, friendCode(B))
+        post(B, "/friends/requests/${requests(B).readLong("$.items[0].request_id")}/decline").andExpect { status { isNoContent() } }
+
+        addFriend(A, friendCode(B)).andExpect { status { isCreated() } }
+
+        requests(B).andExpect { jsonPath("$.items.length()") { value(1) } }
+        notifications(B).andExpect { jsonPath("$.items.length()") { value(1) } }
+    }
+
+    @Test
+    fun `차단 중에는 어느 쪽이 요청해도 알림이 남지 않는다`() {
+        addFriend(A, friendCode(B))
+        post(B, "/friends/$A/block").andExpect { status { isNoContent() } }
+        jdbcTemplate.update("DELETE FROM notifications WHERE type = 'friend_request'")
+        TestPushes.calls.clear()
+
+        // 차단당한 A와 차단한 B 모두 404
+        addFriend(A, friendCode(B)).andExpect { jsonPath("$.error.code") { value("FRIEND_CODE_NOT_FOUND") } }
+        addFriend(B, friendCode(A)).andExpect { jsonPath("$.error.code") { value("FRIEND_CODE_NOT_FOUND") } }
+
+        notifications(A).andExpect { jsonPath("$.items.length()") { value(0) } }
+        notifications(B).andExpect { jsonPath("$.items.length()") { value(0) } }
+        assertThat(TestPushes.calls).isEmpty()
+    }
+
+    @Test
+    fun `요청한 사람이 탈퇴하면 받은 사람의 친구 요청 알림도 지워진다`() {
+        val leaver = newUser()
+        addFriend(leaver, friendCode(B)).andExpect { status { isCreated() } }
+        addFriend(C, friendCode(B)).andExpect { status { isCreated() } }
+        addFriend(A, friendCode(leaver)).andExpect { status { isCreated() } }
+
+        delete(leaver, "/users/me").andExpect { status { isNoContent() } }
+
+        notifications(B).andExpect {
+            jsonPath("$.items.length()") { value(1) }
+            jsonPath("$.items[0].body") { value("테스트${C}님이 친구 요청을 보냈어요") }
+        }
+        // 탈퇴한 사람이 받은 알림은 그대로 둬요 (internal-api §9)
+        assertThat(
+            jdbcTemplate.queryForObject("SELECT count(*) FROM notifications WHERE user_id = ?", Long::class.java, leaver),
+        ).isEqualTo(1)
+    }
+
+    @Test
+    fun `상대가 먼저 보낸 요청이 있어 바로 친구가 되면 알림을 보내지 않는다`() {
+        addFriend(A, friendCode(B))
+
+        addFriend(B, friendCode(A)).andExpect { jsonPath("$.status") { value("accepted") } }
+
+        notifications(A).andExpect { jsonPath("$.items.length()") { value(0) } }
+        notifications(B).andExpect { jsonPath("$.items.length()") { value(1) } }
+        assertThat(TestPushes.calls).hasSize(1)
+    }
+
+    @Test
+    fun `요청이 실패하면 알림을 남기지 않는다`() {
+        addFriend(A, friendCode(B))
+
+        addFriend(A, friendCode(B)).andExpect { jsonPath("$.error.code") { value("FRIEND_REQUEST_EXISTS") } }
+
+        notifications(B).andExpect { jsonPath("$.items.length()") { value(1) } }
+    }
+
+    @Test
+    fun `닉네임을 정하기 전인 사람이 요청하면 누군가로 알린다`() {
+        val nameless = newUser()
+        jdbcTemplate.update("UPDATE users SET nickname = NULL WHERE id = ?", nameless)
+
+        addFriend(nameless, friendCode(B)).andExpect { status { isCreated() } }
+
+        notifications(B).andExpect { jsonPath("$.items[0].body") { value("누군가 친구 요청을 보냈어요") } }
     }
 
     @Test
@@ -551,6 +684,13 @@ class FriendControllerTest(
     private fun requests(user: Long) = mockMvc.get("/friends/requests") { header("Authorization", TestTokens.bearer(user)) }
 
     private fun sent(user: Long) = mockMvc.get("/friends/requests/sent") { header("Authorization", TestTokens.bearer(user)) }
+
+    private fun notifications(user: Long) = mockMvc.get("/notifications") { header("Authorization", TestTokens.bearer(user)) }
+
+    private fun registerDevice(
+        user: Long,
+        token: String,
+    ) = post(user, "/devices", """{"token": "$token", "platform": "android"}""").andExpect { status { isNoContent() } }
 
     private fun blocks(user: Long) = mockMvc.get("/friends/blocks") { header("Authorization", TestTokens.bearer(user)) }
 

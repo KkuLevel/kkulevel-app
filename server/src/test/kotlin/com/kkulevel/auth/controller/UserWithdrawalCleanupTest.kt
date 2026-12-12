@@ -22,7 +22,10 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.util.UUID
 
-/** 탈퇴 이벤트(`UserWithdrawnEvent`)를 받은 notify·photo가 그 사용자의 행과 파일을 지우는지 확인해요. friend는 FriendControllerTest에 있어요. */
+/**
+ * 탈퇴 이벤트(`UserWithdrawnEvent`)를 받은 notify·photo가 그 사용자의 행과 파일을 지우는지 확인해요. friend는 FriendControllerTest에 있어요.
+ * 친구 요청 API로 만든 알림이 지워지는 것도 FriendControllerTest에 있어요.
+ */
 @IntegrationTest
 class UserWithdrawalCleanupTest(
     @Autowired private val mockMvc: MockMvc,
@@ -36,6 +39,7 @@ class UserWithdrawalCleanupTest(
         TestWithdrawalFailures.failFor.clear()
         jdbcTemplate.update("DELETE FROM device_tokens WHERE token LIKE 'withdraw-test-%'")
         jdbcTemplate.update("DELETE FROM notification_settings WHERE user_id = ?", OTHER)
+        jdbcTemplate.update("DELETE FROM notifications WHERE user_id = ? OR actor_user_id = ?", OTHER, OTHER)
         jdbcTemplate.update("DELETE FROM level_photos WHERE user_id = ?", OTHER)
         photoDir.resolve("$OTHER").toFile().deleteRecursively()
     }
@@ -55,12 +59,17 @@ class UserWithdrawalCleanupTest(
         }
         val leaverPhotoId = photoIdOf(leaver)
         assertThat(Files.isRegularFile(photoDir.resolve("$leaver/$leaverPhotoId.jpg"))).isTrue()
+        friendRequestNotification(to = OTHER, from = leaver)
+        friendRequestNotification(to = leaver, from = OTHER)
 
         mockMvc.delete("/users/me") { header("Authorization", TestTokens.bearer(leaver)) }.andExpect { status { isNoContent() } }
 
         assertThat(count("device_tokens", leaver)).isZero()
         assertThat(count("notification_settings", leaver)).isZero()
         assertThat(count("level_photos", leaver)).isZero()
+        // 탈퇴한 사람이 보낸 친구 요청 알림은 지우고, 받은 알림은 남겨요
+        assertThat(count("notifications", OTHER)).isZero()
+        assertThat(count("notifications", leaver)).isEqualTo(1)
         assertThat(Files.exists(photoDir.resolve("$leaver/$leaverPhotoId.jpg"))).isFalse()
         assertThat(Files.exists(photoDir.resolve("$leaver/${leaverPhotoId}_thumb.jpg"))).isFalse()
 
@@ -123,6 +132,20 @@ class UserWithdrawalCleanupTest(
                 param("level", "2")
                 header("Authorization", TestTokens.bearer(user))
             }.andExpect { status { isCreated() } }
+    }
+
+    private fun friendRequestNotification(
+        to: Long,
+        from: Long,
+    ) {
+        jdbcTemplate.update(
+            """
+            INSERT INTO notifications (user_id, type, actor_user_id, title, body, created_at)
+            VALUES (?, 'friend_request', ?, '친구 요청', '누군가 친구 요청을 보냈어요', now())
+            """.trimIndent(),
+            to,
+            from,
+        )
     }
 
     private fun photoIdOf(user: Long): Long =

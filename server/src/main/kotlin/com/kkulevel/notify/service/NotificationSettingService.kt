@@ -25,14 +25,16 @@ class NotificationSettingService(
         userId: Long,
         request: UpdateNotificationSettingsRequest,
     ): NotificationSettingsResponse {
-        if (request.submitted == null && request.result == null && request.feedbackRequest == null) return get(userId)
+        if (listOf(request.submitted, request.result, request.feedbackRequest, request.friendRequest).all { it == null }) {
+            return get(userId)
+        }
 
         val now = OffsetDateTime.now()
         notificationSettingRepository.insertDefaultIfAbsent(userId, now)
         val setting =
             notificationSettingRepository.findForUpdate(userId)
                 ?: throw IllegalStateException("notification setting of user $userId is missing after insert")
-        setting.update(request.submitted, request.result, request.feedbackRequest, now)
+        setting.update(request.submitted, request.result, request.feedbackRequest, request.friendRequest, now)
         return NotificationSettingsResponse.from(setting)
     }
 

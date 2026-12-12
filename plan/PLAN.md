@@ -131,8 +131,8 @@ Android 앱 ──HTTPS/JSON──▶ Spring Boot 앱 (server/, 기능 패키지
 | `appointment_feedbacks` | appointment_id, user_id, answer(`more`/`similar`/`less`), created_at | UQ(appointment_id, user_id). "상대들이 나보다 더/비슷/덜" |
 | `level_photos` | id PK, user_id, level(1~5), slot(1~3), image_path, thumb_path, created_at, updated_at | **UQ(user_id, level, slot)**. `updated_at`은 사진을 교체하면 바뀌어요. 사진 URL의 버전(`?v=`)으로 써서 앱 이미지 캐시를 무효화해요 |
 | `device_tokens` | user_id, token UQ, platform(`ios`/`android`), updated_at | |
-| `notifications` | id PK, user_id, type(`submitted`/`result`/`feedback_request`), appointment_id, title, body, read_at, created_at | 11 화면은 확장이지만 발송 기록용으로 MVP에서도 저장. `title`, `body`는 보낸 푸시 문구 그대로 (#19). 초대(`invite`)는 확장이라 아직 없음 |
-| `notification_settings` | user_id PK, submitted, result, feedback_request, updated_at | 확장 (12 설정). 줄이 없으면 모두 켬. 끈 종류도 `notifications`에는 기록하고 푸시만 보내지 않음 (#274) |
+| `notifications` | id PK, user_id, type(`submitted`/`result`/`feedback_request`/`friend_request`), appointment_id(친구 요청이면 null), title, body, read_at, created_at | 11 화면은 확장이지만 발송 기록용으로 MVP에서도 저장. `title`, `body`는 보낸 푸시 문구 그대로 (#19). 친구 요청은 확장 (#297). 초대(`invite`)는 보내지 않음 |
+| `notification_settings` | user_id PK, submitted, result, feedback_request, friend_request, updated_at | 확장 (12 설정). 줄이 없으면 모두 켬. 끈 종류도 `notifications`에는 기록하고 푸시만 보내지 않음 (#274) |
 
 **친구** · 소유: friend (확장)
 
@@ -153,12 +153,12 @@ a가 0.3보다 작으면 학습할 수 없다고 보고 재평가를 요청해�
 
 | 종류 | 언제 | 누구에게 | 트리거 |
 |---|---|---|---|
-| 초대 | (확장: 친구 초대 시) | 초대받은 사람 | appointment → notify |
 | 레벨 입력 완료 | 누군가 제출 | 다른 참여자 ("2/3") | appointment → notify |
 | 결과 | 전원 제출로 결과 계산 직후 | 참여자 전원 | appointment → notify |
-| 피드백 요청 | 약속 다음 날 오전 | 참여자 전원 | 스케줄러 (담당 미정) |
+| 피드백 요청 | 약속 다음 날 오전 | 참여자 전원 | feedback의 스케줄러 → notify |
+| 친구 요청 (확장) | 친구 코드로 새 요청을 보냈을 때 | 요청을 받은 사람 | friend → notify |
 
-MVP는 초대 코드로 입장하기 때문에 초대 푸시가 없어요. 코드는 카톡 등으로 직접 공유해요.
+초대 코드로 입장하기 때문에 약속 초대 푸시가 없어요. 코드는 카톡 등으로 직접 공유해요. 이벤트·소식 푸시도 보내지 않아요 (#297). 종류별 규칙은 [정책서](../docs/policy.md) 6장에 있어요.
 
 ## 9. 미결 사항 → Issue로 관리
 

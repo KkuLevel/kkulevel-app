@@ -21,5 +21,6 @@ import org.springframework.test.context.ActiveProfiles
     TestTokensConfiguration::class,
     TestIdTokensConfiguration::class,
     TestWithdrawalFailuresConfiguration::class,
+    TestPushesConfiguration::class,
 )
 annotation class IntegrationTest

@@ -22,6 +22,8 @@ class NotificationSetting(
     @Column(nullable = false)
     var feedbackRequest: Boolean = true,
     @Column(nullable = false)
+    var friendRequest: Boolean = true,
+    @Column(nullable = false)
     var updatedAt: OffsetDateTime,
 ) {
     fun isEnabled(type: NotificationType): Boolean =
@@ -29,6 +31,7 @@ class NotificationSetting(
             NotificationType.SUBMITTED -> submitted
             NotificationType.RESULT -> result
             NotificationType.FEEDBACK_REQUEST -> feedbackRequest
+            NotificationType.FRIEND_REQUEST -> friendRequest
         }
 
     /** null인 값은 그대로 둬요 (PATCH) */
@@ -36,11 +39,13 @@ class NotificationSetting(
         submitted: Boolean?,
         result: Boolean?,
         feedbackRequest: Boolean?,
+        friendRequest: Boolean?,
         now: OffsetDateTime,
     ) {
         submitted?.let { this.submitted = it }
         result?.let { this.result = it }
         feedbackRequest?.let { this.feedbackRequest = it }
+        friendRequest?.let { this.friendRequest = it }
         this.updatedAt = now
     }
 }

@@ -19,6 +19,9 @@ enum class NotificationType(
 
     /** 약속 다음 날 피드백 요청 → 07-B 피드백 */
     FEEDBACK_REQUEST("feedback_request", "feedback"),
+
+    /** 누가 나에게 친구 요청을 보냄 → 09 친구 탭. 약속과 상관없어서 `appointment_id`가 없어요 */
+    FRIEND_REQUEST("friend_request", "friends"),
     ;
 
     companion object {

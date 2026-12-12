@@ -11,6 +11,7 @@ import org.springframework.transaction.TransactionDefinition
 import org.springframework.transaction.support.TransactionSynchronization
 import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.transaction.support.TransactionTemplate
+import java.time.Duration
 import java.time.OffsetDateTime
 
 /**
@@ -21,6 +22,9 @@ import java.time.OffsetDateTime
  * 2. 커밋된 뒤에 FCM으로 보내요. 커밋이 실패하면 푸시도 나가지 않아요.
  *    트랜잭션 없이 부르면(스케줄러 등) [send]가 연 트랜잭션이 끝나자마자 보내요.
  * 3. FCM이 무효라고 알려 준 토큰은 새 트랜잭션에서 지워요.
+ *
+ * 친구 요청 알림은 같은 사람이 같은 사람에게 24시간 안에 이미 남겼으면 기록도 푸시도 만들지 않아요.
+ * 요청 → 취소 → 요청을 되풀이해 알림을 계속 보내지 못하게 하려는 거예요 (정책서 N-14).
  *
  * 그 종류의 푸시를 끈 사용자(12 설정)도 기록은 남겨요. 푸시만 보내지 않아서 11 목록에는 보여요.
  * 피드백 요청 스케줄러가 기록으로 중복을 거르므로([findSentAppointmentIds]) 기록을 빼면 안 돼요.
@@ -77,23 +81,33 @@ class NotifyService(
     /**
      * [userIds] 각각에게 [content] 알림을 기록하고, 커밋 뒤에 그 사용자들의 기기로 푸시를 보내요.
      * 이 종류의 푸시를 끈 사용자는 기록만 하고 푸시를 보내지 않아요.
+     * [appointmentId]는 약속 알림이면 그 약속 id, 친구 요청처럼 약속과 상관없는 알림이면 null이에요.
      */
     fun send(
         userIds: Collection<Long>,
-        appointmentId: Long,
+        appointmentId: Long?,
         content: NotificationContent,
     ) {
-        val recipients = userIds.distinct()
-        if (recipients.isEmpty()) return
+        require((appointmentId == null) == (content.type == NotificationType.FRIEND_REQUEST)) {
+            "appointmentId must be null only for ${NotificationType.FRIEND_REQUEST.value}, but was $appointmentId for ${content.type.value}"
+        }
+        val candidates = userIds.distinct()
+        if (candidates.isEmpty()) return
 
         joinOrStart.executeWithoutResult {
             val now = OffsetDateTime.now()
+            val recipients = candidates - recentlyNotified(candidates, content, now)
+            if (recipients.isEmpty()) {
+                log.info("Notification {} skipped: already sent within {}", content.type.value, REPEAT_WINDOW)
+                return@executeWithoutResult
+            }
             notificationRepository.saveAll(
                 recipients.map {
                     Notification(
                         userId = it,
                         type = content.type,
                         appointmentId = appointmentId,
+                        actorUserId = content.actorUserId,
                         title = content.title,
                         body = content.body,
                         createdAt = now,
@@ -114,6 +128,18 @@ class NotifyService(
                 },
             )
         }
+    }
+
+    /** 같은 사람이 [REPEAT_WINDOW] 안에 이미 같은 종류 알림을 남긴 받는 사람. 일으킨 사람이 없는 약속 알림은 거르지 않아요 */
+    private fun recentlyNotified(
+        candidates: List<Long>,
+        content: NotificationContent,
+        now: OffsetDateTime,
+    ): Set<Long> {
+        val actorUserId = content.actorUserId ?: return emptySet()
+        return notificationRepository
+            .findRecipientIdsNotifiedSince(actorUserId, content.type, candidates, now.minus(REPEAT_WINDOW))
+            .toSet()
     }
 
     private fun push(
@@ -141,14 +167,19 @@ class NotifyService(
         }
     }
 
-    /** 앱이 탭했을 때 이동할 화면 정보 (#19). FCM data 값은 문자열만 돼요 */
+    /** 앱이 탭했을 때 이동할 화면 정보 (#19). FCM data 값은 문자열만 돼서 약속이 없으면 `appointment_id`를 빼요 */
     private fun data(
-        appointmentId: Long,
+        appointmentId: Long?,
         content: NotificationContent,
     ): Map<String, String> =
-        mapOf(
-            "type" to content.type.value,
-            "appointment_id" to appointmentId.toString(),
-            "screen" to content.type.screen,
-        )
+        buildMap {
+            put("type", content.type.value)
+            appointmentId?.let { put("appointment_id", it.toString()) }
+            put("screen", content.type.screen)
+        }
+
+    companion object {
+        /** 같은 사람이 같은 사람에게 친구 요청 알림을 다시 남기지 않는 기간 */
+        val REPEAT_WINDOW: Duration = Duration.ofHours(24)
+    }
 }

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="friends_title">친구</string>
+    <string name="friends_add">+ 추가</string>
+    <string name="friends_search_placeholder">닉네임 또는 친구 코드로 검색</string>
+    <string name="friends_requests_header">받은 요청 %1$d</string>
+    <string name="friends_list_header">친구 %1$d</string>
+    <string name="friends_request_subtitle">친구 코드로 요청</string>
+    <string name="friends_accept">수락</string>
+    <string name="friends_decline">거절</string>
+    <string name="friends_appointment_count">함께한 약속 %1$d번</string>
+    <string name="friends_appointment_none">아직 함께한 약속 없음</string>
+    <string name="friends_more">%1$s 더보기</string>
+    <string name="friends_menu_delete">삭제</string>
+    <string name="friends_menu_block">차단</string>
+    <string name="friends_empty_requests">받은 요청이 없어요</string>
+    <string name="friends_empty_friends">아직 친구가 없어요. 오른쪽 위 + 추가에서 친구 코드를 입력해 보세요</string>
+    <string name="friends_empty_search">검색 결과가 없어요</string>
+    <string name="friends_load_failed">친구 목록을 불러오지 못했어요</string>
+    <string name="friends_retry">다시 시도</string>
+    <string name="friends_refresh_failed">목록을 새로 불러오지 못했어요</string>
+    <string name="friends_action_failed">처리하지 못했어요. 잠시 뒤에 다시 해 주세요</string>
+    <string name="friends_add_dialog_title">친구 추가</string>
+    <string name="friends_add_dialog_label">친구 코드</string>
+    <string name="friends_add_dialog_my_code">내 친구 코드 %1$s</string>
+    <string name="friends_add_dialog_submit">추가</string>
+    <string name="friends_cancel">취소</string>
+    <string name="friends_error_not_found">없는 친구 코드예요</string>
+    <string name="friends_error_self">내 친구 코드는 추가할 수 없어요</string>
+    <string name="friends_error_already_friend">이미 친구예요</string>
+    <string name="friends_error_network">추가하지 못했어요. 잠시 뒤에 다시 해 주세요</string>
+    <string name="friends_delete_title">%1$s님을 친구에서 삭제할까요?</string>
+    <string name="friends_delete_body">친구 목록에서 사라져요. 친구 코드로 다시 추가할 수 있어요.</string>
+    <string name="friends_delete_confirm">삭제</string>
+    <string name="friends_block_title">%1$s님을 차단할까요?</string>
+    <string name="friends_block_body">친구 목록에서 사라지고, 이 친구의 코드로는 다시 추가할 수 없어요.</string>
+    <string name="friends_block_confirm">차단</string>
+</resources>

@@ -11,7 +11,7 @@ sealed interface NotificationTarget {
     /** 05 레벨 입력(`submitted`), 06 결과(`result`), 07 피드백(`feedback_request`) */
     data class Route(val route: KkuRoute) : NotificationTarget
 
-    /** 09 친구 (`friend_request`). 아직 [KkuRoute]에 없어요 */
+    /** 09 친구 (`friend_request`). 친구 탭이라 [KkuRoute]가 아닌 탭 전환으로 열어요 */
     data object Friends : NotificationTarget
 
     companion object {

@@ -2,18 +2,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!-- debug 빌드만 http 주소(에뮬레이터의 http://10.0.2.2:8080)로 통신할 수 있게 해요 -->
-    <application android:usesCleartextTraffic="true">
-        <!-- 임시: #189가 병합되면 지운다 -->
-        <activity
-            android:name=".stub.StubFriendsActivity"
-            android:exported="true" />
-        <!-- 임시: #189가 병합되면 지운다. 11 알림 화면을 adb로 여는 진입점 -->
-        <activity
-            android:name=".stub.StubNotificationsActivity"
-            android:exported="true" />
-        <!-- 임시: #189가 병합되면 지운다. 설정 화면을 열어 보는 진입점 -->
-        <activity
-            android:name=".stub.StubSettingsActivity"
-            android:exported="true" />
-    </application>
+    <application android:usesCleartextTraffic="true" />
 </manifest>

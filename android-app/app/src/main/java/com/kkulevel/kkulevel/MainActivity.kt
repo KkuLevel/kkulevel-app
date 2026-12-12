@@ -5,6 +5,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -26,6 +27,7 @@ import com.kkulevel.kkulevel.navigation.HomeGraph
 import com.kkulevel.kkulevel.navigation.KkuNavigation
 import com.kkulevel.kkulevel.navigation.KkuRoute
 import com.kkulevel.kkulevel.navigation.KkuRoutePlaceholder
+import com.kkulevel.kkulevel.feature.extension.ExtensionRoutes
 import com.kkulevel.kkulevel.push.KkuNotificationPermissionSheet
 import com.kkulevel.kkulevel.push.KkuNotificationPrompt
 import com.kkulevel.kkulevel.push.KkuPushCoordinator
@@ -135,6 +137,9 @@ class MainActivity : ComponentActivity() {
                         is KkuRoute.Feedback -> FeedbackRoute(route.appointmentId, feedback, navigator, modifier)
                         KkuRoute.MyPage, is KkuRoute.PhotoManage, is KkuRoute.PhotoSource, is KkuRoute.PhotoRegister ->
                             PhotoRoutes(route, session?.user, photos, account, images, navigator, modifier)
+
+                        KkuRoute.Notifications, KkuRoute.Friends, KkuRoute.Settings ->
+                            ExtensionRoutes(route, navigator, Modifier.consumeWindowInsets(padding).then(modifier))
 
                         else -> KkuRoutePlaceholder(route, navigator::back, modifier)
                     }

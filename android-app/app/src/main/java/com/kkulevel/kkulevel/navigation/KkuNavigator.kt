@@ -29,11 +29,18 @@ class KkuNavigator internal constructor(
     fun returnToLogin() {
         controller.clearBackStack<HomeGraph>()
         controller.clearBackStack<MyPageGraph>()
+        controller.clearBackStack<FriendsGraph>()
         controller.clearBackStack<KkuRoute.Home>()
         controller.clearBackStack<KkuRoute.MyPage>()
         controller.navigate(KkuRoute.Login) {
             popUpTo(controller.graph.id) { inclusive = true }
         }
+    }
+
+    /** 11 알림에서 09 친구로 가요. 알림은 홈 탭 안에 있어서 먼저 닫아야 홈 탭을 다시 열 때 알림이 남지 않아요 */
+    fun openFriendsFromNotifications() {
+        controller.popBackStack<KkuRoute.Notifications>(inclusive = true)
+        selectTab(KkuTab.Friends)
     }
 
     fun selectTab(tab: KkuTab, resetIfCurrent: Boolean = true) {
@@ -42,6 +49,7 @@ class KkuNavigator internal constructor(
             if (resetIfCurrent) {
                 when (tab) {
                     KkuTab.Home -> controller.popBackStack<KkuRoute.Home>(inclusive = false)
+                    KkuTab.Friends -> controller.popBackStack<KkuRoute.Friends>(inclusive = false)
                     KkuTab.MyPage -> controller.popBackStack<KkuRoute.MyPage>(inclusive = false)
                 }
             }
@@ -54,6 +62,7 @@ class KkuNavigator internal constructor(
         }
         when (tab) {
             KkuTab.Home -> controller.navigate(HomeGraph, options)
+            KkuTab.Friends -> controller.navigate(FriendsGraph, options)
             KkuTab.MyPage -> controller.navigate(MyPageGraph, options)
         }
     }
@@ -110,6 +119,7 @@ internal fun androidx.navigation.NavDestination.hierarchyHasTab(tab: KkuTab): Bo
     while (node != null) {
         when (tab) {
             KkuTab.Home -> if (node.hasRoute<HomeGraph>()) return true
+            KkuTab.Friends -> if (node.hasRoute<FriendsGraph>()) return true
             KkuTab.MyPage -> if (node.hasRoute<MyPageGraph>()) return true
         }
         node = node.parent

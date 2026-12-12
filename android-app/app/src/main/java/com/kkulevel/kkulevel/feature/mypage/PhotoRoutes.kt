@@ -23,6 +23,7 @@ import com.kkulevel.kkulevel.feature.screenError
 import com.kkulevel.kkulevel.feature.screenRequest
 import com.kkulevel.kkulevel.navigation.KkuNavigator
 import com.kkulevel.kkulevel.navigation.KkuRoute
+import com.kkulevel.kkulevel.navigation.KkuTab
 import java.io.IOException
 import kotlinx.coroutines.launch
 
@@ -85,6 +86,8 @@ internal fun PhotoRoutes(
                 images,
                 onAddPhoto = { level, slot -> navigator.open(KkuRoute.PhotoSource(level, slot)) },
                 onManagePhoto = { id -> navigator.open(KkuRoute.PhotoManage(id)) },
+                onOpenSettings = { navigator.open(KkuRoute.Settings) },
+                onOpenFriends = { navigator.selectTab(KkuTab.Friends) },
                 onReassess = { navigator.open(KkuRoute.OnboardingRate(fromMyPage = true)) },
                 onSignOut = { mutate { account.logout() } },
                 onRetry = { scope.launch { refresh() } },

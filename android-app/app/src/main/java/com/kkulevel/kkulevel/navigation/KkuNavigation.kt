@@ -67,6 +67,7 @@ fun KkuNavigation(
     val destination = current?.destination
     val appGraphActive = destination?.let {
         it.hierarchyHasTab(KkuTab.Home) ||
+            it.hierarchyHasTab(KkuTab.Friends) ||
             it.hierarchyHasTab(KkuTab.MyPage) ||
             it.hasRoute<KkuRoute.PhotoSource>() ||
             it.hasRoute<KkuRoute.PhotoRegister>()
@@ -74,6 +75,7 @@ fun KkuNavigation(
     rootEffects(navigator, appGraphActive)
     val selectedTab = when {
         current?.destination?.hasRoute<KkuRoute.Home>() == true -> KkuTab.Home
+        current?.destination?.hasRoute<KkuRoute.Friends>() == true -> KkuTab.Friends
         current?.destination?.hasRoute<KkuRoute.MyPage>() == true -> KkuTab.MyPage
         else -> null
     }
@@ -104,10 +106,15 @@ fun KkuNavigation(
                 kkuScreen<KkuRoute.LevelWaiting>(content)
                 kkuScreen<KkuRoute.Result>(content)
                 kkuScreen<KkuRoute.Feedback>(content)
+                kkuScreen<KkuRoute.Notifications>(content)
+            }
+            navigation<FriendsGraph>(startDestination = KkuRoute.Friends) {
+                kkuScreen<KkuRoute.Friends>(content)
             }
             navigation<MyPageGraph>(startDestination = KkuRoute.MyPage) {
                 kkuScreen<KkuRoute.MyPage>(content)
                 kkuScreen<KkuRoute.PhotoManage>(content)
+                kkuScreen<KkuRoute.Settings>(content)
             }
             kkuScreen<KkuRoute.PhotoSource>(content)
             kkuScreen<KkuRoute.PhotoRegister>(content)
@@ -130,8 +137,11 @@ fun KkuTabBar(selected: KkuTab, onSelect: (KkuTab) -> Unit, modifier: Modifier =
         HorizontalDivider(color = KkuColors.Divider)
         Row(Modifier.fillMaxWidth().selectableGroup()) {
             for (tab in KkuTab.entries) {
-                val label = if (tab == KkuTab.Home) "홈" else "마이"
-                val symbol = if (tab == KkuTab.Home) R.drawable.symbol_home_24 else R.drawable.symbol_person_24
+                val (label, symbol) = when (tab) {
+                    KkuTab.Home -> "홈" to R.drawable.symbol_home_24
+                    KkuTab.Friends -> "친구" to R.drawable.symbol_group_24
+                    KkuTab.MyPage -> "마이" to R.drawable.symbol_person_24
+                }
                 val active = tab == selected
                 Column(
                     Modifier.weight(1f).height(49.dp)

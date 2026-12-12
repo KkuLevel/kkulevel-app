@@ -65,7 +65,6 @@ import java.time.ZonedDateTime
 /**
  * 내비게이션이 부르는 진입점이에요. 알림을 누르면 [onOpen]으로 갈 화면을 알려줘요.
  * 화면이 다시 보일 때마다 목록을 새로 불러와서, 그 사이 받은 푸시가 목록에 들어와요.
- * 화면이 떠 있는 동안 들어오는 알림을 바로 끼워 넣는 건 #197(푸시)에서 해요.
  */
 @Composable
 fun NotificationsRoute(

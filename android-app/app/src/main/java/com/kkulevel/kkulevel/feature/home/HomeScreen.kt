@@ -55,6 +55,7 @@ import com.kkulevel.kkulevel.core.designsystem.KkuSheetAction
 import com.kkulevel.kkulevel.core.designsystem.KkuSize
 import com.kkulevel.kkulevel.core.designsystem.KkuSpacing
 import com.kkulevel.kkulevel.core.designsystem.KkuTabHeader
+import com.kkulevel.kkulevel.core.designsystem.KkuTabHeaderIconAction
 import com.kkulevel.kkulevel.core.designsystem.KkuText
 import com.kkulevel.kkulevel.core.designsystem.KkuTheme
 import com.kkulevel.kkulevel.navigation.KkuNavigator
@@ -81,7 +82,7 @@ internal fun HomeRoute(
 /**
  * 03 홈 (Figma 107:353). 상태만 받아 그려요.
  *
- * 헤더의 종 아이콘(11 알림 목록)은 11 화면이 들어오면 연결해요. [+]는 Flutter처럼 약속 만들기(04)와
+ * 헤더의 종 아이콘은 11 알림 목록을 열어요. [+]는 Flutter처럼 약속 만들기(04)와
  * 초대 코드로 입장(04-B)을 고르는 시트를 띄워요.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -95,7 +96,9 @@ internal fun HomeScreen(
 ) {
     var choosingStart by rememberSaveable { mutableStateOf(false) }
     Column(modifier.fillMaxSize()) {
-        KkuTabHeader("꾸레벨")
+        KkuTabHeader("꾸레벨") {
+            KkuTabHeaderIconAction(R.drawable.symbol_notifications_24, "알림", { onOpen(KkuRoute.Notifications) })
+        }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when (val appointments = state.appointments) {
                 HomeAppointments.Loading -> KkuLoadingState()

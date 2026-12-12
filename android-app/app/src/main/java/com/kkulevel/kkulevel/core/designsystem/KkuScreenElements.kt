@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -108,6 +109,30 @@ fun KkuTabHeader(title: String, modifier: Modifier = Modifier, action: @Composab
     ) {
         Text(title, Modifier.weight(1f).semantics { heading() }, style = KkuText.ScreenTitle)
         action?.invoke()
+    }
+}
+
+/** 탭 헤더 오른쪽 글자 버튼이에요. 글자는 헤더 여백 끝에 맞추고, 눌리는 영역만 48dp로 넓혀요 */
+@Composable
+fun KkuTabHeaderTextAction(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        modifier.offset(x = KkuSpacing.Md).heightIn(min = KkuSize.TouchTarget)
+            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = KkuSpacing.Md),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label, style = KkuText.SecondaryButton, color = KkuColors.MutedText)
+    }
+}
+
+/** 탭 헤더 오른쪽 아이콘 버튼이에요. 아이콘은 헤더 여백 끝에 맞추고, 눌리는 영역만 48dp로 넓혀요 */
+@Composable
+fun KkuTabHeaderIconAction(@DrawableRes icon: Int, description: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        modifier.offset(x = KkuSpacing.Md).size(KkuSize.TouchTarget)
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(painterResource(icon), description, Modifier.size(KkuSize.Icon))
     }
 }
 

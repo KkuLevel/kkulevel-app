@@ -34,6 +34,7 @@ import com.kkulevel.kkulevel.core.designsystem.KkuLoadingState
 import com.kkulevel.kkulevel.core.designsystem.KkuSectionHeading
 import com.kkulevel.kkulevel.core.designsystem.KkuSheetAction
 import com.kkulevel.kkulevel.core.designsystem.KkuTabHeader
+import com.kkulevel.kkulevel.core.designsystem.KkuTabHeaderTextAction
 import com.kkulevel.kkulevel.core.designsystem.KkuColors
 import com.kkulevel.kkulevel.core.designsystem.KkuRadius
 import com.kkulevel.kkulevel.core.designsystem.KkuSize
@@ -56,12 +57,14 @@ fun KkuMyPage(
     onAddPhoto: (level: Int, slot: Int) -> Unit,
     onManagePhoto: (Long) -> Unit,
     onReassess: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onOpenFriends: () -> Unit,
     onSignOut: () -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxSize()) {
-        KkuTabHeader("마이")
+        KkuTabHeader("마이") { KkuTabHeaderTextAction("설정", onOpenSettings) }
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(KkuSpacing.Screen),
             verticalArrangement = Arrangement.spacedBy(KkuSpacing.Xl),
@@ -98,6 +101,10 @@ fun KkuMyPage(
             Column {
                 HorizontalDivider(color = KkuColors.Divider)
                 KkuSheetAction("기준 레벨 다시 매기기", onReassess, icon = R.drawable.symbol_chevron_right_24)
+                HorizontalDivider(color = KkuColors.Divider)
+                KkuSheetAction("친구 관리", onOpenFriends, icon = R.drawable.symbol_chevron_right_24)
+                HorizontalDivider(color = KkuColors.Divider)
+                KkuSheetAction("알림 설정", onOpenSettings, icon = R.drawable.symbol_chevron_right_24)
                 HorizontalDivider(color = KkuColors.Divider)
                 KkuSheetAction("로그아웃", { if (!state.signingOut) onSignOut() })
                 state.signOutError?.let { Text(it, style = KkuText.Caption, color = KkuColors.Error) }

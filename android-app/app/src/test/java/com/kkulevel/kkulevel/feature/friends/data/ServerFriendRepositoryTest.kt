@@ -113,6 +113,46 @@ class ServerFriendRepositoryTest {
     }
 
     @Test
+    fun 보낸_요청과_차단_목록을_서버_필드로_읽는다() = runTest {
+        enqueue("""{"items":[{"request_id":7,"user_id":22,"nickname":"지우","created_at":"2026-12-11T18:30:00+09:00"}]}""")
+        assertEquals(listOf(SentFriendRequest(7, 22, "지우", "2026-12-11T18:30:00+09:00")), repository.getSentRequests())
+        next().assertCall("GET", "/friends/requests/sent")
+
+        enqueue("""{"items":[{"user_id":31,"nickname":"준호","blocked_at":"2026-11-30T21:00:00+09:00"}]}""")
+        assertEquals(listOf(BlockedUser(31, "준호", "2026-11-30T21:00:00+09:00")), repository.getBlockedUsers())
+        next().assertCall("GET", "/friends/blocks")
+    }
+
+    @Test
+    fun 요청_취소와_차단_해제의_경로가_서버와_같다() = runTest {
+        noContent()
+        repository.cancelRequest(7)
+        next().assertCall("DELETE", "/friends/requests/7")
+
+        noContent()
+        repository.unblock(31)
+        next().assertCall("DELETE", "/friends/31/block")
+
+        error(FriendErrorCodes.FRIEND_REQUEST_NOT_FOUND, 404)
+        try {
+            repository.cancelRequest(8)
+            fail("cancel must fail")
+        } catch (e: KkuApiException) {
+            assertEquals(FriendErrorCodes.FRIEND_REQUEST_NOT_FOUND, e.code)
+            assertEquals(404, e.status)
+        }
+        next()
+
+        error(FriendErrorCodes.FRIEND_NOT_FOUND, 404)
+        try {
+            repository.unblock(32)
+            fail("unblock must fail")
+        } catch (e: KkuApiException) {
+            assertEquals(FriendErrorCodes.FRIEND_NOT_FOUND, e.code)
+        }
+    }
+
+    @Test
     fun 서버_에러_코드와_상태를_KkuApiException으로_돌려준다() = runTest {
         val cases =
             listOf(

@@ -2,11 +2,13 @@ package com.kkulevel.kkulevel.feature.friends
 
 import com.kkulevel.kkulevel.feature.friends.data.AddFriendRequest
 import com.kkulevel.kkulevel.feature.friends.data.AddFriendResponse
+import com.kkulevel.kkulevel.feature.friends.data.BlockedUser
 import com.kkulevel.kkulevel.feature.friends.data.FakeFriendRepository
 import com.kkulevel.kkulevel.feature.friends.data.FriendCodeResponse
 import com.kkulevel.kkulevel.feature.friends.data.FriendRepository
 import com.kkulevel.kkulevel.feature.friends.data.FriendRequestsResponse
 import com.kkulevel.kkulevel.feature.friends.data.FriendsResponse
+import com.kkulevel.kkulevel.feature.friends.data.SentFriendRequest
 import kotlinx.coroutines.CompletableDeferred
 import java.io.IOException
 
@@ -29,6 +31,11 @@ class TestFriendRepository(
     var gate: CompletableDeferred<Unit>? = null
     var addCalls = 0
     var acceptCalls = 0
+    var cancelCalls = 0
+
+    /** 값이 있으면 보낸 요청 목록을 이것으로 돌려줘요 */
+    var sentOverride: List<SentFriendRequest>? = null
+    var unblockCalls = 0
 
     override suspend fun getFriends(): FriendsResponse {
         if (failLoad) throw IOException("load")
@@ -49,6 +56,16 @@ class TestFriendRepository(
         return code?.let(::FriendCodeResponse) ?: delegate.getMyFriendCode()
     }
 
+    override suspend fun getSentRequests(): List<SentFriendRequest> {
+        if (failLoad) throw IOException("load")
+        return sentOverride ?: delegate.getSentRequests()
+    }
+
+    override suspend fun getBlockedUsers(): List<BlockedUser> {
+        if (failLoad) throw IOException("load")
+        return delegate.getBlockedUsers()
+    }
+
     override suspend fun addFriend(request: AddFriendRequest): AddFriendResponse {
         addCalls++
         gate?.await()
@@ -66,5 +83,19 @@ class TestFriendRepository(
     override suspend fun deleteFriend(userId: Long) {
         if (failMutation) throw IOException("mutation")
         delegate.deleteFriend(userId)
+    }
+
+    override suspend fun cancelRequest(requestId: Long) {
+        cancelCalls++
+        gate?.await()
+        if (failMutation) throw IOException("mutation")
+        delegate.cancelRequest(requestId)
+    }
+
+    override suspend fun unblock(userId: Long) {
+        unblockCalls++
+        gate?.await()
+        if (failMutation) throw IOException("mutation")
+        delegate.unblock(userId)
     }
 }

@@ -54,3 +54,20 @@ data class AddFriendResponse(
         const val ACCEPTED = "accepted"
     }
 }
+
+/** `GET /friends/requests/sent`의 항목. [userId]·[nickname]은 요청을 받은 사람이에요 */
+@Serializable
+data class SentFriendRequest(
+    @SerialName("request_id") val requestId: Long,
+    @SerialName("user_id") val userId: Long,
+    @SerialName("nickname") val nickname: String,
+    @SerialName("created_at") val createdAt: String,
+)
+
+/** `GET /friends/blocks`의 항목. 내가 차단한 사람이에요 */
+@Serializable
+data class BlockedUser(
+    @SerialName("user_id") val userId: Long,
+    @SerialName("nickname") val nickname: String,
+    @SerialName("blocked_at") val blockedAt: String,
+)

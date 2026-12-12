@@ -1,5 +1,6 @@
 package com.kkulevel.kkulevel.feature.friends.data
 
+import com.kkulevel.kkulevel.core.network.ApiItems
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
@@ -13,6 +14,12 @@ interface FriendApi {
 
     @GET("friends/requests")
     suspend fun requests(): FriendRequestsResponse
+
+    @GET("friends/requests/sent")
+    suspend fun sentRequests(): ApiItems<SentFriendRequest>
+
+    @GET("friends/blocks")
+    suspend fun blocks(): ApiItems<BlockedUser>
 
     @GET("users/me/friend-code")
     suspend fun myFriendCode(): FriendCodeResponse
@@ -39,6 +46,16 @@ interface FriendApi {
 
     @POST("friends/{userId}/block")
     suspend fun block(
+        @Path("userId") userId: Long,
+    )
+
+    @DELETE("friends/requests/{id}")
+    suspend fun cancel(
+        @Path("id") requestId: Long,
+    )
+
+    @DELETE("friends/{userId}/block")
+    suspend fun unblock(
         @Path("userId") userId: Long,
     )
 }

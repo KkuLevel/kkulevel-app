@@ -29,6 +29,16 @@ class FakePhotoRepository(
         }
     }
 
+    private val seedPhotos = photos.toList()
+
+    override fun resetAccountData() {
+        synchronized(lock) {
+            photos.clear()
+            photos.addAll(seedPhotos)
+            nextId = 100L
+        }
+    }
+
     override suspend fun fetchPhotos(level: Int?): List<LevelPhoto> {
         fakeLatency(latencyMillis)
         return synchronized(lock) { photos.filter { level == null || it.level == level } }

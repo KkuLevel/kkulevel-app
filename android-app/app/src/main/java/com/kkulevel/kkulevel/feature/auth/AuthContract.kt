@@ -24,6 +24,9 @@ class SocialCredential(val idToken: String, val nonce: String?)
 /** 사용자가 SDK 로그인 창을 닫았어요. 안내 없이 화면을 그대로 둬요. */
 class SocialSignInCancelled : Exception()
 
+/** 기기에 고를 수 있는 계정이 없어요. 다시 눌러도 같으니 계정을 추가하라고 안내해요. */
+class SocialSignInNoAccount(val provider: SocialProvider) : Exception()
+
 /** 이 빌드에 제공자 키가 없어요. */
 class SocialSignInUnavailable(val provider: SocialProvider) : Exception()
 

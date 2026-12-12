@@ -16,6 +16,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -72,6 +73,7 @@ fun SignupScreen(
                 error = state.emailError,
                 enabled = !state.saving,
                 keyboardType = KeyboardType.Email,
+                contentType = ContentType.EmailAddress + ContentType.NewUsername,
             )
             Spacer(Modifier.height(14.dp))
             StandInTextField(
@@ -83,6 +85,7 @@ fun SignupScreen(
                 error = state.passwordError,
                 enabled = !state.saving,
                 password = true,
+                contentType = ContentType.NewPassword,
             )
             Spacer(Modifier.height(14.dp))
             StandInTextField(
@@ -93,6 +96,7 @@ fun SignupScreen(
                 error = state.confirmError,
                 enabled = !state.saving,
                 password = true,
+                contentType = ContentType.NewPassword,
             )
             Spacer(Modifier.height(14.dp))
             StandInTextField(

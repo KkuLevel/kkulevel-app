@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -78,6 +79,7 @@ fun PasswordChangeScreen(
             enabled = !uiState.saving,
             keyboardOptions = next,
             visualTransformation = hidden,
+            contentType = ContentType.Password,
         )
         AccountFieldGap()
         KkuInput(
@@ -91,6 +93,7 @@ fun PasswordChangeScreen(
             enabled = !uiState.saving,
             keyboardOptions = next,
             visualTransformation = hidden,
+            contentType = ContentType.NewPassword,
         )
         AccountFieldGap()
         KkuInput(
@@ -103,6 +106,7 @@ fun PasswordChangeScreen(
             enabled = !uiState.saving,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
             visualTransformation = hidden,
+            contentType = ContentType.NewPassword,
         )
         AccountNote(stringResource(R.string.account_password_note))
     }

@@ -15,6 +15,7 @@ import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
 import java.time.OffsetDateTime
+import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 
 @IntegrationTest
@@ -150,7 +151,7 @@ class FeedbackControllerTest(
             jsonPath("$.items.length()") { value(2) }
             jsonPath("$.items[0].appointment_id") { value(brunch) }
             jsonPath("$.items[0].title") { value("성수 브런치") }
-            jsonPath("$.items[0].starts_at") { value(now.minusDays(1).toString()) }
+            jsonPath("$.items[0].starts_at") { value(now.minusDays(1).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)) }
             jsonPath("$.items[0].status") { value("resulted") }
             jsonPath("$.items[0].my_level") { value(4) }
             jsonPath("$.items[0].other_nicknames.length()") { value(1) }
@@ -158,6 +159,17 @@ class FeedbackControllerTest(
             jsonPath("$.items[1].appointment_id") { value(dinner) }
             jsonPath("$.items[1].status") { value("done") }
             jsonPath("$.items[1].my_level") { value(null) }
+        }
+    }
+
+    @Test
+    fun `시각의 초가 00이어도 응답은 초까지 적은 ISO 형식이다`() {
+        // OffsetDateTime.toString은 초가 00이면 초를 생략해서, 응답 형식과 비교할 때 쓰면 안 돼요
+        val startsAt = OffsetDateTime.of(2026, 11, 21, 11, 30, 0, 0, SEOUL)
+        fixtures.appointment("성수 브런치", startsAt, joined = mapOf(ME to 4))
+
+        get(ME, "/feedback/pending").andExpect {
+            jsonPath("$.items[0].starts_at") { value("2026-11-21T11:30:00+09:00") }
         }
     }
 

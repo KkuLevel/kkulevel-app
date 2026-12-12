@@ -78,6 +78,7 @@ fun FriendsRoute(modifier: Modifier = Modifier, viewModel: FriendsViewModel = hi
         onAddCodeChange = viewModel::onAddCodeChange,
         onAddSubmit = viewModel::onAddSubmit,
         onAddDismiss = viewModel::onAddDismiss,
+        onAddNoticeShown = viewModel::onAddNoticeShown,
         onAccept = viewModel::onAccept,
         onDecline = viewModel::onDecline,
         onDeleteClick = viewModel::onDeleteClick,
@@ -100,6 +101,7 @@ fun FriendsScreen(
     onAddCodeChange: (String) -> Unit,
     onAddSubmit: () -> Unit,
     onAddDismiss: () -> Unit,
+    onAddNoticeShown: () -> Unit,
     onAccept: (Long) -> Unit,
     onDecline: (Long) -> Unit,
     onDeleteClick: (Friend) -> Unit,
@@ -114,7 +116,7 @@ fun FriendsScreen(
 ) {
     // Material 기본 글자 스타일(줄 높이 24sp)을 빼고 서체의 기본 줄 높이를 써요. 와이어프레임의 줄 높이가 "normal"이에요
     CompositionLocalProvider(LocalTextStyle provides TextStyle.Default) {
-        FriendsContent(uiState, onQueryChange, onAddClick, onAddCodeChange, onAddSubmit, onAddDismiss, onAccept, onDecline, onDeleteClick, onBlockClick, onConfirm, onConfirmDismiss, onActionFailedShown, onRefreshFailedShown, onRefreshRetry, onRetry, modifier)
+        FriendsContent(uiState, onQueryChange, onAddClick, onAddCodeChange, onAddSubmit, onAddDismiss, onAddNoticeShown, onAccept, onDecline, onDeleteClick, onBlockClick, onConfirm, onConfirmDismiss, onActionFailedShown, onRefreshFailedShown, onRefreshRetry, onRetry, modifier)
     }
 }
 
@@ -126,6 +128,7 @@ private fun FriendsContent(
     onAddCodeChange: (String) -> Unit,
     onAddSubmit: () -> Unit,
     onAddDismiss: () -> Unit,
+    onAddNoticeShown: () -> Unit,
     onAccept: (Long) -> Unit,
     onDecline: (Long) -> Unit,
     onDeleteClick: (Friend) -> Unit,
@@ -145,6 +148,15 @@ private fun FriendsContent(
             snackbarHostState.showSnackbar(actionFailedMessage)
             onActionFailedShown()
         }
+    }
+    val requestedMessage = stringResource(R.string.friends_add_requested)
+    val becameFriendsMessage = stringResource(R.string.friends_add_became_friends)
+    LaunchedEffect(uiState.addNotice) {
+        val notice = uiState.addNotice ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(
+            if (notice == AddFriendNotice.BecameFriends) becameFriendsMessage else requestedMessage,
+        )
+        onAddNoticeShown()
     }
     val refreshFailedMessage = stringResource(R.string.friends_refresh_failed)
     val retryLabel = stringResource(R.string.friends_retry)
@@ -562,6 +574,7 @@ private fun AddFriendError.messageRes(): Int =
         AddFriendError.NotFound -> R.string.friends_error_not_found
         AddFriendError.Self -> R.string.friends_error_self
         AddFriendError.AlreadyFriend -> R.string.friends_error_already_friend
+        AddFriendError.RequestExists -> R.string.friends_error_request_exists
         AddFriendError.Network -> R.string.friends_error_network
     }
 
@@ -607,7 +620,7 @@ private fun FriendsScreenPreview() {
                     friends = listOf(Friend(12, "민지", 5), Friend(15, "하린", 0)),
                     requests = listOf(FriendRequest(1, 11, "지훈", "2026-12-09T10:00:00+09:00")),
                 ),
-            onQueryChange = {}, onAddClick = {}, onAddCodeChange = {}, onAddSubmit = {}, onAddDismiss = {},
+            onQueryChange = {}, onAddClick = {}, onAddCodeChange = {}, onAddSubmit = {}, onAddDismiss = {}, onAddNoticeShown = {},
             onAccept = {}, onDecline = {}, onDeleteClick = {}, onBlockClick = {}, onConfirm = {},
             onConfirmDismiss = {}, onActionFailedShown = {}, onRefreshFailedShown = {}, onRefreshRetry = {}, onRetry = {},
         )

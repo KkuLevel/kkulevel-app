@@ -126,6 +126,30 @@ class ResultViewModelTest {
     }
 
     @Test
+    fun `내 사진을 받지 못했으면 다시 보일 때 사진만 다시 받는다`() = runTest {
+        val appointments = FixedResult(FakeAppointmentRepository(Now), AppointmentResult(5, 3))
+        val photos = CountingPhotos(FakePhotoRepository(Now), failures = 1)
+        val viewModel = viewModel(appointments, photos)
+        viewModel.load(RESULTED)
+        assertTrue(viewModel.uiState.value.photoFailed)
+        assertEquals(listOf<Int?>(5), photos.refreshes)
+
+        // 다시 보였어요 (ON_START)
+        viewModel.load(RESULTED)
+
+        val state = viewModel.uiState.value
+        assertEquals(listOf<Int?>(5, 5), photos.refreshes)
+        assertFalse(state.photoFailed)
+        // Lv 5에는 내 사진이 없다고 확인돼서 기준 착장과 [내 사진 등록하기]를 보여 줘요
+        assertTrue(state.canRegisterPhoto)
+        assertEquals("/outfits/5.jpg", state.outfitPath)
+
+        // 받은 뒤에는 다시 보여도 부르지 않아요
+        viewModel.load(RESULTED)
+        assertEquals(listOf<Int?>(5, 5), photos.refreshes)
+    }
+
+    @Test
     fun `내 사진을 확인하기 전에는 기준 착장을 보여 주지 않는다`() {
         val state = ResultUiState(
             result = AppointmentResult(5, 3),

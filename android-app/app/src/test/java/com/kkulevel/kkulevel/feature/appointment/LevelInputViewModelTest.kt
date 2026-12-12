@@ -193,8 +193,27 @@ class LevelInputViewModelTest {
         assertFalse(state.submitted)
         assertFalse(state.editable)
         assertTrue(state.canOpenResult)
+        // 고르던 3은 내지 못했으니 낸 값처럼 보여 주지 않아요
+        assertNull(state.level)
         viewModel.onMessageShown()
         assertNull(viewModel.uiState.value.message)
+    }
+
+    @Test
+    fun `고치는 사이 결과가 나왔으면 고르던 값 대신 낸 레벨을 보여 준다`() {
+        val appointments = CountingSubmits(
+            FakeAppointmentRepository(Now),
+            failure = FakeApiException(409, "APPOINTMENT_NOT_COLLECTING"),
+            afterFailure = { it.copy(status = AppointmentStatus.RESULTED) },
+        )
+        val viewModel = viewModel(appointments)
+        viewModel.load(SUBMITTED)
+        viewModel.onLevelChange(5)
+        assertEquals(5, viewModel.uiState.value.level)
+
+        viewModel.submit()
+
+        assertEquals(3, viewModel.uiState.value.level)
     }
 
     @Test

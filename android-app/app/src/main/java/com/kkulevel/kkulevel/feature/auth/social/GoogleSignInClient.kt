@@ -5,14 +5,15 @@ import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.NoCredentialException
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.kkulevel.kkulevel.feature.auth.SocialCredential
 import com.kkulevel.kkulevel.feature.auth.SocialProvider
 import com.kkulevel.kkulevel.feature.auth.SocialSignInCancelled
+import com.kkulevel.kkulevel.feature.auth.SocialSignInNoAccount
 import com.kkulevel.kkulevel.feature.auth.SocialSignInUnavailable
 
-// TODO(#204): `credentials`, `googleid` 라이브러리로 아직 컴파일해 보지 않았어요
 /** Credential Manager 버튼 흐름 (#204). [serverClientId]는 서버 `GOOGLE_CLIENT_IDS`에 있는 웹 클라이언트 ID예요. */
 class GoogleSignInClient(private val serverClientId: String) {
     /** [activity]는 Activity context여야 계정 선택 창이 떠요. */
@@ -25,6 +26,8 @@ class GoogleSignInClient(private val serverClientId: String) {
             CredentialManager.create(activity).getCredential(activity, request).credential
         } catch (_: GetCredentialCancellationException) {
             throw SocialSignInCancelled()
+        } catch (_: NoCredentialException) {
+            throw SocialSignInNoAccount(SocialProvider.GOOGLE)
         }
         check(
             credential is CustomCredential &&

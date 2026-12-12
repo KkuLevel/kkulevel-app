@@ -82,9 +82,17 @@ kotlin {
     jvmToolchain(17)
 }
 
-// 모든 설정의 의존성 버전을 app/gradle.lockfile에 고정해요. osv-scanner가 이 파일을 읽어요 (README의 "lockfile")
+// 앱 compile·runtime classpath의 의존성 버전을 app/gradle.lockfile에 고정해요. osv-scanner가 이 파일을 읽어요 (README의 "lockfile")
 dependencyLocking {
     lockAllConfigurations()
+}
+
+// lint 도구, KSP·Hilt 처리기, Kotlin 컴파일러처럼 앱에 들어가지 않는 빌드 도구 설정은 고정하지 않아요.
+// osv-scanner는 설정 이름을 보지 않아서, 이 도구들의 취약점이 앱의 취약점으로 잡혀요 (#185)
+configurations.configureEach {
+    if (!name.endsWith("CompileClasspath") && !name.endsWith("RuntimeClasspath")) {
+        resolutionStrategy.deactivateDependencyLocking()
+    }
 }
 
 val checkReleaseConfig =

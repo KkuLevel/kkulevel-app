@@ -60,4 +60,15 @@ interface FriendshipRepository : JpaRepository<Friendship, Long> {
         friendId: Long,
         status: FriendshipStatus,
     ): List<Friendship>
+
+    /** 내가 보낸 요청(pending)이나 내가 차단한 행(blocked)을 최근 순으로 찾아요 */
+    fun findAllByUserIdAndStatusOrderByCreatedAtDescIdDesc(
+        userId: Long,
+        status: FriendshipStatus,
+    ): List<Friendship>
+
+    /** 탈퇴한 사용자의 행을 방향과 상태에 관계없이 모두 지워요 */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("DELETE FROM Friendship f WHERE f.userId = :userId OR f.friendId = :userId")
+    fun deleteAllInvolving(userId: Long): Int
 }

@@ -65,3 +65,27 @@ data class FriendRequestResponse(
     @field:Schema(description = "요청한 시각", example = "2026-12-09T10:00:00+09:00")
     val createdAt: OffsetDateTime,
 )
+
+/** `GET /friends/requests/sent`의 한 줄 (09 보낸 요청). 받은 요청과 같은 모양이고 사용자는 받는 사람이에요. */
+@Schema(description = "보낸 친구 요청 하나")
+data class SentFriendRequestResponse(
+    @field:Schema(description = "요청 id. 취소할 때 경로에 넣어요", example = "5")
+    val requestId: Long,
+    @field:Schema(description = "요청을 받는 사람의 사용자 id", example = "12")
+    val userId: Long,
+    @field:Schema(description = "받는 사람의 닉네임. 닉네임을 정하기 전인 사용자면 빈 문자열이에요", example = "민지")
+    val nickname: String,
+    @field:Schema(description = "요청한 시각", example = "2026-12-09T10:00:00+09:00")
+    val createdAt: OffsetDateTime,
+)
+
+/** `GET /friends/blocks`의 한 줄 (09 차단 목록). */
+@Schema(description = "내가 차단한 사람 한 명")
+data class BlockedUserResponse(
+    @field:Schema(description = "차단한 사람의 사용자 id. 차단을 풀 때 경로에 넣어요", example = "13")
+    val userId: Long,
+    @field:Schema(description = "닉네임. 닉네임을 정하기 전인 사용자면 빈 문자열이에요", example = "지훈")
+    val nickname: String,
+    @field:Schema(description = "차단한 시각", example = "2026-12-10T21:30:00+09:00")
+    val blockedAt: OffsetDateTime,
+)

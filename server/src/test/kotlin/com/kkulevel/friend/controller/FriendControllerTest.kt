@@ -15,6 +15,7 @@ import org.springframework.test.web.servlet.ResultActionsDsl
 import org.springframework.test.web.servlet.delete
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
+import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -139,6 +140,84 @@ class FriendControllerTest(
         }
         post(B, "/friends/requests/999999/accept").andExpect { jsonPath("$.error.code") { value("FRIEND_REQUEST_NOT_FOUND") } }
         requests(B).andExpect { jsonPath("$.items.length()") { value(1) } }
+    }
+
+    // 보낸 요청과 취소
+
+    @Test
+    fun `보낸 요청은 받는 사람으로 최근 요청이 먼저고 받는 사람이 탈퇴하면 빠진다`() {
+        addFriend(A, friendCode(B))
+        addFriend(A, friendCode(C))
+        addFriend(A, friendCode(D))
+        jdbcTemplate.update("UPDATE users SET deleted_at = now() WHERE id = ?", D)
+
+        sent(A).andExpect {
+            status { isOk() }
+            jsonPath("$.items.length()") { value(2) }
+            jsonPath("$.items[0].request_id") { isNumber() }
+            jsonPath("$.items[0].user_id") { value(C) }
+            jsonPath("$.items[0].nickname") { value("테스트$C") }
+            jsonPath("$.items[0].created_at") { value(matchesPattern(".+\\+09:00")) }
+            jsonPath("$.items[1].user_id") { value(B) }
+        }
+        // 받은 요청은 보낸 요청 목록에 없다
+        sent(B).andExpect { jsonPath("$.items.length()") { value(0) } }
+    }
+
+    @Test
+    fun `보낸 요청을 취소하면 받은 사람의 목록에서 사라지고 다시 요청할 수 있다`() {
+        addFriend(A, friendCode(B))
+        val requestId = sent(A).readLong("$.items[0].request_id")
+        assertThat(requests(B).readLong("$.items[0].request_id")).isEqualTo(requestId)
+
+        delete(A, "/friends/requests/$requestId").andExpect { status { isNoContent() } }
+
+        sent(A).andExpect { jsonPath("$.items.length()") { value(0) } }
+        requests(B).andExpect { jsonPath("$.items.length()") { value(0) } }
+        post(B, "/friends/requests/$requestId/accept").andExpect { jsonPath("$.error.code") { value("FRIEND_REQUEST_NOT_FOUND") } }
+        addFriend(A, friendCode(B)).andExpect { status { isCreated() } }
+    }
+
+    @Test
+    fun `남의 요청이나 없는 요청은 취소할 수 없다`() {
+        addFriend(A, friendCode(B))
+        val requestId = sent(A).readLong("$.items[0].request_id")
+
+        // 받은 사람과 관계없는 사람 모두 404이고 요청은 그대로다
+        for (user in listOf(B, C)) {
+            delete(user, "/friends/requests/$requestId").andExpect {
+                status { isNotFound() }
+                jsonPath("$.error.code") { value("FRIEND_REQUEST_NOT_FOUND") }
+            }
+        }
+        delete(A, "/friends/requests/999999").andExpect {
+            status { isNotFound() }
+            jsonPath("$.error.code") { value("FRIEND_REQUEST_NOT_FOUND") }
+        }
+        requests(B).andExpect { jsonPath("$.items.length()") { value(1) } }
+    }
+
+    @Test
+    fun `수락했거나 거절했거나 차단된 요청은 취소할 수 없다`() {
+        addFriend(A, friendCode(B))
+        val accepted = sent(A).readLong("$.items[0].request_id")
+        post(B, "/friends/requests/$accepted/accept")
+        addFriend(A, friendCode(C))
+        val declined = sent(A).readLong("$.items[0].request_id")
+        post(C, "/friends/requests/$declined/decline")
+        addFriend(A, friendCode(D))
+        val blocked = sent(A).readLong("$.items[0].request_id")
+        post(D, "/friends/$A/block")
+
+        for (id in listOf(accepted, declined, blocked)) {
+            delete(A, "/friends/requests/$id").andExpect {
+                status { isNotFound() }
+                jsonPath("$.error.code") { value("FRIEND_REQUEST_NOT_FOUND") }
+            }
+        }
+        // 친구 관계와 차단은 그대로다
+        friends(A).andExpect { jsonPath("$.items[0].user_id") { value(B) } }
+        blocks(D).andExpect { jsonPath("$.items[0].user_id") { value(A) } }
     }
 
     // 요청 오류
@@ -286,6 +365,114 @@ class FriendControllerTest(
         }
     }
 
+    // 차단 목록과 해제
+
+    @Test
+    fun `차단 목록에는 내가 차단한 사람만 최근 순으로 보인다`() {
+        makeFriends(A, B)
+        addFriend(C, friendCode(B))
+        post(B, "/friends/$A/block")
+        post(B, "/friends/$C/block")
+
+        blocks(B).andExpect {
+            status { isOk() }
+            jsonPath("$.items.length()") { value(2) }
+            jsonPath("$.items[0].user_id") { value(C) }
+            jsonPath("$.items[0].nickname") { value("테스트$C") }
+            jsonPath("$.items[0].blocked_at") { value(matchesPattern(".+\\+09:00")) }
+            jsonPath("$.items[1].user_id") { value(A) }
+        }
+        // 나를 차단한 사람은 보이지 않는다
+        blocks(A).andExpect { jsonPath("$.items.length()") { value(0) } }
+        blocks(C).andExpect { jsonPath("$.items.length()") { value(0) } }
+    }
+
+    @Test
+    fun `차단한 사람이 탈퇴하면 차단 목록에서 빠진다`() {
+        makeFriends(A, B)
+        post(B, "/friends/$A/block")
+        jdbcTemplate.update("UPDATE users SET deleted_at = now() WHERE id = ?", A)
+
+        blocks(B).andExpect { jsonPath("$.items.length()") { value(0) } }
+    }
+
+    @Test
+    fun `차단을 풀면 친구로 돌아가지 않고 두 사람 모두 다시 요청할 수 있다`() {
+        makeFriends(A, B)
+        post(B, "/friends/$A/block")
+
+        delete(B, "/friends/$A/block").andExpect { status { isNoContent() } }
+
+        blocks(B).andExpect { jsonPath("$.items.length()") { value(0) } }
+        friends(A).andExpect { jsonPath("$.items.length()") { value(0) } }
+        friends(B).andExpect { jsonPath("$.items.length()") { value(0) } }
+        addFriend(A, friendCode(B)).andExpect {
+            status { isCreated() }
+            jsonPath("$.status") { value("pending") }
+        }
+        // 차단한 사람도 요청할 수 있어서 A의 요청을 받아 친구가 된다
+        addFriend(B, friendCode(A)).andExpect { jsonPath("$.status") { value("accepted") } }
+    }
+
+    @Test
+    fun `나를 차단한 사람의 차단은 풀 수 없다`() {
+        makeFriends(A, B)
+        post(B, "/friends/$A/block")
+
+        delete(A, "/friends/$B/block").andExpect {
+            status { isNotFound() }
+            jsonPath("$.error.code") { value("FRIEND_NOT_FOUND") }
+        }
+        blocks(B).andExpect { jsonPath("$.items[0].user_id") { value(A) } }
+        addFriend(A, friendCode(B)).andExpect { jsonPath("$.error.code") { value("FRIEND_CODE_NOT_FOUND") } }
+    }
+
+    @Test
+    fun `차단하지 않은 사람은 해제할 수 없고 친구 관계와 요청은 그대로다`() {
+        makeFriends(A, B)
+        addFriend(A, friendCode(C))
+
+        for ((user, target) in listOf(A to B, A to C, C to A, A to D, A to A, A to 999_999L)) {
+            delete(user, "/friends/$target/block").andExpect {
+                status { isNotFound() }
+                jsonPath("$.error.code") { value("FRIEND_NOT_FOUND") }
+            }
+        }
+        friends(A).andExpect { jsonPath("$.items[0].user_id") { value(B) } }
+        requests(C).andExpect { jsonPath("$.items[0].user_id") { value(A) } }
+    }
+
+    // 탈퇴
+
+    @Test
+    fun `탈퇴하면 그 사람의 관계가 모두 지워져 상대의 친구 목록, 받은 요청, 차단 목록에서 사라진다`() {
+        val leaver = newUser()
+        makeFriends(A, leaver)
+        addFriend(leaver, friendCode(B)).andExpect { status { isCreated() } }
+        addFriend(leaver, friendCode(C)).andExpect { status { isCreated() } }
+        post(C, "/friends/$leaver/block").andExpect { status { isNoContent() } }
+        addFriend(D, friendCode(leaver)).andExpect { status { isCreated() } }
+        makeFriends(A, B)
+
+        delete(leaver, "/users/me").andExpect { status { isNoContent() } }
+
+        assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM friendships WHERE user_id = ? OR friend_id = ?",
+                Long::class.java,
+                leaver,
+                leaver,
+            ),
+        ).isZero()
+        friends(A).andExpect {
+            jsonPath("$.items.length()") { value(1) }
+            jsonPath("$.items[0].user_id") { value(B) }
+        }
+        requests(B).andExpect { jsonPath("$.items.length()") { value(0) } }
+        blocks(C).andExpect { jsonPath("$.items.length()") { value(0) } }
+        sent(D).andExpect { jsonPath("$.items.length()") { value(0) } }
+    }
+
     // 동시 요청
 
     @Test
@@ -362,6 +549,20 @@ class FriendControllerTest(
     private fun friends(user: Long) = mockMvc.get("/friends") { header("Authorization", TestTokens.bearer(user)) }
 
     private fun requests(user: Long) = mockMvc.get("/friends/requests") { header("Authorization", TestTokens.bearer(user)) }
+
+    private fun sent(user: Long) = mockMvc.get("/friends/requests/sent") { header("Authorization", TestTokens.bearer(user)) }
+
+    private fun blocks(user: Long) = mockMvc.get("/friends/blocks") { header("Authorization", TestTokens.bearer(user)) }
+
+    /** 탈퇴 테스트용 사용자예요. 탈퇴하면 되돌리지 않아서 고정 id(A~D)를 쓰지 않아요 */
+    private fun newUser(): Long =
+        checkNotNull(
+            jdbcTemplate.queryForObject(
+                "INSERT INTO users (login_type, provider_sub, nickname, created_at) VALUES ('kakao', ?, '떠날사람', now()) RETURNING id",
+                Long::class.java,
+                "friend-leaver-${UUID.randomUUID()}",
+            ),
+        )
 
     private fun post(
         user: Long,

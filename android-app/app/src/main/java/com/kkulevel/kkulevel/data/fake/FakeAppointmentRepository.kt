@@ -1,5 +1,6 @@
 package com.kkulevel.kkulevel.data.fake
 
+import com.kkulevel.kkulevel.core.network.KkuApiException
 import com.kkulevel.kkulevel.data.model.AppointmentDetail
 import com.kkulevel.kkulevel.data.model.AppointmentParticipant
 import com.kkulevel.kkulevel.data.model.AppointmentResult
@@ -126,7 +127,7 @@ class FakeAppointmentRepository(
         fakeLatency(latencyMillis)
         requireScale()
         val title = request.title.trim()
-        if (title.isEmpty() || title.length > 50) throw FakeApiException(400, "INVALID_REQUEST")
+        if (title.isEmpty() || title.length > 50) throw KkuApiException("INVALID_REQUEST", 400)
         return synchronized(lock) {
             val id = nextId++
             val item =
@@ -145,10 +146,10 @@ class FakeAppointmentRepository(
     ): AppointmentDetail {
         fakeLatency(latencyMillis)
         val title = request.title.trim()
-        if (title.isEmpty() || title.length > 50) throw FakeApiException(400, "INVALID_REQUEST")
+        if (title.isEmpty() || title.length > 50) throw KkuApiException("INVALID_REQUEST", 400)
         return synchronized(lock) {
             val item = createdByMe(id)
-            if (item.status == AppointmentStatus.CANCELLED) throw FakeApiException(409, "APPOINTMENT_ALREADY_CANCELLED")
+            if (item.status == AppointmentStatus.CANCELLED) throw KkuApiException("APPOINTMENT_ALREADY_CANCELLED", 409)
             item.title = title
             item.startsAt = request.startsAt
             item.place = cleanPlace(request.place)
@@ -160,7 +161,7 @@ class FakeAppointmentRepository(
         fakeLatency(latencyMillis)
         synchronized(lock) {
             val item = createdByMe(id)
-            if (item.status == AppointmentStatus.CANCELLED) throw FakeApiException(409, "APPOINTMENT_ALREADY_CANCELLED")
+            if (item.status == AppointmentStatus.CANCELLED) throw KkuApiException("APPOINTMENT_ALREADY_CANCELLED", 409)
             item.status = AppointmentStatus.CANCELLED
         }
     }
@@ -203,7 +204,7 @@ class FakeAppointmentRepository(
             val mine = item.members[FAKE_ME]
             when {
                 mine == null -> item.members[FAKE_ME] = Member(null, null, joined = false)
-                mine.joined -> throw FakeApiException(409, "APPOINTMENT_ALREADY_JOINED")
+                mine.joined -> throw KkuApiException("APPOINTMENT_ALREADY_JOINED", 409)
             }
         }
     }
@@ -213,7 +214,7 @@ class FakeAppointmentRepository(
         level: Int,
     ): AppointmentDetail {
         fakeLatency(latencyMillis)
-        if (level !in 1..5) throw FakeApiException(400, "INVALID_REQUEST")
+        if (level !in 1..5) throw KkuApiException("INVALID_REQUEST", 400)
         return synchronized(lock) {
             val item = get(id)
             val mine = requireJoined(item)
@@ -231,7 +232,7 @@ class FakeAppointmentRepository(
         return synchronized(lock) {
             val item = createdByMe(id)
             requireCollecting(item)
-            if (item.joined.count { it.level != null } < 2) throw FakeApiException(409, "APPOINTMENT_TOO_FEW_SUBMISSIONS")
+            if (item.joined.count { it.level != null } < 2) throw KkuApiException("APPOINTMENT_TOO_FEW_SUBMISSIONS", 409)
             item.status = AppointmentStatus.RESULTED
             item.toDetail()
         }
@@ -243,7 +244,7 @@ class FakeAppointmentRepository(
             val item = get(id)
             val mine = requireJoined(item)
             if (item.status != AppointmentStatus.RESULTED && item.status != AppointmentStatus.DONE) {
-                throw FakeApiException(409, "APPOINTMENT_NOT_RESULTED")
+                throw KkuApiException("APPOINTMENT_NOT_RESULTED", 409)
             }
             // 가짜 스케일은 모두 같아서 결과 레벨은 제출한 레벨 평균을 반올림한 값이에요
             val levels = item.joined.mapNotNull { it.level }
@@ -288,29 +289,29 @@ class FakeAppointmentRepository(
                 },
         )
 
-    private fun get(id: Long): Item = items[id] ?: throw FakeApiException(404, "APPOINTMENT_NOT_FOUND")
+    private fun get(id: Long): Item = items[id] ?: throw KkuApiException("APPOINTMENT_NOT_FOUND", 404)
 
     private fun byCode(code: String): Item {
         val normalized = code.trim().uppercase()
         return items.values.firstOrNull { it.inviteCode == normalized }
-            ?: throw FakeApiException(404, "INVITE_CODE_NOT_FOUND")
+            ?: throw KkuApiException("INVITE_CODE_NOT_FOUND", 404)
     }
 
     private fun createdByMe(id: Long): Item {
         val item = get(id)
-        if (item.creator != FAKE_ME) throw FakeApiException(403, "APPOINTMENT_FORBIDDEN")
+        if (item.creator != FAKE_ME) throw KkuApiException("APPOINTMENT_FORBIDDEN", 403)
         return item
     }
 
     private fun requireJoined(item: Item): Member =
-        item.members[FAKE_ME]?.takeIf { it.joined } ?: throw FakeApiException(403, "APPOINTMENT_FORBIDDEN")
+        item.members[FAKE_ME]?.takeIf { it.joined } ?: throw KkuApiException("APPOINTMENT_FORBIDDEN", 403)
 
     private fun requireScale() {
-        if (!hasScale) throw FakeApiException(409, "SCALE_REQUIRED")
+        if (!hasScale) throw KkuApiException("SCALE_REQUIRED", 409)
     }
 
     private fun requireCollecting(item: Item) {
-        if (item.status != AppointmentStatus.COLLECTING) throw FakeApiException(409, "APPOINTMENT_NOT_COLLECTING")
+        if (item.status != AppointmentStatus.COLLECTING) throw KkuApiException("APPOINTMENT_NOT_COLLECTING", 409)
     }
 
     private fun cleanPlace(place: String?): String? = place?.trim()?.takeIf { it.isNotEmpty() }

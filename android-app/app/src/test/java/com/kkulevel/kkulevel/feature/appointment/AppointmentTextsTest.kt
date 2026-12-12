@@ -1,7 +1,6 @@
 package com.kkulevel.kkulevel.feature.appointment
 
 import com.kkulevel.kkulevel.core.network.KkuApiException
-import com.kkulevel.kkulevel.data.fake.FakeApiException
 import com.kkulevel.kkulevel.data.model.AppointmentParticipant
 import com.kkulevel.kkulevel.data.model.AppointmentStatus
 import java.time.OffsetDateTime
@@ -37,7 +36,7 @@ class AppointmentTextsTest {
     @Test
     fun `서버 오류와 가짜 저장소 오류 모두 코드로 문구를 고른다`() {
         assertEquals("없는 초대 코드예요", appointmentErrorText(KkuApiException("INVITE_CODE_NOT_FOUND", 404)))
-        assertEquals("이미 취소된 약속이에요", appointmentErrorText(FakeApiException(409, "APPOINTMENT_ALREADY_CANCELLED")))
+        assertEquals("이미 취소된 약속이에요", appointmentErrorText(KkuApiException("APPOINTMENT_ALREADY_CANCELLED", 409)))
         assertEquals("잠시 후 다시 시도해 주세요", appointmentErrorText(IllegalStateException("message는 보여 주지 않아요")))
     }
 

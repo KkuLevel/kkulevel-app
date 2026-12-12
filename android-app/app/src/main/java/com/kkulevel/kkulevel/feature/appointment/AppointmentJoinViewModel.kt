@@ -3,7 +3,6 @@ package com.kkulevel.kkulevel.feature.appointment
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.kkulevel.kkulevel.core.network.KkuApiException
-import com.kkulevel.kkulevel.data.fake.FakeApiException
 import com.kkulevel.kkulevel.data.model.AppointmentStatus
 import com.kkulevel.kkulevel.data.model.InvitePreview
 import com.kkulevel.kkulevel.data.model.ParticipantStatus
@@ -183,6 +182,5 @@ class AppointmentJoinViewModel @Inject constructor(
 
 private fun isUnauthorized(failure: Exception): Boolean = when (failure) {
     is KkuApiException -> failure.status == 401
-    is FakeApiException -> failure.statusCode == 401
     else -> false
 }

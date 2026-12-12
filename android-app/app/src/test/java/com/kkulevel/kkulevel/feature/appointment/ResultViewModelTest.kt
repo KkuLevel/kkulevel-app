@@ -1,7 +1,7 @@
 package com.kkulevel.kkulevel.feature.appointment
 
 import com.kkulevel.kkulevel.MainDispatcherRule
-import com.kkulevel.kkulevel.data.fake.FakeApiException
+import com.kkulevel.kkulevel.core.network.KkuApiException
 import com.kkulevel.kkulevel.data.fake.FakeAppointmentRepository
 import com.kkulevel.kkulevel.data.fake.FakePhotoRepository
 import com.kkulevel.kkulevel.data.model.AppointmentDetail
@@ -265,7 +265,7 @@ private class FixedResult(
         resultCalls++
         if (resultFailures > 0) {
             resultFailures--
-            throw FakeApiException(503, "NETWORK_ERROR")
+            throw KkuApiException("NETWORK_ERROR", 503)
         }
         delegate.getResult(id)
         return result
@@ -283,7 +283,7 @@ private class CountingPhotos(
         refreshes += level
         if (failures > 0) {
             failures--
-            throw FakeApiException(503, "NETWORK_ERROR")
+            throw KkuApiException("NETWORK_ERROR", 503)
         }
         return delegate.refresh(level)
     }

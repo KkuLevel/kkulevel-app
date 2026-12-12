@@ -1,6 +1,6 @@
 package com.kkulevel.kkulevel.data
 
-import com.kkulevel.kkulevel.data.fake.FakeApiException
+import com.kkulevel.kkulevel.core.network.KkuApiException
 import com.kkulevel.kkulevel.data.fake.FakeAppointmentRepository
 import com.kkulevel.kkulevel.data.fake.FakeFeedbackRepository
 import com.kkulevel.kkulevel.data.fake.FakeOnboardingRepository
@@ -72,7 +72,7 @@ class FakeRepositoryTest {
         try {
             FakeAppointmentRepository(clock).getInvite("NOPE00")
             fail()
-        } catch (e: FakeApiException) {
+        } catch (e: KkuApiException) {
             assertEquals("INVITE_CODE_NOT_FOUND", e.code)
         }
     }
@@ -145,7 +145,7 @@ class FakeRepositoryTest {
         try {
             repo.upload(3, file)
             fail()
-        } catch (e: FakeApiException) {
+        } catch (e: KkuApiException) {
             assertEquals("PHOTO_SLOT_FULL", e.code)
         }
     }
@@ -200,7 +200,7 @@ class FakeRepositoryTest {
         try {
             repo.submit(id, FeedbackAnswer.LESS)
             fail()
-        } catch (e: FakeApiException) {
+        } catch (e: KkuApiException) {
             assertEquals("FEEDBACK_ALREADY_SUBMITTED", e.code)
         }
     }
@@ -224,8 +224,8 @@ class FakeRepositoryTest {
         try {
             repo.submitRatings(repo.getOutfits().items.map { RatingItem(it.id, 3) })
             fail()
-        } catch (e: FakeApiException) {
-            assertEquals(422, e.statusCode)
+        } catch (e: KkuApiException) {
+            assertEquals(422, e.status)
         }
     }
 
@@ -239,8 +239,8 @@ class FakeRepositoryTest {
             try {
                 repo.submitRatings(ratings)
                 fail()
-            } catch (e: FakeApiException) {
-                assertEquals(400, e.statusCode)
+            } catch (e: KkuApiException) {
+                assertEquals(400, e.status)
             }
         }
     }
@@ -251,8 +251,8 @@ class FakeRepositoryTest {
         try {
             repo.move(1, slot = 4)
             fail()
-        } catch (e: FakeApiException) {
-            assertEquals(400, e.statusCode)
+        } catch (e: KkuApiException) {
+            assertEquals(400, e.status)
         }
     }
 }

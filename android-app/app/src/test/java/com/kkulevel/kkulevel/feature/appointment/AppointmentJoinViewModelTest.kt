@@ -1,7 +1,7 @@
 package com.kkulevel.kkulevel.feature.appointment
 
 import com.kkulevel.kkulevel.MainDispatcherRule
-import com.kkulevel.kkulevel.data.fake.FakeApiException
+import com.kkulevel.kkulevel.core.network.KkuApiException
 import com.kkulevel.kkulevel.data.fake.FakeAppointmentRepository
 import com.kkulevel.kkulevel.data.model.AppointmentDetail
 import com.kkulevel.kkulevel.data.model.AppointmentResult
@@ -100,7 +100,7 @@ class AppointmentJoinViewModelTest {
 
     @Test
     fun `미리보기가 401이면 세션이 끝난 뒤 로그인에서 쓰도록 코드를 보관한다`() {
-        val viewModel = viewModel(CountingInvites(invite(), lookUpFailure = FakeApiException(401, "UNAUTHORIZED")))
+        val viewModel = viewModel(CountingInvites(invite(), lookUpFailure = KkuApiException("UNAUTHORIZED", 401)))
 
         viewModel.lookUp("abc123")
 
@@ -110,7 +110,7 @@ class AppointmentJoinViewModelTest {
 
     @Test
     fun joiningPreservesInviteOn401() {
-        val repository = CountingInvites(invite(), joinFailure = FakeApiException(401, "UNAUTHORIZED"))
+        val repository = CountingInvites(invite(), joinFailure = KkuApiException("UNAUTHORIZED", 401))
         val viewModel = viewModel(repository)
 
         viewModel.lookUp("abc123")
@@ -121,7 +121,7 @@ class AppointmentJoinViewModelTest {
 
     @Test
     fun decliningPreservesInviteOn401WithoutReloading() {
-        val repository = CountingInvites(invite(), declineFailure = FakeApiException(401, "UNAUTHORIZED"))
+        val repository = CountingInvites(invite(), declineFailure = KkuApiException("UNAUTHORIZED", 401))
         val viewModel = viewModel(repository)
 
         viewModel.lookUp("abc123")
@@ -182,7 +182,7 @@ class AppointmentJoinViewModelTest {
 
     @Test
     fun `참여 중 결과가 나왔으면 문구를 보여 주고 미리보기를 다시 불러 참여를 막는다`() {
-        val repository = CountingInvites(invite(), joinFailure = FakeApiException(409, "APPOINTMENT_NOT_COLLECTING"))
+        val repository = CountingInvites(invite(), joinFailure = KkuApiException("APPOINTMENT_NOT_COLLECTING", 409))
         val viewModel = viewModel(repository)
         viewModel.lookUp("ABC123")
         repository.preview = invite(status = AppointmentStatus.RESULTED)

@@ -2,7 +2,7 @@ package com.kkulevel.kkulevel.feature.appointment
 
 import com.kkulevel.kkulevel.MainDispatcherRule
 import com.kkulevel.kkulevel.core.designsystem.KKU_NETWORK_ERROR
-import com.kkulevel.kkulevel.data.fake.FakeApiException
+import com.kkulevel.kkulevel.core.network.KkuApiException
 import com.kkulevel.kkulevel.data.fake.FakeAppointmentRepository
 import com.kkulevel.kkulevel.data.model.AppointmentDetail
 import com.kkulevel.kkulevel.data.model.AppointmentParticipant
@@ -95,7 +95,7 @@ class AppointmentCreateViewModelTest {
 
     @Test
     fun `다른 오류는 문구로 한 번 보여 주고 다시 누를 수 있다`() {
-        val repository = RecordingAppointments(failure = FakeApiException(0, "NETWORK_ERROR")).apply { gate.complete(Unit) }
+        val repository = RecordingAppointments(failure = KkuApiException("NETWORK_ERROR", 0)).apply { gate.complete(Unit) }
         val viewModel = AppointmentCreateViewModel(repository, Now)
         viewModel.onFormChange(Filled)
 

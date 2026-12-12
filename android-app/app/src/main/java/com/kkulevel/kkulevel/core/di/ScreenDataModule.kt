@@ -8,7 +8,6 @@ import com.kkulevel.kkulevel.core.network.kkuApiCall
 import com.kkulevel.kkulevel.core.session.SessionRepository
 import com.kkulevel.kkulevel.core.session.SessionStore
 import com.kkulevel.kkulevel.core.session.SessionUser
-import com.kkulevel.kkulevel.data.fake.FakeApiException
 import com.kkulevel.kkulevel.data.model.RatingItem
 import com.kkulevel.kkulevel.data.model.UpdateMeRequest
 import com.kkulevel.kkulevel.data.repository.OnboardingRepository
@@ -92,7 +91,5 @@ private fun SessionUser.asAuthUser() = AuthUser(id, nickname, onboarded, isNew)
 private suspend fun <T> authCall(block: suspend () -> T): T = try {
     block()
 } catch (failure: KkuApiException) {
-    throw ApiFailure(failure.code)
-} catch (failure: FakeApiException) {
     throw ApiFailure(failure.code)
 }

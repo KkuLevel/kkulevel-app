@@ -71,7 +71,7 @@ release도 지금은 debug 키로 서명해요. 배포용 서명 키는 나중�
 
 ## 의존성 바꾸기 (lockfile)
 
-라이브러리 버전은 `gradle/libs.versions.toml`에서 관리해요. 모든 의존성 버전을 `app/gradle.lockfile`에 고정해 두고, osv-scanner가 이 파일로 취약점을 찾아요(CI 연결은 #185). 버전을 바꾸거나 라이브러리를 더하면 lockfile을 다시 만들어서 같이 커밋해요.
+라이브러리 버전은 `gradle/libs.versions.toml`에서 관리해요. 앱에 들어가는 의존성(compile·runtime classpath) 버전을 `app/gradle.lockfile`에 고정해 두고, CI의 osv-scanner가 이 파일로 취약점을 찾아요. lint 도구나 KSP 처리기처럼 앱에 들어가지 않는 빌드 도구는 고정하지 않아요. 버전을 바꾸거나 라이브러리를 더하면 lockfile을 다시 만들어서 같이 커밋해요. Dependabot PR에 lockfile이 같이 바뀌지 않았으면 그 브랜치에서 아래 명령을 돌려 커밋해요.
 
 ```sh
 ./gradlew :app:dependencies --write-locks

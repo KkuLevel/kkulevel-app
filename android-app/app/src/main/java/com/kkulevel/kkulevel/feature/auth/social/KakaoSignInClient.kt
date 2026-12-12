@@ -31,7 +31,6 @@ class KakaoSignInClient(private val nativeAppKey: String) {
         val withAccount: suspend () -> OAuthToken = {
             awaitToken { client.loginWithKakaoAccount(activity, nonce = nonce, callback = it) }
         }
-        // TODO(#205): 컴파일 전이에요. 쓰는 SDK 버전에 `nonce` 파라미터가 있는지 확인하고, 없으면 빼고 PR에 적어요
         val token = try {
             if (client.isKakaoTalkLoginAvailable(activity)) {
                 try {

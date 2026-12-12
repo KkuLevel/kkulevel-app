@@ -20,29 +20,55 @@ class FakeNotificationRepository(
 
     private var stored: List<NotificationItem> = initial ?: sample()
 
-    /** 읽음 처리한 것도 처음 데이터로 되돌려요 */
-    override suspend fun clearAccountState() {
-        stored = initial ?: sample()
-        _items.value = null
+    private val stateLock = Any()
+    private var generation = 0L
+
+    private fun currentGeneration() = synchronized(stateLock) { generation }
+
+    /** 시작할 때 본 세대 그대로일 때만 쓰기를 해요 */
+    private fun applyIfCurrent(
+        started: Long,
+        block: () -> Unit,
+    ) {
+        synchronized(stateLock) {
+            if (generation == started) block()
+        }
     }
 
+    /** 읽음 처리한 것도 처음 데이터로 되돌려요 */
+    override suspend fun clearAccountState() {
+        synchronized(stateLock) {
+            generation++
+            stored = initial ?: sample()
+            _items.value = null
+        }
+    }
+
+    // 대기 중에 계정이 바뀌었으면 이전 계정의 결과는 넣지 않아요
     override suspend fun refresh() {
+        val started = currentGeneration()
         delay(latencyMillis)
-        _items.value = stored
+        applyIfCurrent(started) { _items.value = stored }
     }
 
     override suspend fun markRead(id: Long) {
+        val started = currentGeneration()
         delay(latencyMillis)
         val now = OffsetDateTime.now(clock)
-        stored = stored.map { if (it.id == id && it.isUnread) it.copy(readAt = now) else it }
-        _items.update { stored }
+        applyIfCurrent(started) {
+            stored = stored.map { if (it.id == id && it.isUnread) it.copy(readAt = now) else it }
+            _items.update { stored }
+        }
     }
 
     override suspend fun markAllRead() {
+        val started = currentGeneration()
         delay(latencyMillis)
         val now = OffsetDateTime.now(clock)
-        stored = stored.map { if (it.isUnread) it.copy(readAt = now) else it }
-        _items.update { stored }
+        applyIfCurrent(started) {
+            stored = stored.map { if (it.isUnread) it.copy(readAt = now) else it }
+            _items.update { stored }
+        }
     }
 
     private fun sample(): List<NotificationItem> {

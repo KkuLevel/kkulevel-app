@@ -11,6 +11,10 @@ import com.kkulevel.kkulevel.push.KkuPushCoordinator
 import com.kkulevel.kkulevel.core.session.EncryptedTokenPersistence
 import com.kkulevel.kkulevel.core.session.SessionRepository
 import com.kkulevel.kkulevel.core.session.SessionStore
+import javax.inject.Provider
+import com.kkulevel.kkulevel.data.repository.PhotoRepository
+import com.kkulevel.kkulevel.data.repository.FeedbackRepository
+import com.kkulevel.kkulevel.feature.onboarding.OnboardingStore
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -37,7 +41,16 @@ object KkuServicesModule {
 
     @Provides
     @Singleton
-    fun sessions(@ApplicationContext context: Context): SessionStore = SessionStore(EncryptedTokenPersistence(context))
+    fun sessions(
+        @ApplicationContext context: Context,
+        photos: Provider<PhotoRepository>,
+        feedback: Provider<FeedbackRepository>,
+        onboarding: Provider<OnboardingStore>,
+    ): SessionStore = SessionStore(EncryptedTokenPersistence(context)) {
+        photos.get().clearAccountState()
+        feedback.get().clearAccountState()
+        onboarding.get().clear()
+    }
 
     @Provides
     @Singleton

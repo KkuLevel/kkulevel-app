@@ -29,6 +29,7 @@ val googleServerClientId = config("GOOGLE_SERVER_CLIENT_ID")
 
 // 에뮬레이터에서 내 PC의 서버(localhost:8080)로 가는 주소예요
 val debugApiBaseUrl = "http://10.0.2.2:8080"
+val useFakeDebugData = config("USE_FAKE_DATA")?.toBooleanStrict() ?: true
 
 android {
     namespace = "com.kkulevel.kkulevel"
@@ -55,7 +56,7 @@ android {
         debug {
             buildConfigField("String", "API_BASE_URL", quoted(apiBaseUrl ?: debugApiBaseUrl))
             // 서버 없이 화면을 만들 수 있게 가짜 저장소를 써요 (#191)
-            buildConfigField("boolean", "USE_FAKE_DATA", "true")
+            buildConfigField("boolean", "USE_FAKE_DATA", useFakeDebugData.toString())
         }
         release {
             // 운영 주소는 공개 문서에 적지 않아요. 없으면 release 작업이 checkReleaseConfig에서 멈춰요

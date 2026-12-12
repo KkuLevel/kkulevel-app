@@ -95,7 +95,8 @@ class AppointmentErrorParityTest {
 
         assertEquals("SCALE_REQUIRED", (fake as KkuApiException).code)
         assertEquals("SCALE_REQUIRED", (real as KkuApiException).code)
-        assertEquals(fake.status, real.status)
+        assertEquals(409, fake.status)
+        assertEquals(409, real.status)
     }
 
     @Test

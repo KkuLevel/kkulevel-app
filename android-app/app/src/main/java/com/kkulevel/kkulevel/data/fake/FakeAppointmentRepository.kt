@@ -125,9 +125,10 @@ class FakeAppointmentRepository(
 
     override suspend fun createAppointment(request: CreateAppointmentRequest): AppointmentDetail {
         fakeLatency(latencyMillis)
-        requireScale()
+        // 서버처럼 요청 검사(400)를 스케일 검사(409)보다 먼저 해요
         val title = request.title.trim()
         if (title.isEmpty() || title.length > 50) throw KkuApiException("INVALID_REQUEST", 400)
+        requireScale()
         return synchronized(lock) {
             val id = nextId++
             val item =

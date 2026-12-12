@@ -11,5 +11,9 @@
         <activity
             android:name=".stub.StubNotificationsActivity"
             android:exported="true" />
+        <!-- 임시: #189가 병합되면 지운다. 설정 화면을 열어 보는 진입점 -->
+        <activity
+            android:name=".stub.StubSettingsActivity"
+            android:exported="true" />
     </application>
 </manifest>

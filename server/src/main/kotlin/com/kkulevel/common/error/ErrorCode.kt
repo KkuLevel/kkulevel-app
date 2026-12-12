@@ -40,6 +40,9 @@ enum class ErrorCode(
     FEEDBACK_NOT_ALLOWED(HttpStatus.FORBIDDEN, "feedback is not allowed for this appointment"),
     FEEDBACK_ALREADY_SUBMITTED(HttpStatus.CONFLICT, "feedback is already submitted for this appointment"),
 
+    // notify
+    NOTIFICATION_NOT_FOUND(HttpStatus.NOT_FOUND, "notification not found"),
+
     // photo
     PHOTO_INVALID_FILE(HttpStatus.BAD_REQUEST, "photo file is not a supported image"),
     PHOTO_FORBIDDEN(HttpStatus.FORBIDDEN, "photo belongs to another user"),

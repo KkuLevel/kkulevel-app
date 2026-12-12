@@ -4,6 +4,7 @@ import com.kkulevel.notify.domain.DevicePlatform
 import com.kkulevel.notify.domain.NotificationRepository
 import com.kkulevel.notify.domain.NotificationType
 import com.kkulevel.notify.dto.NotificationContent
+import com.kkulevel.notify.dto.UpdateNotificationSettingsRequest
 import com.kkulevel.support.IntegrationTest
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
@@ -21,11 +22,13 @@ import org.springframework.transaction.support.TransactionTemplate
 class NotifyServiceTest(
     @Autowired private val notificationRepository: NotificationRepository,
     @Autowired private val deviceTokenService: DeviceTokenService,
+    @Autowired private val notificationSettingService: NotificationSettingService,
     @Autowired private val transactionManager: PlatformTransactionManager,
     @Autowired private val jdbcTemplate: JdbcTemplate,
 ) {
     private val pushSender = RecordingPushSender()
-    private val notifyService = NotifyService(notificationRepository, deviceTokenService, pushSender, transactionManager)
+    private val notifyService =
+        NotifyService(notificationRepository, deviceTokenService, notificationSettingService, pushSender, transactionManager)
     private val transaction = TransactionTemplate(transactionManager)
     private val result = NotificationContent.Result(appointmentTitle = "토요일 성수 브런치")
     private val feedbackRequest = NotificationContent.FeedbackRequest(appointmentTitle = "토요일 성수 브런치")
@@ -34,6 +37,7 @@ class NotifyServiceTest(
     fun cleanUp() {
         jdbcTemplate.update("DELETE FROM notifications")
         jdbcTemplate.update("DELETE FROM device_tokens")
+        jdbcTemplate.update("DELETE FROM notification_settings")
     }
 
     @Test
@@ -162,6 +166,45 @@ class NotifyServiceTest(
         notifyService.send(listOf(USER), APPOINTMENT, feedbackRequest)
 
         assertThat(notifyService.findSentAppointmentIds(emptyList(), NotificationType.FEEDBACK_REQUEST)).isEmpty()
+    }
+
+    @Test
+    fun `결과 푸시를 끈 사용자에게는 결과 푸시를 보내지 않고 다시 켜면 보낸다`() {
+        deviceTokenService.register(USER, "token-1", DevicePlatform.ANDROID)
+        notificationSettingService.update(USER, UpdateNotificationSettingsRequest(result = false))
+
+        transaction.executeWithoutResult { notifyService.send(listOf(USER), APPOINTMENT, result) }
+
+        assertThat(pushSender.calls).isEmpty()
+        // 푸시만 빼고 기록은 남아서 11 목록에 보여요
+        assertThat(rows()).containsExactly(Row(USER, "result", APPOINTMENT, "결과가 나왔어요"))
+
+        notificationSettingService.update(USER, UpdateNotificationSettingsRequest(result = true))
+        transaction.executeWithoutResult { notifyService.send(listOf(USER), ANOTHER_APPOINTMENT, result) }
+
+        assertThat(pushSender.calls.single().first).containsExactly("token-1")
+    }
+
+    @Test
+    fun `끈 사용자만 빼고 나머지에게는 보낸다`() {
+        deviceTokenService.register(USER, "token-1", DevicePlatform.ANDROID)
+        deviceTokenService.register(OTHER_USER, "token-2", DevicePlatform.IOS)
+        notificationSettingService.update(OTHER_USER, UpdateNotificationSettingsRequest(result = false))
+
+        notifyService.send(listOf(USER, OTHER_USER), APPOINTMENT, result)
+
+        assertThat(pushSender.calls.single().first).containsExactly("token-1")
+        assertThat(rows()).hasSize(2)
+    }
+
+    @Test
+    fun `다른 종류를 끈 것은 이 종류의 발송에 영향을 주지 않는다`() {
+        deviceTokenService.register(USER, "token-1", DevicePlatform.ANDROID)
+        notificationSettingService.update(USER, UpdateNotificationSettingsRequest(submitted = false, feedbackRequest = false))
+
+        notifyService.send(listOf(USER), APPOINTMENT, result)
+
+        assertThat(pushSender.calls.single().first).containsExactly("token-1")
     }
 
     private fun rows(): List<Row> =

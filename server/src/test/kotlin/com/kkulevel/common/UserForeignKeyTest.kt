@@ -66,6 +66,7 @@ class UserForeignKeyTest(
                 "appointment_participants.user_id",
                 "appointment_feedbacks.user_id",
                 "onboarding_ratings.user_id",
+                "notification_settings.user_id",
             )
     }
 }

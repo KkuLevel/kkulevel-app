@@ -181,6 +181,23 @@ class PhotoControllerTest(
     }
 
     @Test
+    fun `커밋 뒤 파일 하나를 못 지워도 204이고 나머지 파일은 지운다`() {
+        val id = field(upload(level = 1), "id")
+        // 원본 자리를 비어 있지 않은 폴더로 바꿔서 PhotoStorage.delete가 예외를 던지게 해요
+        val image = photoDir.resolve("$USER/$id.jpg")
+        Files.delete(image)
+        Files.createDirectories(image)
+        Files.writeString(image.resolve("keep.txt"), "x")
+
+        mockMvc
+            .delete("/photos/$id") { header("Authorization", TestTokens.bearer(USER)) }
+            .andExpect { status { isNoContent() } }
+
+        assertThat(Files.exists(photoDir.resolve("$USER/${id}_thumb.jpg"))).isFalse()
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM level_photos WHERE id = ?", Long::class.java, id.toLong())).isZero()
+    }
+
+    @Test
     fun `남의 사진은 옮기거나 지울 수 없다`() {
         val id = field(upload(level = 1, userId = OTHER_USER), "id")
 

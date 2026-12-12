@@ -29,4 +29,8 @@ interface NotificationSettingRepository : JpaRepository<NotificationSetting, Lon
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT s FROM NotificationSetting s WHERE s.userId = :userId")
     fun findForUpdate(userId: Long): NotificationSetting?
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("DELETE FROM NotificationSetting s WHERE s.userId = :userId")
+    fun deleteByUserId(userId: Long): Int
 }

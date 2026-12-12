@@ -10,7 +10,9 @@ import com.kkulevel.auth.dto.UpdateMeRequest
 import com.kkulevel.common.auth.SessionTokenService
 import com.kkulevel.common.error.ApiException
 import com.kkulevel.common.error.ErrorCode
+import com.kkulevel.common.event.UserWithdrawnEvent
 import com.kkulevel.scale.service.ScaleService
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.data.repository.findByIdOrNull
 import org.springframework.stereotype.Service
@@ -27,6 +29,7 @@ class UserService(
     private val userRepository: UserRepository,
     private val sessionTokenService: SessionTokenService,
     private val scaleService: ScaleService,
+    private val eventPublisher: ApplicationEventPublisher,
     transactionManager: PlatformTransactionManager,
     // 테스트에서 겹치는 코드를 만들려고 바꿔 끼워요
     private val newFriendCode: () -> String = { FriendCode.generate() },
@@ -110,9 +113,14 @@ class UserService(
         throw IllegalStateException("could not assign a friend code to user $userId", collision)
     }
 
-    /** 탈퇴해요. 이 사용자의 모든 세션을 지워서 다른 기기에서도 바로 로그아웃돼요. */
+    /**
+     * 탈퇴해요. 이 사용자의 모든 세션을 지워서 다른 기기에서도 바로 로그아웃돼요.
+     * 같은 트랜잭션에서 [UserWithdrawnEvent]를 발행해서 friend·notify·photo가 그 사용자의 행을 지워요 (internal-api §9).
+     * 세션은 정리가 끝난 뒤에 지워요. 리스너가 실패해서 탈퇴가 롤백되면 세션도 남아서 다시 시도할 수 있어요.
+     */
     fun withdraw(userId: Long) {
         activeUser(userId).withdraw(OffsetDateTime.now())
+        eventPublisher.publishEvent(UserWithdrawnEvent(userId))
         sessionTokenService.revokeAll(userId)
     }
 

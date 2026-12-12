@@ -77,6 +77,7 @@ server/src/main/kotlin/com/kkulevel/
 │   ├── config/             #   Security, OpenAPI, 환경 변수(KkulevelProperties)
 │   ├── auth/               #   로그인 세션(발급·폐기, Bearer 헤더), @LoginUser
 │   ├── dto/                #   ItemsResponse
+│   ├── event/              #   기능 사이에 주고받는 이벤트 타입 (UserWithdrawnEvent)
 │   └── error/              #   ApiException, ErrorCode, 전역 예외 처리
 └── <기능>/
     ├── controller/         #   HTTP 요청·응답      <기능>Controller.kt
@@ -107,7 +108,7 @@ appointment/
 | 하위 패키지 | 들어가는 것 | 의존해도 되는 것 |
 |---|---|---|
 | `controller` | `@RestController` | 같은 기능의 `service`, `dto` |
-| `service` | `@Service`. 다른 기능이 호출하는 공개 메서드도 여기 있어요 | 같은 기능의 `domain`, `dto`, 다른 기능의 `service` |
+| `service` | `@Service`. 다른 기능이 호출하는 공개 메서드와 이벤트 리스너도 여기 있어요 | 같은 기능의 `domain`, `dto`, 다른 기능의 `service`, `common`의 이벤트 타입 |
 | `domain` | `@Entity`, Repository 인터페이스, enum, 계산 로직처럼 Spring 없이 도는 코드 | 아무것도 의존하지 않아요 (`common`만) |
 | `dto` | 요청·응답 `data class` | 같은 기능의 `domain`의 enum |
 
@@ -139,6 +140,7 @@ appointment/
   | `POST /internal/scales/{user_id}/feedback` | `feedback` → `ScaleService.applyFeedback(userId, appointmentId, answer)` |
 
 - **`scale`과 `notify`는 다른 기능을 호출하지 않아요.** 호출이 한 방향이어야 순환 참조가 안 생겨요.
+- 다른 기능이 알려 주는 일을 받을 때는 Spring 애플리케이션 이벤트를 써요. 이벤트 타입은 `common/event`에 두고, 받는 기능은 그 타입만 import해요. 발행한 기능의 패키지에는 의존하지 않아요. 예: 탈퇴하면 auth가 `UserWithdrawnEvent`를 발행하고 friend·notify·photo가 받아서 자기 행을 지워요 ([`internal-api.md`](../../docs/internal-api.md) §9).
 - 다른 기능이 호출하는 Service 메서드의 시그니처를 바꿀 때는 호출하는 쪽 담당자를 리뷰어로 지정해요.
 - `common/`을 바꾸면 모두에게 영향이 가요. 뼈대를 만든 이종원을 리뷰어로 넣어요.
 

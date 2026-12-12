@@ -105,11 +105,13 @@ class PhotoService(
         userId: Long,
         photoId: Long,
     ) {
-        val photo = getOwned(userId, photoId)
-        photoRepository.delete(photo)
-        // 커밋이 실패하면 사진이 남아 있어야 하니 파일은 커밋한 뒤에 지워요
-        val paths = listOf(photo.imagePath, photo.thumbPath)
-        afterCommit { paths.forEach(photoStorage::delete) }
+        deleteWithFiles(listOf(getOwned(userId, photoId)))
+    }
+
+    /** 탈퇴한 사용자의 사진을 모두 지워요. 탈퇴 트랜잭션 안에서 부르고, 파일은 커밋한 뒤에 지워요 (internal-api §9). */
+    @Transactional
+    fun deleteAllOf(userId: Long) {
+        deleteWithFiles(photoRepository.findAllByUserIdOrderByLevelAscSlotAsc(userId))
     }
 
     fun loadImage(
@@ -159,6 +161,19 @@ class PhotoService(
         } catch (e: DataIntegrityViolationException) {
             throw ApiException(ErrorCode.PHOTO_SLOT_TAKEN, "level ${photo.level} slot ${photo.slot} is taken")
         }
+
+    private fun deleteWithFiles(photos: List<LevelPhoto>) {
+        if (photos.isEmpty()) return
+        photoRepository.deleteAll(photos)
+        // 커밋이 실패하면 사진이 남아 있어야 하니 파일은 커밋한 뒤에 지워요
+        // 커밋한 뒤라 파일 하나를 못 지워도 응답을 실패로 바꾸지 않고 로그만 남기고 나머지를 지워요
+        val paths = photos.flatMap { listOf(it.imagePath, it.thumbPath) }
+        afterCommit {
+            paths.forEach { path ->
+                runCatching { photoStorage.delete(path) }.onFailure { log.warn("could not delete photo file: {}", path, it) }
+            }
+        }
+    }
 
     private fun writeFiles(
         photo: LevelPhoto,

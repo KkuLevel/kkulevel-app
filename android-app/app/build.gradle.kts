@@ -1,3 +1,6 @@
+import java.security.KeyStore
+import java.security.MessageDigest
+import java.util.Base64
 import java.util.Properties
 
 plugins {
@@ -111,6 +114,36 @@ val checkReleaseConfig =
 
 tasks.matching { it.name == "preReleaseBuild" }.configureEach {
     dependsOn(checkReleaseConfig)
+}
+
+// debug 키는 PC마다 달라서 팀원마다 구글 OAuth에 SHA-1을, 카카오에 키 해시를 등록해야 해요 (#186, #187).
+// 카카오 키 해시는 인증서 SHA-1 바이트를 base64로 바꾼 값이에요
+tasks.register("socialSigningInfo") {
+    group = "help"
+    description = "이 PC의 debug 서명 SHA-1과 카카오 키 해시를 보여 줘요"
+    val debugSigning = android.signingConfigs.getByName("debug")
+    val keystore = debugSigning.storeFile ?: File(System.getProperty("user.home"), ".android/debug.keystore")
+    val storePassword = debugSigning.storePassword ?: "android"
+    val keyAlias = debugSigning.keyAlias ?: "androiddebugkey"
+    val packageName = android.defaultConfig.applicationId
+    doLast {
+        if (!keystore.isFile) {
+            println("debug 키스토어가 없어요: $keystore")
+            println("./gradlew assembleDebug를 한 번 실행하거나 Android Studio에서 앱을 한 번 실행하면 만들어져요. 그다음 다시 실행해 주세요.")
+            return@doLast
+        }
+        val store = KeyStore.getInstance(keystore, storePassword.toCharArray())
+        val certificate =
+            store.getCertificate(keyAlias)
+                ?: throw GradleException("$keystore 에 별칭 $keyAlias 인증서가 없어요.")
+        val sha1 = MessageDigest.getInstance("SHA-1").digest(certificate.encoded)
+        println("debug 키스토어: $keystore (별칭 $keyAlias)")
+        println("패키지 이름: $packageName")
+        println("SHA-1 (Google Cloud 콘솔 → OAuth 클라이언트 → Android): " + sha1.joinToString(":") { "%02X".format(it) })
+        println("카카오 키 해시 (카카오 developers → 플랫폼 → Android): " + Base64.getEncoder().encodeToString(sha1))
+        println()
+        println("이 값은 Issue, PR, 커밋에 올리지 말고 팀 비공개 채널로 보내 주세요.")
+    }
 }
 
 dependencies {

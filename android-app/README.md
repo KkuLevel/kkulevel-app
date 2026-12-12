@@ -47,6 +47,16 @@ GOOGLE_SERVER_CLIENT_ID=<구글 웹 클라이언트 ID>
 - debug 빌드는 사진·피드백 등 #191 저장소에 가짜 데이터를 기본으로 써요. 서버 데이터로 검증하려면 `./gradlew installDebug -PUSE_FAKE_DATA=false`를 실행하거나 `local.properties`에 `USE_FAKE_DATA=false`를 넣어요. 가짜 저장소도 서버와 같은 `code`와 상태 코드의 `KkuApiException`을 던져서 화면은 두 저장소를 같은 방식으로 받아요. 로그인과 가입은 두 모드 모두 설정한 서버에 접속해요.
 - debug도 패키지 이름이 `com.kkulevel.kkulevel`이에요. Firebase, 구글 OAuth, 카카오에 이 이름으로 등록돼 있어서 바꾸지 않아요.
 
+### 내 PC의 debug 서명 등록하기
+
+debug 키는 PC마다 달라서 소셜 로그인을 쓰려면 내 PC의 SHA-1(구글)과 키 해시(카카오)가 콘솔에 등록돼 있어야 해요. 아래 명령이 `~/.android/debug.keystore`에서 두 값을 뽑아 보여 줘요. 키스토어가 없으면 `./gradlew assembleDebug`를 한 번 돌린 뒤 다시 실행해요.
+
+```sh
+./gradlew :app:socialSigningInfo
+```
+
+나온 값은 Issue나 PR에 올리지 말고 팀 비공개 채널로 키 관리자에게 보내요. 등록하는 곳은 [`docs/social-login.md`](docs/social-login.md)의 "콘솔 설정"에 있어요.
+
 ### release 빌드
 
 운영 서버 주소는 레포에 적지 않아요. release를 빌드하려면 `local.properties`에 `API_BASE_URL=<운영 서버 주소>`를 꼭 넣어요. 없으면 아래 오류로 멈춰요. debug 빌드, `lint`, `testDebugUnitTest`에는 영향이 없어요. `./gradlew build`는 release도 같이 빌드해서 멈춰요.

@@ -85,6 +85,16 @@ class LoginViewModelTest {
     }
 
     @Test
+    fun `기기에 계정이 없으면 계정을 추가하라고 안내`() {
+        viewModel.loginWithSocial(SocialProvider.GOOGLE) {
+            throw SocialSignInNoAccount(SocialProvider.GOOGLE)
+        }
+        assertEquals("기기에 Google 계정을 추가해 주세요", state.message)
+        assertTrue(session.calls.isEmpty())
+        assertNull(state.pending)
+    }
+
+    @Test
     fun `카카오로 처음 가입하면 01-C`() {
         session.user = AuthUser(id = 2, nickname = null, onboarded = false, isNew = true)
         viewModel.loginWithSocial(SocialProvider.KAKAO) { SocialCredential("fake", "n") }

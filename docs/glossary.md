@@ -75,10 +75,10 @@
 
 | 알림 종류 | `type` 값 |
 |---|---|
-| 초대 (확장) | `invite` |
 | 레벨 입력 완료 | `submitted` |
 | 결과 | `result` |
 | 피드백 요청 | `feedback_request` |
+| 친구 요청 (확장) | `friend_request` |
 
 ## 개발
 

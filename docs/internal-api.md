@@ -44,8 +44,9 @@
 | 13 | friend → auth | `UserService.getOrAssignFriendCode(userId)` | 가짜 없이 처음부터 구현 |
 | 14 | friend → appointment | `AppointmentService.countSharedAppointments(userId, otherUserIds)` | 가짜 없이 처음부터 구현 |
 | 15 | auth → friend·notify·photo (이벤트) | `UserWithdrawnEvent(userId)` | 가짜 없이 처음부터 구현 |
+| 16 | friend → notify | `NotifyService.send(userIds, null, content)` | 가짜 없이 처음부터 구현 |
 
-5~7행의 역할 분담은 #20에 따라 확정됐어요. 스케줄러는 feedback에 두므로 이전 제안의 `scheduler(notify) → notify` 행은 쓰지 않아요. 8행은 #71, 스케줄러는 #90으로 dev에 병합됐어요. 9행은 auth에 구현됐고, appointment가 참여자 목록과 `other_nicknames`에 써요 (§7, #162). 10행은 dev에 구현돼 있으며 결과 계산 전에 사용해요 (§2). 11~14행은 friend가 쓰는 호출이고 §8에 있어요 (#295). 15행은 메서드 호출이 아니라 Spring 애플리케이션 이벤트예요 (§9, #296).
+5~7행의 역할 분담은 #20에 따라 확정됐어요. 스케줄러는 feedback에 두므로 이전 제안의 `scheduler(notify) → notify` 행은 쓰지 않아요. 8행은 #71, 스케줄러는 #90으로 dev에 병합됐어요. 9행은 auth에 구현됐고, appointment가 참여자 목록과 `other_nicknames`에 써요 (§7, #162). 10행은 dev에 구현돼 있으며 결과 계산 전에 사용해요 (§2). 11~14행은 friend가 쓰는 호출이고 §8에 있어요 (#295). 15행은 메서드 호출이 아니라 Spring 애플리케이션 이벤트예요 (§9, #296). 16행은 친구 요청 알림이고 §3에 있어요 (#297).
 
 `scale`과 `notify`는 다른 기능을 호출하지 않아요. notify는 §9의 탈퇴 이벤트를 받기만 해요.
 
@@ -140,11 +141,13 @@ appointment는 결과 계산 전에 제출한 참여자의 스케일을 확인�
 
 ---
 
-## 3. 알림 발송 · appointment/feedback → notify
+## 3. 알림 발송 · appointment/feedback/friend → notify
 
 ```kotlin
-fun send(userIds: Collection<Long>, appointmentId: Long, content: NotificationContent): Unit
+fun send(userIds: Collection<Long>, appointmentId: Long?, content: NotificationContent): Unit
 ```
+
+`appointmentId`는 약속 알림이면 그 약속 id이고, 약속과 상관없는 친구 요청 알림이면 `null`이에요 (#297). `notifications`의 CHECK(V18)도 `friend_request`일 때만 `null`을 받아요.
 
 호출하는 쪽은 상황에 맞는 `notify.dto.NotificationContent`를 넘겨요. #19의 `type`·`params` 예시는 실제 Kotlin 코드에서는 아래 타입으로 표현해요. `title`, `body`, `data.screen`을 직접 넘기지 않아요.
 
@@ -153,6 +156,17 @@ fun send(userIds: Collection<Long>, appointmentId: Long, content: NotificationCo
 | `NotificationContent.Submitted` | `appointmentTitle`, `submittedCount`, `totalCount` | `submitted` | `level_input` (05) |
 | `NotificationContent.Result` | `appointmentTitle` | `result` | `result` (06) |
 | `NotificationContent.FeedbackRequest` | `appointmentTitle` | `feedback_request` | `feedback` (07-B) |
+| `NotificationContent.FriendRequest` | `requesterId`, `requesterNickname` (없으면 `null`) | `friend_request` | `friends` (09 친구 탭) |
+
+friend는 `POST /friends`가 새 요청(`pending`)을 만들었을 때만 받는 사람 한 명에게 보내요. 상대가 먼저 보낸 요청이 있어 바로 `accepted`가 되면 보내지 않아요 (정책서 N-14). 요청한 사람의 닉네임은 §8의 `UserService.findActiveUsers`로 읽어요.
+
+```kotlin
+notifyService.send(listOf(targetId), null, NotificationContent.FriendRequest(requesterId = 11L, requesterNickname = "지훈"))
+```
+
+`requesterId`는 `notifications.actor_user_id`에 저장해요(V18). 같은 `requesterId`가 같은 받는 사람에게 24시간 안에 이미 `friend_request` 알림을 남겼으면 notify는 그 받는 사람의 기록과 푸시를 모두 건너뛰어요. 요청 → 취소 → 요청을 되풀이해도 알림이 계속 나가지 않게 하려는 거예요. friend는 이 확인을 하지 않고 그대로 `send`를 불러요. 약속 알림은 `actor_user_id`가 없어서 거르지 않아요.
+
+`send`는 첫머리에서 `appointmentId`가 `null`인지와 `content`가 친구 요청인지가 맞는지 확인하고, 어긋나면 저장 전에 `IllegalArgumentException`을 던져요.
 
 ```kotlin
 notifyService.send(
@@ -166,7 +180,7 @@ notifyService.send(
 )
 ```
 
-notify가 문구와 화면 매핑을 정하고 `notifications`에 `title`, `body`를 함께 저장해 보낸 문구를 남겨요. `invite`는 확장 항목이며 현재 `NotificationContent`에는 없어요. 받는 사용자 id는 중복을 제거하고, 빈 목록이면 저장·발송하지 않아요.
+notify가 문구와 화면 매핑을 정하고 `notifications`에 `title`, `body`를 함께 저장해 보낸 문구를 남겨요. 약속 초대(`invite`)와 이벤트·소식은 보내지 않기로 해서(#297) `NotificationContent`에 없어요. 받는 사용자 id는 중복을 제거하고, 빈 목록이면 저장·발송하지 않아요.
 
 ### 저장과 커밋 이후 발송 (#16)
 
@@ -181,10 +195,11 @@ FCM 발송 실패는 notify가 잡아서 로그로 남기고 예외를 호출자
 
 반환값은 `Unit`이에요. 발송은 커밋 이후에 일어나므로 `saved`, `sent`, `failed_tokens`를 돌려주지 않고 notify가 로그로 결과를 남겨요.
 
-FCM data payload는 아래와 같아요. 모든 값은 문자열이며 `appointment_id`도 문자열이에요.
+FCM data payload는 아래와 같아요. 모든 값은 문자열이며 `appointment_id`도 문자열이에요. 친구 요청처럼 약속이 없으면 `appointment_id` 키를 빼요.
 
 ```json
 { "type": "submitted", "appointment_id": "7", "screen": "level_input" }
+{ "type": "friend_request", "screen": "friends" }
 ```
 
 ### 이미 알림을 기록한 약속 일괄 조회 (#63, PR #71 dev 반영)
@@ -329,7 +344,7 @@ fun countSharedAppointments(userId: Long, otherUserIds: Collection<Long>): Map<L
 
 | 메서드 | 동작 | 쓰는 곳 |
 |---|---|---|
-| `findActiveUsers` | 탈퇴하지 않은 사용자의 id와 닉네임이에요. 탈퇴한 사용자와 없는 id는 빠지고 중복 id는 한 번만 봐요. 빈 입력이면 빈 목록이에요 | 친구 목록, 받은 요청 목록 |
+| `findActiveUsers` | 탈퇴하지 않은 사용자의 id와 닉네임이에요. 탈퇴한 사용자와 없는 id는 빠지고 중복 id는 한 번만 봐요. 빈 입력이면 빈 목록이에요 | 친구 목록, 받은 요청 목록, 친구 요청 알림의 보낸 사람 닉네임(§3) |
 | `findActiveByFriendCode` | 친구 코드로 탈퇴하지 않은 사용자를 찾아요. 앞뒤 공백은 무시하고 대소문자는 구분하지 않아요. 없거나 탈퇴했으면 `null`이에요 | 요청 보내기 |
 | `getOrAssignFriendCode` | 내 친구 코드를 돌려줘요. 없으면 8자리로 만들어 채우고 그 뒤로는 바뀌지 않아요 | `GET /users/me/friend-code` |
 | `countSharedAppointments` | 두 사람이 모두 `joined`이고 `cancelled`가 아닌 약속 수예요 (정책서 F-7). 함께한 약속이 없는 사람은 빠지고, 빈 입력이면 빈 Map이에요 | `GET /friends`의 `appointment_count` |
@@ -359,14 +374,15 @@ sessionTokenService.revokeAll(userId)               // 정리가 끝난 뒤에 �
 | 받는 기능 | 리스너 | 지우는 것 |
 |---|---|---|
 | friend | `friend/service/FriendWithdrawalListener` | `friendships`에서 그 사용자가 들어간 행 전부 (방향·상태 관계없이) |
-| notify | `notify/service/NotifyWithdrawalListener` | `device_tokens`의 그 사용자 토큰 전부, `notification_settings`의 그 사용자 줄 |
+| notify | `notify/service/NotifyWithdrawalListener` | `device_tokens`의 그 사용자 토큰 전부, `notification_settings`의 그 사용자 줄, `notifications`에서 그 사용자가 보낸(`actor_user_id`) 친구 요청 알림 (#297) |
 | photo | `photo/service/PhotoWithdrawalListener` | `level_photos`의 그 사용자 행 전부와 저장 파일(원본·썸네일) |
 
 - **같은 트랜잭션에서 처리해요.** `UserService.withdraw`는 사용자 행에 `deleted_at`을 채운 뒤 같은 트랜잭션 안에서 이벤트를 발행하고, 리스너가 모두 끝나면 세션을 지워요. 리스너는 `@EventListener`(동기)라 그 트랜잭션에 참여해요. 리스너 하나라도 실패하면 세션을 지우기 전에 예외가 나서 탈퇴까지 롤백되고 앱은 500을 받아요. 세션도 남아서 같은 토큰으로 다시 탈퇴할 수 있고, 탈퇴는 됐는데 친구 관계나 기기 토큰이 남는 상태가 생기지 않아요. 커밋 뒤에 처리하면(`AFTER_COMMIT`) 정리가 실패해도 알 수 없고 다시 할 방법이 없어서 쓰지 않았어요.
 - 사진 파일은 `PhotoService`의 기존 삭제 경로를 써서 **커밋한 뒤에** 지워요. 롤백되면 파일이 남아요. 커밋 뒤에 파일 하나를 못 지우면 로그만 남기고 나머지 파일을 지워요. 탈퇴 응답은 성공이에요.
 - 리스너끼리 순서는 정하지 않았어요. 서로 다른 테이블만 지워서 순서와 관계없어요.
 - 이벤트 타입은 `common/event`에 있어요. 리스너는 이벤트를 받기만 하고 auth를 호출하지 않으며, auth 패키지를 import하지도 않아요 (서버 컨벤션 §1).
-- 받은 알림 기록(`notifications`), 약속·피드백 기록, 스케일, 온보딩 평가는 이 이벤트로 지우지 않아요. 지난 약속 기록에 닉네임이 남는 것과 같은 이유예요 (§7).
+- 그 사용자가 받은 알림 기록(`notifications`), 약속·피드백 기록, 스케일, 온보딩 평가는 이 이벤트로 지우지 않아요. 지난 약속 기록에 닉네임이 남는 것과 같은 이유예요 (§7).
+- 그 사용자가 보낸 친구 요청 알림은 지워요. 친구 요청 자체를 friend가 지우므로 알림만 남으면 받은 사람의 목록(11)에 없는 요청을 가리키는 알림이 남아요 (#297).
 - 탈퇴와 동시에 다른 사람이 그 사용자에게 친구 요청을 보내면, 정리한 뒤에 행이 하나 생길 수 있어요. 목록은 탈퇴한 사람을 빼고 보여 줘서(§8 `findActiveUsers`) 화면에는 나오지 않아요.
 - 탈퇴하는 본인이 같은 때 보낸 요청(이미 세션 확인을 통과한 `POST /devices`, `POST /photos`)이 정리 뒤에 커밋되면 그 행은 남을 수 있어요.
 - #296 전에 탈퇴한 사용자의 행은 `V17__cleanup_withdrawn_user_data.sql`이 한 번 지워요. 사진 파일은 SQL로 지울 수 없어서 `PHOTO_DIR`에 남아요.
@@ -389,3 +405,4 @@ sessionTokenService.revokeAll(userId)               // 정리가 끝난 뒤에 �
 | 2026-12-12 | §8 friend가 `users`·약속 테이블을 SQL로 읽는 범위 (#273) | 이종원 |
 | 2026-12-13 | §8 friend의 `users`·약속 테이블 SQL을 `UserService`·`AppointmentService` 호출로 변경 (#295) | 이종원 |
 | 2026-12-13 | §9 탈퇴 이벤트 `UserWithdrawnEvent`와 friend·notify·photo 리스너 (#296) | 이종원 |
+| 2026-12-13 | §3 친구 요청 알림 `FriendRequest`(24시간 중복 거르기), `send`의 `appointmentId`를 nullable로, §9 보낸 친구 요청 알림 삭제 (#297) | 이종원 |

@@ -39,8 +39,8 @@ import com.kkulevel.kkulevel.feature.auth.AuthSession
 import com.kkulevel.kkulevel.feature.auth.PendingInviteCode
 import com.kkulevel.kkulevel.feature.auth.social.initKakao
 import com.kkulevel.kkulevel.feature.onboarding.OnboardingStore
-import com.kkulevel.kkulevel.feature.feedback.FeedbackHome
 import com.kkulevel.kkulevel.feature.feedback.FeedbackRoute
+import com.kkulevel.kkulevel.feature.home.HomeRoute
 import com.kkulevel.kkulevel.feature.mypage.PhotoRoutes
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -119,7 +119,7 @@ class MainActivity : ComponentActivity() {
                         is KkuRoute.OnboardingRate, KkuRoute.OnboardingDone ->
                             AuthRoutes(route, navigator, this, auth, invite, onboarding, images)
 
-                        KkuRoute.Home -> FeedbackHome(feedback, navigator, modifier)
+                        KkuRoute.Home -> HomeRoute(navigator, modifier)
                         is KkuRoute.Feedback -> FeedbackRoute(route.appointmentId, feedback, navigator, modifier)
                         KkuRoute.MyPage, is KkuRoute.PhotoManage, is KkuRoute.PhotoSource, is KkuRoute.PhotoRegister ->
                             PhotoRoutes(route, session?.user, photos, account, images, navigator, modifier)

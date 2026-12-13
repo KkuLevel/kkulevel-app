@@ -1,33 +1,30 @@
 package com.kkulevel.kkulevel.feature.settings
 
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.kkulevel.kkulevel.core.designsystem.KkuColors
+import com.kkulevel.kkulevel.core.designsystem.KkuRadius
+import com.kkulevel.kkulevel.core.designsystem.KkuSize
+import com.kkulevel.kkulevel.core.designsystem.KkuSpacing
 
-/** Figma 와이어프레임(12 설정 107:1004, 12-A 119:496, 12-B 119:570, 12-C 119:644) 값이에요. #188 토큰이 들어오면 바꾼다 */
+/** Figma 와이어프레임(12 설정 107:1004, 12-A 119:496, 12-B 119:570, 12-C 119:644) 값이에요 */
 internal object SettingsWireframeStyle {
-    val Background = Color(0xFFFFFFFF)
-    val Text = Color(0xFF222222)
-    val Gray = Color(0xFF929292)
-    val SecondaryText = Color(0xFF3F3F3F)
-    val ReadOnlyField = Color(0xFFF2F2F2)
-    val Divider = Color(0xFFEBEBEB)
-    val Accent = Color(0xFFFF385C)
-    val ToggleOff = Color(0xFFDDDDDD)
-    val ToggleKnob = Color(0xFFFFFFFF)
+    val Background = KkuColors.Surface
+    val Text = KkuColors.Text
+    val Gray = KkuColors.MutedText
+    val SecondaryText = KkuColors.SecondaryText
+    val ReadOnlyField = KkuColors.MutedSurface
+    val Divider = KkuColors.Divider
+    val Accent = KkuColors.Primary
+    val ToggleOff = KkuColors.Border
+    val ToggleKnob = KkuColors.Surface
 
-    val NavBarHeight = 52.dp
-    val NavBarPadding = 16.dp
-    val NavBarGap = 8.dp
-    val NavTitleSize = 17.sp
-
-    val BodyPadding = 24.dp
+    val BodyPadding = KkuSpacing.Screen
     val SectionTop = 18.dp
     val SectionBottom = 4.dp
     val SectionLabelSize = 13.sp
     val RowHeight = 50.dp
     val RowTextSize = 15.sp
-    val ChevronSize = 18.sp
     val VersionSize = 14.sp
     val DividerThickness = 1.dp
 
@@ -42,9 +39,9 @@ internal object SettingsWireframeStyle {
     val FormTop = 20.dp
     val FieldGap = 20.dp
     val FieldLabelGap = 6.dp
-    val FieldHeight = 52.dp
-    val FieldRadius = 8.dp
-    val FieldPadding = 16.dp
+    val FieldHeight = KkuSize.Field
+    val FieldRadius = KkuRadius.Field
+    val FieldPadding = KkuSpacing.Lg
     val FieldTextSize = 15.sp
     val NoteTop = 16.dp
     val NoteSize = 13.sp

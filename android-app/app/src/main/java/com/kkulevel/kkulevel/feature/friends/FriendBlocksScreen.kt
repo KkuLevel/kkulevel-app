@@ -1,27 +1,21 @@
 package com.kkulevel.kkulevel.feature.friends
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -29,13 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -45,6 +33,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kkulevel.kkulevel.R
+import com.kkulevel.kkulevel.core.designsystem.KkuErrorState
+import com.kkulevel.kkulevel.core.designsystem.KkuLoadingState
+import com.kkulevel.kkulevel.core.designsystem.KkuScreenHeader
 import com.kkulevel.kkulevel.feature.friends.data.BlockedUser
 
 /** 09-B 차단 목록 */
@@ -94,74 +85,18 @@ fun FriendBlocksScreen(
     CompositionLocalProvider(LocalTextStyle provides TextStyle.Default) {
         Box(modifier = modifier.fillMaxSize().background(FriendsWireframeStyle.Background)) {
             Column(Modifier.fillMaxSize()) {
-                NavBar(onBack)
+                KkuScreenHeader(stringResource(R.string.friend_blocks_title), onNavigate = onBack)
                 Box(Modifier.fillMaxSize()) {
                     when {
                         uiState.isLoading ->
-                            CircularProgressIndicator(Modifier.align(Alignment.Center), color = FriendsWireframeStyle.Accent)
-                        uiState.loadFailed -> LoadFailed(onRetry, Modifier.align(Alignment.Center))
+                            KkuLoadingState()
+                        uiState.loadFailed ->
+                            KkuErrorState(stringResource(R.string.friend_blocks_load_failed), onRetry, Modifier.align(Alignment.Center))
                         else -> BlockedList(uiState, onUnblock)
                     }
                 }
             }
             SnackbarHost(snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter))
-        }
-    }
-}
-
-/** 12 설정과 같은 상단 바예요. 아이콘 의존성이 없어서 화살표를 직접 그려요 */
-// TODO(#194): 설정 화면과 같은 상단 바, core/designsystem으로 옮기기
-@Composable
-private fun NavBar(onBack: () -> Unit) {
-    val backLabel = stringResource(R.string.friend_blocks_back)
-    val title = stringResource(R.string.friend_blocks_title)
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .height(FriendsWireframeStyle.NavBarHeight)
-            .padding(horizontal = FriendsWireframeStyle.NavBarPadding),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Row(
-            Modifier
-                .height(FriendsWireframeStyle.MinTouch)
-                .clickable(role = Role.Button, onClick = onBack)
-                .semantics(mergeDescendants = true) { contentDescription = backLabel },
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(FriendsWireframeStyle.NavBarGap),
-        ) {
-            BackArrow()
-            Text(
-                title,
-                fontSize = FriendsWireframeStyle.NavTitleSize,
-                fontWeight = FontWeight.Bold,
-                color = FriendsWireframeStyle.Text,
-                // 뒤로 버튼과 따로 읽히는 제목이에요
-                modifier = Modifier.semantics(mergeDescendants = true) { heading() },
-            )
-        }
-    }
-}
-
-@Composable
-private fun BackArrow() {
-    Canvas(Modifier.size(width = FriendsWireframeStyle.BackArrowWidth, height = FriendsWireframeStyle.BackArrowHeight)) {
-        val stroke = FriendsWireframeStyle.BackArrowStroke.toPx()
-        val midY = size.height / 2
-        val head = FriendsWireframeStyle.BackArrowHead.toPx()
-        val color = FriendsWireframeStyle.Text
-        drawLine(color, Offset(0f, midY), Offset(size.width, midY), stroke, StrokeCap.Round)
-        drawLine(color, Offset(0f, midY), Offset(head, midY - head), stroke, StrokeCap.Round)
-        drawLine(color, Offset(0f, midY), Offset(head, midY + head), stroke, StrokeCap.Round)
-    }
-}
-
-@Composable
-private fun LoadFailed(onRetry: () -> Unit, modifier: Modifier = Modifier) {
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(stringResource(R.string.friend_blocks_load_failed), fontSize = FriendsWireframeStyle.NameSize, color = FriendsWireframeStyle.Text)
-        TextButton(onClick = onRetry) {
-            Text(stringResource(R.string.friends_retry), color = FriendsWireframeStyle.Accent)
         }
     }
 }

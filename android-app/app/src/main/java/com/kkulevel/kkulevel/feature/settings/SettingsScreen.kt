@@ -7,9 +7,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -18,7 +20,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
@@ -32,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -40,6 +43,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kkulevel.kkulevel.BuildConfig
 import com.kkulevel.kkulevel.R
+import com.kkulevel.kkulevel.core.designsystem.KkuLoadingState
 import com.kkulevel.kkulevel.feature.settings.SettingsWireframeStyle as Style
 import com.kkulevel.kkulevel.feature.settings.data.NotificationKey
 
@@ -107,7 +111,7 @@ fun SettingsScreen(
             SettingsNavBar(stringResource(R.string.settings_title), onBack)
             Box(Modifier.fillMaxSize()) {
                 when {
-                    uiState.isLoading -> CircularProgressIndicator(Modifier.align(Alignment.Center), color = Style.Accent)
+                    uiState.isLoading -> KkuLoadingState()
                     uiState.loadFailed -> SettingsLoadFailed(onRetry, Modifier.align(Alignment.Center))
                     else ->
                         SettingsContent(
@@ -188,16 +192,16 @@ private fun SectionLabel(
     )
 }
 
-/** 높이 50dp 행. 구분선은 행 맨 아래에 그려요 */
+/** 최소 높이 50dp 행. 구분선은 행 맨 아래에 그려요 */
 @Composable
 private fun RowFrame(
     showDivider: Boolean,
     modifier: Modifier = Modifier,
-    content: @Composable () -> Unit,
+    content: @Composable RowScope.() -> Unit,
 ) {
-    Column(modifier.fillMaxWidth().height(Style.RowHeight)) {
+    Column(modifier.fillMaxWidth()) {
         Row(
-            Modifier.weight(1f).fillMaxWidth(),
+            Modifier.heightIn(min = Style.RowHeight).fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) { content() }
@@ -206,10 +210,10 @@ private fun RowFrame(
 }
 
 @Composable
-private fun RowLabel(
+private fun RowScope.RowLabel(
     @StringRes label: Int,
 ) {
-    Text(stringResource(label), style = settingsTextStyle(Style.RowTextSize, FontWeight.Normal, Style.Text))
+    Text(stringResource(label), Modifier.weight(1f), style = settingsTextStyle(Style.RowTextSize, FontWeight.Normal, Style.Text))
 }
 
 @Composable
@@ -257,7 +261,7 @@ private fun NavigationRow(
 ) {
     RowFrame(showDivider = showDivider, modifier = Modifier.clickable(role = Role.Button, onClick = onClick)) {
         RowLabel(label)
-        Text("›", style = settingsTextStyle(Style.ChevronSize, FontWeight.Normal, Style.Gray))
+        Icon(painterResource(R.drawable.symbol_chevron_right_24), null, tint = Style.Gray)
     }
 }
 

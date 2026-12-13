@@ -47,7 +47,7 @@ class AppointmentTextsTest {
 
         assertEquals("11.7 (토)", appointmentDate(startsAt, seoul))
         assertEquals("오후 1:00", appointmentTime(startsAt, seoul))
-        assertEquals("11.7 (토) 오후 1:00 · 성수", appointmentSchedule(startsAt, "성수", seoul))
+        assertEquals("11.7 (토) 오후 1:00", appointmentSchedule(startsAt, seoul))
     }
 
     @Test
@@ -55,14 +55,6 @@ class AppointmentTextsTest {
         assertEquals("오전 12:05", appointmentTime(OffsetDateTime.parse("2026-12-01T00:05+09:00"), seoul))
         assertEquals("오후 12:30", appointmentTime(OffsetDateTime.parse("2026-12-01T12:30+09:00"), seoul))
         assertEquals("오전 9:00", appointmentTime(OffsetDateTime.parse("2026-12-01T09:00+09:00"), seoul))
-    }
-
-    @Test
-    fun `장소가 없거나 비어 있으면 일시만 쓴다`() {
-        val startsAt = OffsetDateTime.parse("2026-12-14T11:30+09:00")
-
-        assertEquals("12.14 (월) 오전 11:30", appointmentSchedule(startsAt, null, seoul))
-        assertEquals("12.14 (월) 오전 11:30", appointmentSchedule(startsAt, " ", seoul))
     }
 
     @Test

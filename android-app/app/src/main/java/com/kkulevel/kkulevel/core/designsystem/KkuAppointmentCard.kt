@@ -72,7 +72,7 @@ fun KkuAppointmentCard(
             Text(schedule, style = KkuText.BodySmall, color = KkuColors.MutedText)
             if (status == KkuAppointmentStatus.Resulted) {
                 if (recommendation != null) {
-                    Text("내 추천   Lv. $recommendation  ·  ${levelLabel(recommendation)}", style = KkuText.CardTitle)
+                    Text("내 추천   Lv. $recommendation", style = KkuText.CardTitle)
                 }
                 if (onFeedback != null) KkuSecondaryButton("피드백 남기기", onFeedback, Modifier.fillMaxWidth())
             } else {
@@ -97,7 +97,7 @@ private fun KkuAppointmentCardPreview() {
     KkuTheme {
         Column(Modifier.padding(KkuSpacing.Screen), verticalArrangement = Arrangement.spacedBy(KkuSpacing.Md)) {
             for (status in KkuAppointmentStatus.entries) {
-                KkuAppointmentCard("토요일 성수 브런치", "11.7 (토) 오후 1:00 · 성수", 3, status, {}, submittedCount = 1)
+                KkuAppointmentCard("토요일 성수 브런치", "11.7 (토) 오후 1:00", 3, status, {}, submittedCount = 1)
             }
         }
     }

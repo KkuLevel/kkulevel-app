@@ -23,7 +23,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.kkulevel.kkulevel.core.designsystem.KkuColors
 import com.kkulevel.kkulevel.core.designsystem.KkuErrorState
 import com.kkulevel.kkulevel.core.designsystem.KkuLoadingState
 import com.kkulevel.kkulevel.core.designsystem.KkuPrimaryButton
@@ -55,11 +54,6 @@ fun OnboardingIntroScreen(
                 ) {
                     Spacer(Modifier.height(KkuSpacing.Xxl))
                     Text("같은 옷도 사람마다\n다르게 느껴져요", style = KkuText.Score)
-                    Spacer(Modifier.height(KkuSpacing.Md))
-                    Text(
-                        "사진을 보고 내 기준으로 꾸밈 정도를 골라 주세요. 약속마다 친구들과 얼마나 맞춰 입으면 좋을지 내 기준으로 알려 드려요.",
-                        style = KkuText.Body, color = KkuColors.SecondaryText,
-                    )
                     Spacer(Modifier.height(KkuSpacing.Xxl))
                     Row(
                         Modifier.fillMaxWidth().aspectRatio(1.15f),
@@ -73,9 +67,6 @@ fun OnboardingIntroScreen(
                             )
                         }
                     }
-                    Spacer(Modifier.height(KkuSpacing.Xl))
-                    Text("착장 ${ready.outfitCount}장  ·  약 1분", style = KkuText.CardTitle)
-                    Text("마이페이지에서 언제든 다시 평가할 수 있어요", style = KkuText.BodySmall, color = KkuColors.MutedText)
                     Spacer(Modifier.height(KkuSpacing.Xxl))
                 }
                 KkuPrimaryButton("시작하기", onStart, Modifier.widthIn(max = 520.dp).fillMaxWidth().padding(vertical = KkuSpacing.Lg))

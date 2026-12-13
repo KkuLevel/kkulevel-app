@@ -9,13 +9,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -38,7 +36,6 @@ import com.kkulevel.kkulevel.core.designsystem.KkuBottomSheet
 import com.kkulevel.kkulevel.core.designsystem.KkuCenteredTextButton
 import com.kkulevel.kkulevel.core.designsystem.KkuPrimaryButton
 import com.kkulevel.kkulevel.core.designsystem.KkuColors
-import com.kkulevel.kkulevel.core.designsystem.KkuSize
 import com.kkulevel.kkulevel.core.designsystem.KkuSpacing
 import com.kkulevel.kkulevel.core.designsystem.KkuText
 import com.kkulevel.kkulevel.core.designsystem.KkuTheme
@@ -132,20 +129,7 @@ private fun KkuNotificationPromptContent(busy: Boolean, onEnable: () -> Unit, on
         ) {
             Icon(painterResource(R.drawable.symbol_notifications_24), contentDescription = null)
         }
-        Text("결과를 놓치지 않게\n알림을 켜 주세요", style = KkuText.Heading, textAlign = TextAlign.Center)
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(KkuSpacing.Sm)) {
-            for (reason in listOf("약속에서 참여자가 레벨을 입력했을 때", "모두 입력해서 결과가 나왔을 때", "약속 다음 날 피드백 요청")) {
-                Row(horizontalArrangement = Arrangement.spacedBy(KkuSpacing.Sm), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(20.dp).background(MaterialTheme.colorScheme.primary, CircleShape), contentAlignment = Alignment.Center) {
-                        Icon(
-                            painterResource(R.drawable.symbol_check_24), contentDescription = null,
-                            modifier = Modifier.size(KkuSize.IconSmall), tint = MaterialTheme.colorScheme.onPrimary,
-                        )
-                    }
-                    Text(reason, style = KkuText.BodySmall)
-                }
-            }
-        }
+        Text("결과 나오면 알려 드릴게요", style = KkuText.Heading, textAlign = TextAlign.Center)
         KkuPrimaryButton("알림 켜기", onEnable, Modifier.fillMaxWidth(), enabled = !busy)
         KkuCenteredTextButton("나중에", onLater)
     }

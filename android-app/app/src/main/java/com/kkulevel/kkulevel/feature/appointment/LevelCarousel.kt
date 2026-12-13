@@ -89,7 +89,7 @@ internal fun LevelCarousel(state: LevelInputUiState, image: LevelImage, onLevelC
     }
     Spacer(Modifier.height(KkuSpacing.Md))
     Text(
-        state.level?.let { "Lv. $it  ·  ${levelLabel(it)}" } ?: "레벨을 골라 주세요",
+        state.level?.let { "Lv. $it  ${levelLabel(it)}" } ?: "레벨을 골라 주세요",
         Modifier.fillMaxWidth(), style = KkuText.Section, textAlign = TextAlign.Center,
     )
     KkuLevelSlider(state.level, select, Modifier.fillMaxWidth().testTag("levelSlider"), enabled = state.editable)

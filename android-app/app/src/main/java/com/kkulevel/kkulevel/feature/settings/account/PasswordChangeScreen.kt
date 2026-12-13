@@ -108,7 +108,6 @@ fun PasswordChangeScreen(
             visualTransformation = hidden,
             contentType = ContentType.NewPassword,
         )
-        AccountNote(stringResource(R.string.account_password_note))
     }
 }
 

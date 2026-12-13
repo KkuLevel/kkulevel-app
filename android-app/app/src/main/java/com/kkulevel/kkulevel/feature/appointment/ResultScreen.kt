@@ -139,10 +139,6 @@ private fun ColumnScope.ResultContent(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(appointment.title, style = KkuText.Section, textAlign = TextAlign.Center)
-        Text(
-            appointmentSchedule(appointment.startsAt, appointment.place),
-            style = KkuText.BodySmall, color = KkuColors.MutedText, textAlign = TextAlign.Center,
-        )
         Spacer(Modifier.height(KkuSpacing.Xs))
         Text(
             "참여자 ${result.participantCount}명의 꾸밈 기준을 반영했어요",

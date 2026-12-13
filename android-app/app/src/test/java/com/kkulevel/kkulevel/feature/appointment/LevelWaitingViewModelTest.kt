@@ -28,8 +28,6 @@ private const val RESULTED = 3L // 을지로 저녁
 private const val DONE = 4L // 지난 주 홍대 카페
 private const val CANCELLED = 5L
 
-private const val DEFAULT_FOOTNOTE = "참여한 사람이 모두 입력하면 결과가 나와요. 누가 몇 점을 골랐는지는 공개되지 않아요"
-
 class LevelWaitingViewModelTest {
     @get:Rule
     val main = MainDispatcherRule()
@@ -49,7 +47,7 @@ class LevelWaitingViewModelTest {
         assertEquals(3, state.appointment?.myLevel)
         assertEquals("제출했어요", state.headline)
         assertEquals(3, state.appointment?.participants?.count { it.submitted })
-        assertEquals(DEFAULT_FOOTNOTE, state.footnote)
+        assertNull(state.footnote)
         assertFalse(state.hasResult)
         assertTrue(state.editable)
         assertEquals("레벨 수정하기", state.editLabel)

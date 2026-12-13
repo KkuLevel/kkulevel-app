@@ -52,7 +52,7 @@ class HomeScreenTest {
         compose.onNodeWithText("레벨 선택하기").performClick()
         compose.onNodeWithText("동아리 회식").performClick()
         compose.onNodeWithText("을지로 저녁").performClick()
-        compose.onNodeWithText("내 추천   Lv. 4  ·  확실히 차려입기").assertExists()
+        compose.onNodeWithText("내 추천   Lv. 4").assertExists()
         compose.onNodeWithText("피드백 남기기").performClick()
         compose.onNodeWithText("어제 '을지로 저녁' 어땠어요? 피드백 남기기").performClick()
         compose.onNodeWithContentDescription("약속 추가").performClick()

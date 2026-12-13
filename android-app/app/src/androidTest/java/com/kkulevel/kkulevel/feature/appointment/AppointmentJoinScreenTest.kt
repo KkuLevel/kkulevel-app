@@ -51,7 +51,7 @@ class AppointmentJoinScreenTest {
     fun codeStepShowsErrorAndLooksUp() {
         show(AppointmentJoinUiState(code = "ZZZ999", codeError = "없는 초대 코드예요"))
 
-        compose.onNodeWithText("초대 코드를 입력해 주세요").assertIsDisplayed()
+        compose.onNodeWithText("초대 코드 입력").assertIsDisplayed()
         compose.onNodeWithText("없는 초대 코드예요").assertIsDisplayed()
         compose.onNode(hasText("확인") and hasClickAction()).assertIsEnabled().performClick()
 
@@ -65,7 +65,7 @@ class AppointmentJoinScreenTest {
         compose.onNodeWithText("약속에 초대받았어요").assertIsDisplayed()
         compose.onNodeWithText("12.13 (일) 오후 3:00").assertIsDisplayed()
         compose.onNodeWithContentDescription("참여자 3명").assertIsDisplayed()
-        compose.onNodeWithText("참여하고 레벨 입력").performClick()
+        compose.onNodeWithText("참여하기").performClick()
         compose.onNodeWithText("거절").performClick()
 
         assertEquals(listOf("join", "decline"), events)
@@ -88,7 +88,7 @@ class AppointmentJoinScreenTest {
         show(AppointmentJoinUiState(code = "ELJ23R", preview = invite(status = AppointmentStatus.RESULTED)))
 
         compose.onNodeWithText("결과가 나온 약속이에요").assertIsDisplayed()
-        compose.onNode(hasText("참여하고 레벨 입력") and hasClickAction()).assertIsNotEnabled()
+        compose.onNode(hasText("참여하기") and hasClickAction()).assertIsNotEnabled()
         compose.onNodeWithText("홈으로").performClick()
 
         assertEquals(listOf("home"), events)

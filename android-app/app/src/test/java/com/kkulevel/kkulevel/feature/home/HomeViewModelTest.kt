@@ -52,14 +52,14 @@ class HomeViewModelTest {
         assertEquals(listOf(3L, 4L), list.past.map { it.id })
         assertEquals(
             HomeCard(
-                1, "토요일 성수 브런치", "12.14 (월) 오전 11:30 · 성수역 3번 출구", 3,
+                1, "토요일 성수 브런치", "12.14 (월) 오전 11:30", 3,
                 KkuAppointmentStatus.MyInputNeeded, 1, KkuRoute.LevelInput(1),
             ),
             list.upcoming[0],
         )
         assertEquals(
             HomeCard(
-                2, "동아리 회식", "12.18 (금) 오후 7:00 · 흑석역 근처", 4,
+                2, "동아리 회식", "12.18 (금) 오후 7:00", 4,
                 KkuAppointmentStatus.WaitingForOthers, 3, KkuRoute.LevelWaiting(2),
             ),
             list.upcoming[1],

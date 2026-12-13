@@ -142,7 +142,7 @@ fun KkuPhotoRegistration(
                 )
             }
             Text("레벨을 확인해 주세요", style = KkuText.Heading)
-            Text("Lv $level · ${levelLabel(level)}", style = KkuText.CardTitle)
+            Text("Lv $level  ${levelLabel(level)}", style = KkuText.CardTitle)
             if (route.replaceId == 0L) {
                 KkuLevelSlider(level, {
                     if (level != it) replacement = null

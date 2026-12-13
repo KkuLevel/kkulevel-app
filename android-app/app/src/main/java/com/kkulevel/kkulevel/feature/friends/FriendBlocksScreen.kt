@@ -122,15 +122,6 @@ private fun BlockedList(uiState: FriendBlocksUiState, onUnblock: (Long) -> Unit)
                 onClick = { onUnblock(user.userId) },
             )
         }
-        item {
-            Text(
-                stringResource(R.string.friend_blocks_notice),
-                fontSize = FriendsWireframeStyle.NoticeSize,
-                lineHeight = FriendsWireframeStyle.NoticeLineHeight,
-                color = FriendsWireframeStyle.Gray,
-                modifier = Modifier.padding(top = FriendsWireframeStyle.NoticeTop, bottom = FriendsWireframeStyle.BodyPadding),
-            )
-        }
     }
 }
 
@@ -155,12 +146,6 @@ private fun EmptyBox() {
             fontSize = FriendsWireframeStyle.EmptyTitleSize,
             fontWeight = FontWeight.Medium,
             color = FriendsWireframeStyle.TextSub,
-            textAlign = TextAlign.Center,
-        )
-        Text(
-            stringResource(R.string.friend_blocks_empty_body),
-            fontSize = FriendsWireframeStyle.EmptyBodySize,
-            color = FriendsWireframeStyle.Gray,
             textAlign = TextAlign.Center,
         )
     }

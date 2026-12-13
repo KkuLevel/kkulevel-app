@@ -10,7 +10,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.kkulevel.kkulevel.data.model.FeedbackAnswer
 import com.kkulevel.kkulevel.data.repository.FeedbackRepository
 import com.kkulevel.kkulevel.feature.errorCode
 import com.kkulevel.kkulevel.feature.screenError
@@ -61,8 +60,8 @@ internal fun FeedbackRoute(id: Long, repository: FeedbackRepository, navigator: 
                     try {
                         screenRequest(
                             {
-                                repository.submit(id, FeedbackAnswer.valueOf(answer.name.uppercase()))
-                                navigator.back()
+                                repository.submit(id, answer.answer)
+                                navigator.backWithMessage("피드백을 보냈어요. 다음 추천에 반영할게요")
                             },
                             { failure ->
                                 when (errorCode(failure)) {

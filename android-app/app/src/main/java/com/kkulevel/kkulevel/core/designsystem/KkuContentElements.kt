@@ -43,25 +43,13 @@ fun KkuInfoPill(text: String, modifier: Modifier = Modifier) {
 
 @Composable
 fun KkuAppointmentSummary(title: String, detail: String?, modifier: Modifier = Modifier) {
-    Row(
-        modifier.fillMaxWidth().background(KkuColors.MutedSurface, RoundedCornerShape(KkuRadius.Field))
-            .padding(horizontal = 14.dp, vertical = KkuSpacing.Smd),
-        horizontalArrangement = Arrangement.spacedBy(KkuSpacing.Sm),
-        verticalAlignment = Alignment.CenterVertically,
+    Column(
+        modifier.fillMaxWidth().background(KkuColors.SubtleSurface, RoundedCornerShape(KkuRadius.Card))
+            .padding(horizontal = KkuSpacing.Lg, vertical = KkuSpacing.Smd),
+        verticalArrangement = Arrangement.spacedBy(KkuSpacing.Xxs),
     ) {
-        Text(
-            title,
-            modifier = Modifier.weight(1f, fill = false),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            style = KkuText.CardTitle.copy(fontSize = 13.sp, lineHeight = 19.sp),
-        )
-        if (!detail.isNullOrBlank()) {
-            Text(
-                detail, style = KkuText.BodySmall, color = KkuColors.MutedText,
-                modifier = Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-        }
+        Text(title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = KkuText.CardTitle)
+        if (!detail.isNullOrBlank()) Text(detail, style = KkuText.BodySmall, color = KkuColors.MutedText)
     }
 }
 

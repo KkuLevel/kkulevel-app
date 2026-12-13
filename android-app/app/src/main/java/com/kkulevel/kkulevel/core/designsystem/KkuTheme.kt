@@ -27,7 +27,7 @@ object KkuColors {
     val Text = Color(0xFF222222)
     val SecondaryText = Color(0xFF3F3F3F)
     val MutedText = Color(0xFF6A6A6A)
-    val Hint = Color(0xFF929292)
+    val Hint = MutedText
     val Border = Color(0xFFDDDDDD)
     val Divider = Color(0xFFEBEBEB)
     val MutedSurface = Color(0xFFF2F2F2)
@@ -59,14 +59,13 @@ object KkuSize {
     val SecondaryButton = 48.dp
     val Slider = 28.dp
     val Fab = 56.dp
-    val FabElevation = 6.dp
     val PreviewWidth = 393.dp
 }
 
 object KkuRadius {
-    val Field = 8.dp
+    val Field = 12.dp
     val Badge = 12.dp
-    val Card = 14.dp
+    val Card = 16.dp
     val Panel = 16.dp
     val Sheet = 28.dp
     val Pill = RoundedCornerShape(percent = 50)

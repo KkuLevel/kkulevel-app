@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -26,7 +27,6 @@ import com.kkulevel.kkulevel.core.session.signedInDestination
 import com.kkulevel.kkulevel.navigation.HomeGraph
 import com.kkulevel.kkulevel.navigation.KkuNavigation
 import com.kkulevel.kkulevel.navigation.KkuRoute
-import com.kkulevel.kkulevel.navigation.KkuRoutePlaceholder
 import com.kkulevel.kkulevel.feature.extension.ExtensionRoutes
 import com.kkulevel.kkulevel.push.KkuNotificationPermissionSheet
 import com.kkulevel.kkulevel.push.KkuNotificationPrompt
@@ -121,7 +121,7 @@ class MainActivity : ComponentActivity() {
                         KkuPushEffects(push, navigator, readyForAppointments && appGraphActive)
                     },
                 ) { route, navigator, padding ->
-                    val modifier = Modifier.padding(padding)
+                    val modifier = Modifier.padding(padding).consumeWindowInsets(padding).imePadding()
                     when (route) {
                         KkuRoute.Login, KkuRoute.Signup, KkuRoute.Nickname, KkuRoute.OnboardingIntro,
                         is KkuRoute.OnboardingRate, KkuRoute.OnboardingDone ->
@@ -143,11 +143,9 @@ class MainActivity : ComponentActivity() {
                             ExtensionRoutes(
                                 route,
                                 navigator,
-                                Modifier.consumeWindowInsets(padding).then(modifier),
+                                modifier,
                                 friendRefreshes = push.friendRequests,
                             )
-
-                        else -> KkuRoutePlaceholder(route, navigator::back, modifier)
                     }
                 }
             }

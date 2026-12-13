@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -48,6 +49,7 @@ import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -74,6 +76,7 @@ fun KkuInput(
     visualTransformation: VisualTransformation = VisualTransformation.None,
     // 비밀번호 관리자가 채우거나 저장할 칸이면 종류를 알려 줘요
     contentType: ContentType? = null,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
@@ -93,6 +96,7 @@ fun KkuInput(
             enabled = enabled,
             singleLine = true,
             keyboardOptions = keyboardOptions,
+            keyboardActions = keyboardActions,
             visualTransformation = visualTransformation,
             interactionSource = interaction,
             textStyle = KkuText.Body.copy(color = if (enabled) KkuColors.Text else KkuColors.DisabledContent),
@@ -155,7 +159,7 @@ fun KkuPrimaryButton(
                 strokeWidth = 2.dp,
             )
         }
-        Text(label, style = KkuText.Button, modifier = Modifier.padding(start = if (loading) KkuSpacing.Sm else 0.dp))
+        Text(label, style = KkuText.Button, textAlign = TextAlign.Center, modifier = Modifier.padding(start = if (loading) KkuSpacing.Sm else 0.dp))
     }
 }
 

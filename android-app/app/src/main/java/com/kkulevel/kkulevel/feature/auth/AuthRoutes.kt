@@ -62,7 +62,7 @@ internal fun AuthRoutes(
             route.fromMyPage,
             onClose = navigator::back,
             onDone = { navigator.open(KkuRoute.OnboardingDone) },
-            onRatedAgain = { navigator.back() },
+            onRatedAgain = navigator::backWithMessage,
             images = images,
         )
         KkuRoute.OnboardingDone -> OnboardingDoneScreen(

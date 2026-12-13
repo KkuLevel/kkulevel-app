@@ -58,8 +58,6 @@ class LoginViewModel(
         login(LoginMethod.Social(provider)) { session.loginWithSocial(provider, signIn()) }
     }
 
-    fun onForgotPassword() = show("비밀번호 찾기는 아직 준비 중이에요")
-
     fun onMessageShown() = _state.update { it.copy(message = null) }
 
     fun onNavigated() = _state.update { it.copy(destination = null) }

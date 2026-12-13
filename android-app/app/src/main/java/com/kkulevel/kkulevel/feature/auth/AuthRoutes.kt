@@ -5,7 +5,6 @@ import androidx.compose.runtime.Composable
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.kkulevel.kkulevel.BuildConfig
 import com.kkulevel.kkulevel.core.designsystem.image.AuthenticatedImages
-import com.kkulevel.kkulevel.core.designsystem.image.KkuOutfitImage
 import com.kkulevel.kkulevel.feature.auth.social.GoogleSignInClient
 import com.kkulevel.kkulevel.feature.auth.social.KakaoSignInClient
 import com.kkulevel.kkulevel.feature.onboarding.DoneViewModel
@@ -54,7 +53,7 @@ internal fun AuthRoutes(
         )
         KkuRoute.Signup -> SignupScreen(viewModel { SignupViewModel(auth) }, navigator.snackbars, navigator::back, showDestination)
         KkuRoute.Nickname -> NicknameScreen(viewModel { NicknameViewModel(auth, invite) }, navigator.snackbars, null, showDestination)
-        KkuRoute.OnboardingIntro -> OnboardingIntroScreen(viewModel { IntroViewModel(onboarding) }) {
+        KkuRoute.OnboardingIntro -> OnboardingIntroScreen(viewModel { IntroViewModel(onboarding) }, images) {
             navigator.open(KkuRoute.OnboardingRate())
         }
         is KkuRoute.OnboardingRate -> OnboardingRateScreen(
@@ -63,11 +62,12 @@ internal fun AuthRoutes(
             route.fromMyPage,
             onClose = navigator::back,
             onDone = { navigator.open(KkuRoute.OnboardingDone) },
-            onRatedAgain = { navigator.back() },
-            outfitImage = { url, description -> KkuOutfitImage(images, url, contentDescription = description) },
+            onRatedAgain = navigator::backWithMessage,
+            images = images,
         )
         KkuRoute.OnboardingDone -> OnboardingDoneScreen(
             viewModel { DoneViewModel(onboarding, invite) },
+            images = images,
             onJoinInvite = { showDestination(AuthDestination.JoinInvite(it)) },
             onCreateAppointment = {
                 navigator.openHome()

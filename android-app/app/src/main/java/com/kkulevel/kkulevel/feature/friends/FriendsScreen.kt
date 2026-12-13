@@ -1,10 +1,7 @@
 package com.kkulevel.kkulevel.feature.friends
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,19 +13,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -43,7 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -59,6 +51,12 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kkulevel.kkulevel.R
+import com.kkulevel.kkulevel.core.designsystem.KkuErrorState
+import com.kkulevel.kkulevel.core.designsystem.KkuInput
+import com.kkulevel.kkulevel.core.designsystem.KkuLoadingState
+import com.kkulevel.kkulevel.core.designsystem.KkuSpacing
+import com.kkulevel.kkulevel.core.designsystem.KkuTabHeader
+import com.kkulevel.kkulevel.core.designsystem.KkuTabHeaderTextAction
 import com.kkulevel.kkulevel.feature.friends.data.Friend
 import com.kkulevel.kkulevel.feature.friends.data.FriendRequest
 import com.kkulevel.kkulevel.feature.friends.data.SentFriendRequest
@@ -186,28 +184,17 @@ private fun FriendsContent(
 
     Box(modifier = modifier.fillMaxSize().background(FriendsWireframeStyle.Background)) {
         Column(modifier = Modifier.fillMaxSize()) {
-            FriendsHeader(onAddClick = onAddClick)
-            Spacer(Modifier.height(4.dp))
-            SearchBox(
-                value = uiState.query,
-                onValueChange = onQueryChange,
-                modifier = Modifier.padding(horizontal = FriendsWireframeStyle.BodyPadding),
+            KkuTabHeader(stringResource(R.string.friends_title)) {
+                KkuTabHeaderTextAction(stringResource(R.string.friends_add), onAddClick)
+            }
+            Spacer(Modifier.height(KkuSpacing.Xs))
+            KkuInput(
+                stringResource(R.string.friends_search_placeholder), uiState.query, onQueryChange,
+                modifier = Modifier.padding(horizontal = KkuSpacing.Screen),
             )
             when {
-                uiState.isLoading -> CenterBox { CircularProgressIndicator(color = FriendsWireframeStyle.Accent) }
-                uiState.loadFailed ->
-                    CenterBox {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
-                                stringResource(R.string.friends_load_failed),
-                                fontSize = 15.sp,
-                                color = FriendsWireframeStyle.Text,
-                            )
-                            TextButton(onClick = onRetry) {
-                                Text(stringResource(R.string.friends_retry), color = FriendsWireframeStyle.Accent)
-                            }
-                        }
-                    }
+                uiState.isLoading -> KkuLoadingState()
+                uiState.loadFailed -> KkuErrorState(stringResource(R.string.friends_load_failed), onRetry, Modifier.weight(1f))
                 else ->
                     FriendsList(
                         uiState = uiState,
@@ -235,90 +222,6 @@ private fun FriendsContent(
     uiState.confirm?.let { confirm ->
         ConfirmDialog(confirm = confirm, onConfirm = onConfirm, onDismiss = onConfirmDismiss)
     }
-}
-
-@Composable
-private fun FriendsHeader(onAddClick: () -> Unit) {
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .height(FriendsWireframeStyle.HeaderHeight)
-                .padding(horizontal = FriendsWireframeStyle.BodyPadding),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Text(
-            text = stringResource(R.string.friends_title),
-            fontSize = FriendsWireframeStyle.TitleSize,
-            fontWeight = FontWeight.Bold,
-            color = FriendsWireframeStyle.Text,
-        )
-        // 누르는 영역은 48dp 이상으로 두고 글자는 와이어프레임 크기대로 그려요
-        Box(
-            modifier =
-                Modifier
-                    .defaultMinSize(minHeight = 48.dp, minWidth = 48.dp)
-                    .clickable(role = Role.Button, onClick = onAddClick),
-            contentAlignment = Alignment.CenterEnd,
-        ) {
-            Text(
-                text = stringResource(R.string.friends_add),
-                fontSize = FriendsWireframeStyle.AddSize,
-                fontWeight = FontWeight.Medium,
-                color = FriendsWireframeStyle.TextSub,
-            )
-        }
-    }
-}
-
-@Composable
-private fun SearchBox(
-    value: String,
-    onValueChange: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val interaction = remember { MutableInteractionSource() }
-    val focused by interaction.collectIsFocusedAsState()
-    BasicTextField(
-        value = value,
-        onValueChange = onValueChange,
-        singleLine = true,
-        interactionSource = interaction,
-        textStyle = TextStyle(fontSize = FriendsWireframeStyle.SearchTextSize, color = FriendsWireframeStyle.Text),
-        cursorBrush = SolidColor(FriendsWireframeStyle.Text),
-        modifier = modifier.fillMaxWidth(),
-        decorationBox = { inner ->
-            Box(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .height(FriendsWireframeStyle.SearchHeight)
-                        .background(FriendsWireframeStyle.Background, RoundedCornerShape(FriendsWireframeStyle.SearchRadius))
-                        .border(
-                            1.dp,
-                            if (focused) FriendsWireframeStyle.Text else FriendsWireframeStyle.Border,
-                            RoundedCornerShape(FriendsWireframeStyle.SearchRadius),
-                        )
-                        .padding(horizontal = FriendsWireframeStyle.SearchPadding),
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                if (value.isEmpty()) {
-                    Text(
-                        stringResource(R.string.friends_search_placeholder),
-                        fontSize = FriendsWireframeStyle.SearchTextSize,
-                        color = FriendsWireframeStyle.Gray,
-                    )
-                }
-                inner()
-            }
-        },
-    )
-}
-
-@Composable
-private fun CenterBox(content: @Composable () -> Unit) {
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { content() }
 }
 
 @Composable
@@ -416,12 +319,7 @@ private fun BlocksLinkRow(onClick: () -> Unit) {
                 fontSize = FriendsWireframeStyle.LinkTextSize,
                 color = FriendsWireframeStyle.Text,
             )
-            Text(
-                "›",
-                fontSize = FriendsWireframeStyle.ChevronSize,
-                color = FriendsWireframeStyle.Gray,
-                modifier = Modifier.clearAndSetSemantics {},
-            )
+            Icon(painterResource(R.drawable.symbol_chevron_right_24), null, tint = FriendsWireframeStyle.Gray)
         }
         RowDivider(show = true)
     }
@@ -544,23 +442,11 @@ private fun AddFriendDialog(
         title = { Text(stringResource(R.string.friends_add_dialog_title), color = FriendsWireframeStyle.Text) },
         text = {
             Column {
-                OutlinedTextField(
+                KkuInput(
+                    label = stringResource(R.string.friends_add_dialog_label),
                     value = state.code,
                     onValueChange = onCodeChange,
-                    singleLine = true,
-                    label = { Text(stringResource(R.string.friends_add_dialog_label)) },
-                    colors =
-                        OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = FriendsWireframeStyle.Text,
-                            unfocusedTextColor = FriendsWireframeStyle.Text,
-                            focusedBorderColor = FriendsWireframeStyle.Text,
-                            unfocusedBorderColor = FriendsWireframeStyle.Border,
-                            focusedLabelColor = FriendsWireframeStyle.Text,
-                            unfocusedLabelColor = FriendsWireframeStyle.Gray,
-                            cursorColor = FriendsWireframeStyle.Text,
-                        ),
-                    isError = state.error != null,
-                    supportingText = state.error?.let { { Text(stringResource(it.messageRes())) } },
+                    errorMessage = state.error?.let { stringResource(it.messageRes()) },
                     modifier = Modifier.fillMaxWidth(),
                 )
                 if (myFriendCode.isNotEmpty()) {

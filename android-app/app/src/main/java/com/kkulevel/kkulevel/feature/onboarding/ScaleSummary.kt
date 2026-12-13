@@ -9,7 +9,7 @@ data class ScaleSummary(val meanOffset: Double) {
 
     val valueText: String
         get() {
-            if (similar) return "평균과 비슷하게"
+            if (similar) return "비슷하게"
             val tenths = (abs(meanOffset) * 10).roundToInt()
             val number = if (tenths % 10 == 0) "${tenths / 10}" else "${tenths / 10}.${tenths % 10}"
             return "평균 ${number}점 ${if (meanOffset < 0) "낮게" else "높게"}"
@@ -17,9 +17,9 @@ data class ScaleSummary(val meanOffset: Double) {
 
     val explanation: String
         get() = when {
-            similar -> "→ 다른 사람들과 비슷한 눈으로 꾸밈 정도를 보고 있어요"
-            meanOffset < 0 -> "→ 남들이 \"꽤 꾸몄다\"고 할 옷도 나에겐 평범한 외출일 수 있어요"
-            else -> "→ 남들이 평범하다고 할 옷도 나에겐 꽤 꾸민 외출일 수 있어요"
+            similar -> "내가 느끼는 꾸밈 정도가 기준과 비슷해요"
+            meanOffset < 0 -> "다른 사람이 차려입었다고 느끼는 옷도 내게는 편한 차림일 수 있어요"
+            else -> "다른 사람이 편하다고 느끼는 옷도 내게는 차려입은 것처럼 보일 수 있어요"
         }
 
     /** 막대에서 "나"의 위치. -1(왼쪽 끝)~1(오른쪽 끝), 0이 평균. */

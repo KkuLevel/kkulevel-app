@@ -14,7 +14,6 @@ data class RateUiState(
     val loading: Boolean = true,
     val loadFailed: Boolean = false,
     val outfits: List<Outfit> = emptyList(),
-    val levelLabels: Map<Int, String> = DEFAULT_LEVEL_LABELS,
     val index: Int = 0,
     /** 착장 id → 고른 점수. 뒤로 가도 남아요. */
     val scores: Map<Long, Int> = emptyMap(),
@@ -75,7 +74,7 @@ class RateViewModel(private val store: OnboardingStore) : ViewModel() {
         viewModelScope.launch {
             try {
                 val set = store.outfits()
-                _state.value = RateUiState(loading = false, outfits = set.outfits, levelLabels = set.levelLabels)
+                _state.value = RateUiState(loading = false, outfits = set.outfits)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {

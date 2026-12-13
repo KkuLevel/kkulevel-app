@@ -43,7 +43,6 @@
     <string name="friends_sent_cancel">취소</string>
     <string name="friends_blocks_link">차단 목록</string>
     <string name="friend_blocks_title">차단 목록</string>
-    <string name="friend_blocks_back">뒤로</string>
     <string name="friend_blocks_header">차단한 사람 %1$d</string>
     <string name="friend_blocks_subtitle">%1$d월 %2$d일에 차단</string>
     <string name="friend_blocks_subtitle_unknown">차단함</string>

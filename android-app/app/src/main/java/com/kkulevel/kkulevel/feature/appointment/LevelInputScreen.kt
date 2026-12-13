@@ -5,7 +5,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,6 +18,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -30,11 +30,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kkulevel.kkulevel.core.designsystem.KkuAppointmentSummary
 import com.kkulevel.kkulevel.core.designsystem.KkuColors
 import com.kkulevel.kkulevel.core.designsystem.KkuErrorState
-import com.kkulevel.kkulevel.core.designsystem.KkuLevelSlider
 import com.kkulevel.kkulevel.core.designsystem.KkuLoadingState
 import com.kkulevel.kkulevel.core.designsystem.KkuPrimaryButton
-import com.kkulevel.kkulevel.core.designsystem.KkuScore
-import com.kkulevel.kkulevel.core.designsystem.KkuScoreOrientation
 import com.kkulevel.kkulevel.core.designsystem.KkuScreenHeader
 import com.kkulevel.kkulevel.core.designsystem.KkuSpacing
 import com.kkulevel.kkulevel.core.designsystem.KkuText
@@ -79,8 +76,8 @@ fun LevelInputRoute(
     BackHandler(state.submitting) {}
     LevelInputScreen(
         state = state,
-        image = { path, description, imageModifier ->
-            KkuAuthenticatedPhoto(images, path, description, imageModifier)
+        image = { path, description, imageModifier, onError ->
+            KkuAuthenticatedPhoto(images, path, description, imageModifier, ContentScale.Fit, onError)
         },
         onLevelChange = viewModel::onLevelChange,
         onSubmit = viewModel::submit,
@@ -125,34 +122,16 @@ private fun androidx.compose.foundation.layout.ColumnScope.LevelInputContent(
     onSubmit: () -> Unit,
     onOpenResult: () -> Unit,
 ) {
-    val level = state.level
     Column(
         Modifier.weight(1f).verticalScroll(rememberScrollState())
             .padding(horizontal = KkuSpacing.Screen, vertical = KkuSpacing.Md),
     ) {
         KkuAppointmentSummary(appointment.title, appointmentSchedule(appointment.startsAt, appointment.place))
-        Spacer(Modifier.height(KkuSpacing.Xl))
-        Text("이번 약속에 얼마나 꾸미고 갈까?", Modifier.semantics { heading() }, style = KkuText.Heading)
         Spacer(Modifier.height(KkuSpacing.Lg))
-        LevelPhotoCard(
-            level = level,
-            photoPath = state.photoPath,
-            outfitPath = state.outfitPath,
-            emptyTitle = if (level == null) "레벨을 골라 주세요" else "내 기준 Lv $level 착장",
-            emptySubtitle = if (level == null) "슬라이더를 움직이면 사진이 바뀌어요" else "레벨 사진을 등록하면 여기에 보여요",
-            image = image,
-        )
-        Spacer(Modifier.height(KkuSpacing.Xl))
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            KkuScore(level, level?.let(::levelLabel), KkuScoreOrientation.Horizontal)
-        }
+        Text("얼마나 꾸미고 싶으세요?", Modifier.semantics { heading() }, style = KkuText.Heading)
         Spacer(Modifier.height(KkuSpacing.Md))
-        KkuLevelSlider(level, onLevelChange, Modifier.fillMaxWidth(), enabled = state.editable)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(levelLabel(1), style = KkuText.Caption, color = KkuColors.MutedText)
-            Text(levelLabel(5), style = KkuText.Caption, color = KkuColors.MutedText)
-        }
-        Spacer(Modifier.height(KkuSpacing.Xxl))
+        LevelCarousel(state, image, onLevelChange)
+        Spacer(Modifier.height(KkuSpacing.Lg))
         ParticipantProgress(
             title = "참여자 입력 현황",
             participants = appointment.participants,
@@ -193,7 +172,7 @@ private val PreviewAppointment = AppointmentDetail(
     ),
 )
 
-private val PreviewImage: LevelImage = { _, _, imageModifier -> Box(imageModifier.background(KkuColors.Border)) }
+private val PreviewImage: LevelImage = { _, _, imageModifier, _ -> Box(imageModifier.background(KkuColors.Border)) }
 
 @Preview(showBackground = true, widthDp = 393, heightDp = 852)
 @Composable

@@ -1,50 +1,62 @@
 package com.kkulevel.kkulevel.feature.onboarding
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.kkulevel.kkulevel.feature.auth.ui.StandInBackBar
-import com.kkulevel.kkulevel.feature.auth.ui.StandInPrimaryButton
-import com.kkulevel.kkulevel.feature.auth.ui.StandInSecondaryButton
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.kkulevel.kkulevel.core.designsystem.KkuColors
+import com.kkulevel.kkulevel.core.designsystem.KkuErrorState
+import com.kkulevel.kkulevel.core.designsystem.KkuLoadingState
+import com.kkulevel.kkulevel.core.designsystem.KkuPrimaryButton
+import com.kkulevel.kkulevel.core.designsystem.KkuRadius
+import com.kkulevel.kkulevel.core.designsystem.KkuScreenHeader
+import com.kkulevel.kkulevel.core.designsystem.KkuSize
+import com.kkulevel.kkulevel.core.designsystem.KkuSpacing
+import com.kkulevel.kkulevel.core.designsystem.KkuText
+import com.kkulevel.kkulevel.core.designsystem.image.AuthenticatedImages
+import com.kkulevel.kkulevel.core.designsystem.image.KkuAuthenticatedPhoto
+import com.kkulevel.kkulevel.core.designsystem.levelLabel
+import kotlinx.coroutines.delay
 
 /**
  * 02 기준 착장 평가.
  *
  * [fromMypage]면 08-A에서 다시 매기러 온 거라, 제출 뒤 02-9 대신 [onRatedAgain]으로 돌아가요.
- * [outfitImage]에는 #193의 착장 이미지 요소를 넘겨요. 넘기지 않으면 자리 표시만 보여요.
  */
 @Composable
 fun OnboardingRateScreen(
@@ -54,16 +66,19 @@ fun OnboardingRateScreen(
     onClose: () -> Unit,
     onDone: () -> Unit,
     onRatedAgain: (message: String) -> Unit,
-    outfitImage: @Composable (imageUrl: String, description: String) -> Unit = { _, description ->
-        OutfitPlaceholder(description)
-    },
+    images: AuthenticatedImages,
 ) {
-    val state by viewModel.state.collectAsState()
-    val scroll = rememberScrollState()
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    var advancing by remember(state.index) { mutableStateOf(false) }
+    LaunchedEffect(advancing) {
+        if (advancing) {
+            delay(350)
+            viewModel.next()
+        }
+    }
 
     // 첫 착장에서는 시스템 뒤로 가기가 화면을 닫아요
     BackHandler(enabled = state.index > 0 || state.submitting) { viewModel.back() }
-    LaunchedEffect(state.index) { scroll.scrollTo(0) }
     LaunchedEffect(state.message) {
         state.message?.let {
             snackbar.showSnackbar(it)
@@ -82,156 +97,65 @@ fun OnboardingRateScreen(
             .fillMaxSize()
             .safeDrawingPadding(),
     ) {
-        StandInBackBar(
-            title = "",
-            onBack = { if (!viewModel.back()) onClose() },
-            trailing = if (state.outfits.isEmpty()) null else "${state.index + 1} / ${state.outfits.size}",
-            enabled = !state.submitting,
-        )
         val outfit = state.outfit
+        KkuScreenHeader(
+            title = if (outfit == null) "착장 평가" else "착장 평가   ${state.index + 1} / ${state.outfits.size}",
+            onNavigate = if (state.submitting) null else ({ if (!viewModel.back()) onClose() }),
+            progress = outfit?.let { state.index + 1 to state.outfits.size },
+        )
         when {
-            state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
-            }
-
-            state.loadFailed || outfit == null -> Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(24.dp),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text("착장을 불러오지 못했어요", style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(12.dp))
-                StandInSecondaryButton(text = "다시 시도", onClick = viewModel::retry)
-            }
-
-            else -> {
+            state.loading -> KkuLoadingState()
+            state.loadFailed || outfit == null -> KkuErrorState("착장을 불러오지 못했어요", viewModel::retry)
+            else -> BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                val imageHeight = (maxHeight - if (state.isLast) 304.dp else 240.dp).coerceIn(250.dp, 620.dp)
+                val scroll = rememberScrollState()
+                LaunchedEffect(state.index) { scroll.scrollTo(0) }
                 Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .verticalScroll(scroll)
-                        .padding(horizontal = 24.dp),
+                    Modifier.widthIn(max = 560.dp).verticalScroll(scroll).padding(KkuSpacing.Screen),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(KkuSpacing.Md),
                 ) {
-                    ProgressSegments(total = state.outfits.size, filled = state.index + 1)
-                    Spacer(Modifier.height(20.dp))
-                    Text("이 착장은 내 기준 몇 점?", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                    Text(
-                        "내가 이렇게 입고 나간다면 얼마나 꾸민 건지 골라 주세요",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(18.dp))
-                    outfitImage(outfit.imageUrl, "기준 착장 ${state.index + 1}")
+                    Text("내가 이렇게 입으면 몇 레벨일까요?", style = KkuText.Heading)
+                    Crossfade(
+                        targetState = outfit, animationSpec = tween(180), label = "기준 착장",
+                        modifier = Modifier.fillMaxWidth().height(imageHeight).clip(RoundedCornerShape(KkuRadius.Card)),
+                    ) { item ->
+                        KkuAuthenticatedPhoto(images, item.imageUrl, "기준 착장 ${item.displayOrder}", Modifier.fillMaxSize(), ContentScale.Fit)
+                    }
                     if (outfit.tags.isNotEmpty()) {
-                        Spacer(Modifier.height(10.dp))
-                        Row(
-                            modifier = Modifier.horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            outfit.tags.forEach { TagChip(it) }
+                        Text(outfit.tags.joinToString("  ·  "), style = KkuText.BodySmall, color = KkuColors.SecondaryText)
+                    }
+                    Text(
+                        state.score?.let { "Lv. $it  ·  ${levelLabel(it)}" } ?: "레벨을 골라 주세요",
+                        style = KkuText.CardTitle,
+                    )
+                    Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(KkuSpacing.Xs)) {
+                        for (level in 1..5) {
+                            val chosen = level == state.score
+                            Surface(
+                                modifier = Modifier.weight(1f).heightIn(min = KkuSize.TouchTarget)
+                                    .semantics { contentDescription = levelLabel(level) }
+                                    .selectable(chosen, enabled = !state.submitting, role = Role.RadioButton) {
+                                        viewModel.select(level)
+                                        advancing = !state.isLast
+                                    },
+                                color = if (chosen) KkuColors.Primary else KkuColors.MutedSurface,
+                                shape = if (chosen) KkuRadius.Pill else RoundedCornerShape(KkuRadius.Field),
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text("$level", style = KkuText.Section, color = if (chosen) KkuColors.OnPrimary else KkuColors.Text)
+                                }
+                            }
                         }
                     }
-                    Spacer(Modifier.height(22.dp))
-                    ScoreDisplay(state.score, state.score?.let { state.levelLabels[it] })
-                    Spacer(Modifier.height(14.dp))
-                    // 임시 요소. #192의 WF/Slider(값 없는 상태에서 시작)로 바꿔요
-                    ScorePicker(state.score, enabled = !state.submitting, onSelect = viewModel::select)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(state.levelLabels[1].orEmpty(), style = MaterialTheme.typography.labelSmall)
-                        Text(state.levelLabels[5].orEmpty(), style = MaterialTheme.typography.labelSmall)
+                        Text(levelLabel(1), Modifier.weight(1f), style = KkuText.Caption)
+                        Text(levelLabel(5), Modifier.weight(1f), style = KkuText.Caption, textAlign = TextAlign.End)
                     }
-                    Spacer(Modifier.height(32.dp))
+                    if (state.isLast) {
+                        KkuPrimaryButton("평가 완료", viewModel::next, Modifier.fillMaxWidth(), state.canProceed, state.submitting)
+                    }
                 }
-                StandInPrimaryButton(
-                    text = if (state.isLast) "완료" else "다음",
-                    onClick = viewModel::next,
-                    enabled = state.canProceed,
-                    loading = state.submitting,
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ProgressSegments(total: Int, filled: Int) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .semantics { contentDescription = "${total}개 중 ${filled}번째" },
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
-    ) {
-        repeat(total) { i ->
-            val color = if (i < filled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant
-            Box(
-                Modifier
-                    .weight(1f)
-                    .height(3.dp)
-                    .background(color, RoundedCornerShape(2.dp)),
-            )
-        }
-    }
-}
-
-@Composable
-private fun OutfitPlaceholder(description: String) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .aspectRatio(1.15f)
-            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(12.dp))
-            .semantics { contentDescription = description },
-        contentAlignment = Alignment.Center,
-    ) {
-        Text("착장 이미지", color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-@Composable
-private fun TagChip(tag: String) {
-    Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(percent = 50)) {
-        Text(
-            "#$tag",
-            style = MaterialTheme.typography.labelSmall,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-        )
-    }
-}
-
-/** 큰 점수 "3 / 5"와 구간 문구. 고르기 전에는 "-". */
-@Composable
-private fun ScoreDisplay(score: Int?, label: String?) {
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text(score?.toString() ?: "-", fontSize = 34.sp, fontWeight = FontWeight.Bold)
-            Text(" / 5", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Text(
-            if (score == null) "아래에서 골라 주세요" else label.orEmpty(),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-@Composable
-private fun ScorePicker(selected: Int?, enabled: Boolean, onSelect: (Int) -> Unit) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        (1..5).forEach { score ->
-            val chosen = score == selected
-            Surface(
-                modifier = Modifier
-                    .weight(1f)
-                    .selectable(selected = chosen, enabled = enabled, role = Role.RadioButton) { onSelect(score) },
-                shape = RoundedCornerShape(8.dp),
-                color = if (chosen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-            ) {
-                Text(
-                    "$score",
-                    textAlign = TextAlign.Center,
-                    color = if (chosen) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(vertical = 14.dp),
-                )
             }
         }
     }

@@ -44,6 +44,7 @@ import com.kkulevel.kkulevel.core.designsystem.KkuRadius
 import com.kkulevel.kkulevel.core.designsystem.KkuSize
 import com.kkulevel.kkulevel.core.designsystem.KkuSpacing
 import com.kkulevel.kkulevel.core.designsystem.KkuText
+import com.kkulevel.kkulevel.core.designsystem.levelLabel
 
 data class KkuMyPageState(
     val nickname: String?,
@@ -99,7 +100,7 @@ fun KkuMyPage(
                 state.photos == null -> KkuLoadingState()
                 else -> for (level in 1..5) {
                     Column(verticalArrangement = Arrangement.spacedBy(KkuSpacing.Sm)) {
-                        Text("Lv $level · ${levelLabels[level - 1]}", style = KkuText.Label)
+                        Text("Lv $level · ${levelLabel(level)}", style = KkuText.Label)
                         Row(horizontalArrangement = Arrangement.spacedBy(KkuSpacing.Sm)) {
                             for (slot in 1..3) {
                                 val photo = state.photos.find { it.level == level && it.slot == slot }

@@ -53,20 +53,20 @@ class HomeViewModelTest {
         assertEquals(
             HomeCard(
                 1, "토요일 성수 브런치", "12.14 (월) 오전 11:30 · 성수역 3번 출구", 3,
-                KkuAppointmentStatus.MyInputNeeded, "내 입력이 필요해요 · 1/3 완료", KkuRoute.LevelInput(1),
+                KkuAppointmentStatus.MyInputNeeded, 1, KkuRoute.LevelInput(1),
             ),
             list.upcoming[0],
         )
         assertEquals(
             HomeCard(
                 2, "동아리 회식", "12.18 (금) 오후 7:00 · 흑석역 근처", 4,
-                KkuAppointmentStatus.WaitingForOthers, "다른 사람 입력 기다리는 중 · 3/4 완료", KkuRoute.LevelWaiting(2),
+                KkuAppointmentStatus.WaitingForOthers, 3, KkuRoute.LevelWaiting(2),
             ),
             list.upcoming[1],
         )
         // resulted와 done은 모두 06으로 가요
         assertEquals(listOf(KkuRoute.Result(3), KkuRoute.Result(4)), list.past.map { it.destination })
-        assertEquals(listOf("결과가 나왔어요", "결과가 나왔어요"), list.past.map { it.footer })
+        assertEquals(mapOf(3L to 4, 4L to 3), viewModel.uiState.value.feedbackLevels)
         assertEquals("12.3 (목) 오후 2:00", list.past[1].schedule)
     }
 
@@ -79,6 +79,7 @@ class HomeViewModelTest {
         assertEquals(HomeBanner(3, "어제 '을지로 저녁' 어땠어요? 피드백 남기기"), viewModel.uiState.value.banner)
 
         feedback.submit(3, FeedbackAnswer.SIMILAR)
+        assertEquals(mapOf(4L to 3), viewModel.uiState.value.feedbackLevels)
         assertEquals(HomeBanner(4, "12.3 (목) '지난 주 홍대 카페' 어땠어요? 피드백 남기기"), viewModel.uiState.value.banner)
 
         feedback.submit(4, FeedbackAnswer.MORE)

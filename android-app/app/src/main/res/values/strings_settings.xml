@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_title">설정</string>
-    <string name="settings_back">뒤로</string>
     <string name="settings_section_notifications">알림</string>
     <string name="settings_notification_submitted">레벨 입력</string>
     <string name="settings_notification_result">결과 나옴</string>
@@ -15,7 +14,6 @@
     <string name="settings_privacy">개인정보 처리방침</string>
     <string name="settings_version">버전</string>
     <string name="settings_load_failed">설정을 불러오지 못했어요</string>
-    <string name="settings_retry">다시 시도</string>
     <string name="settings_toggle_failed">알림 설정을 바꾸지 못했어요. 잠시 뒤에 다시 해 주세요</string>
     <!-- 12-A·12-B 계정 -->
     <string name="account_current_email">지금 이메일</string>

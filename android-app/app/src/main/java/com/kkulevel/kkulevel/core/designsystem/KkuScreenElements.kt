@@ -259,7 +259,7 @@ fun KkuMessageState(
     Column(
         modifier.fillMaxWidth().padding(KkuSpacing.Screen),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(KkuSpacing.Md),
+        verticalArrangement = Arrangement.spacedBy(KkuSpacing.Md, Alignment.CenterVertically),
     ) {
         Text(message, style = KkuText.Body, textAlign = TextAlign.Center, color = KkuColors.MutedText)
         if (actionLabel != null && onAction != null) KkuSecondaryButton(actionLabel, onAction)

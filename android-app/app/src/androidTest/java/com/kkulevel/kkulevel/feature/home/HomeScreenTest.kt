@@ -29,7 +29,7 @@ class HomeScreenTest {
     }
 
     private fun card(id: Long, title: String, status: KkuAppointmentStatus, destination: KkuRoute) =
-        HomeCard(id, title, "12.14 (월) 오전 11:30", 2, status, "footer $id", destination)
+        HomeCard(id, title, "12.14 (월) 오전 11:30", 2, status, 1, destination)
 
     @Test
     fun cardsBannerAndAddButtonOpenTheirScreens() {
@@ -43,14 +43,17 @@ class HomeScreenTest {
                     past = listOf(card(3, "을지로 저녁", KkuAppointmentStatus.Resulted, KkuRoute.Result(3))),
                 ),
                 HomeBanner(3, "어제 '을지로 저녁' 어땠어요? 피드백 남기기"),
+                feedbackLevels = mapOf(3L to 4),
             ),
         )
 
         compose.onNodeWithText("다가오는 약속").assertIsDisplayed()
         compose.onNodeWithText("지난 약속").assertIsDisplayed()
-        compose.onNodeWithText("토요일 성수 브런치").performClick()
+        compose.onNodeWithText("레벨 선택하기").performClick()
         compose.onNodeWithText("동아리 회식").performClick()
         compose.onNodeWithText("을지로 저녁").performClick()
+        compose.onNodeWithText("내 추천   Lv. 4  ·  확실히 차려입기").assertExists()
+        compose.onNodeWithText("피드백 남기기").performClick()
         compose.onNodeWithText("어제 '을지로 저녁' 어땠어요? 피드백 남기기").performClick()
         compose.onNodeWithContentDescription("약속 추가").performClick()
         compose.onNodeWithText("초대 코드로 입장").assertIsDisplayed().performClick()
@@ -63,6 +66,7 @@ class HomeScreenTest {
                 KkuRoute.LevelInput(1),
                 KkuRoute.LevelWaiting(2),
                 KkuRoute.Result(3),
+                KkuRoute.Feedback(3),
                 KkuRoute.Feedback(3),
                 KkuRoute.AppointmentJoin(),
                 KkuRoute.AppointmentCreate,

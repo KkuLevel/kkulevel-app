@@ -19,6 +19,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,42 +36,50 @@ import androidx.compose.ui.unit.dp
 import com.kkulevel.kkulevel.R
 import com.kkulevel.kkulevel.core.designsystem.KkuColors
 import com.kkulevel.kkulevel.core.designsystem.KkuInfoPill
+import com.kkulevel.kkulevel.core.designsystem.KkuLoadingState
 import com.kkulevel.kkulevel.core.designsystem.KkuRadius
 import com.kkulevel.kkulevel.core.designsystem.KkuSpacing
 import com.kkulevel.kkulevel.core.designsystem.KkuText
 import com.kkulevel.kkulevel.data.model.AppointmentParticipant
 
 /** 사진 한 장을 그리는 자리. 화면이 인증 이미지 로더를 넣어 줘요 (테스트에서는 빈 상자). */
-typealias LevelImage = @Composable (path: String, contentDescription: String, modifier: Modifier) -> Unit
+typealias LevelImage = @Composable (path: String, contentDescription: String, modifier: Modifier, onError: () -> Unit) -> Unit
 
 /**
  * 레벨 사진 카드 (05 레벨 입력, 06 결과).
  *
  * [photoPath](그 레벨의 내 사진)가 있으면 그 사진을, 없으면 [outfitPath](내가 그 점수를 준 기준 착장)를
  * "기준 착장" 뱃지와 함께 보여 줘요. 둘 다 없으면 회색 자리에 [emptyTitle]·[emptySubtitle]을 보여 줘요.
- * 레벨이 있으면 왼쪽 위에 "Lv N" 뱃지를 붙여요.
  */
 @Composable
 internal fun LevelPhotoCard(
-    level: Int?,
+    level: Int,
+    loading: Boolean,
     photoPath: String?,
     outfitPath: String?,
     emptyTitle: String,
     emptySubtitle: String,
     image: LevelImage,
     modifier: Modifier = Modifier,
-    height: Dp = 210.dp,
+    height: Dp,
+    showLabel: Boolean = true,
 ) {
-    val outfit = if (photoPath == null) outfitPath else null
+    var failed by remember(photoPath) { mutableStateOf(false) }
+    val photo = photoPath.takeUnless { failed && outfitPath != null }
+    val outfit = if (photo == null) outfitPath else null
     Box(
         modifier.fillMaxWidth().height(height)
             .clip(RoundedCornerShape(KkuRadius.Card))
             .background(KkuColors.MutedSurface),
     ) {
-        val path = photoPath ?: outfit
+        val path = photo ?: outfit
         if (path != null) {
-            val description = if (photoPath != null) "Lv $level 내 사진" else "Lv $level 기준 착장"
-            image(path, description, Modifier.fillMaxWidth().height(height))
+            val description = if (photo != null) "Lv $level 내 사진" else "Lv $level 기준 착장"
+            image(path, description, Modifier.fillMaxWidth().height(height)) {
+                if (photo != null) failed = true
+            }
+        } else if (loading) {
+            KkuLoadingState(Modifier.matchParentSize())
         } else {
             Column(
                 Modifier.align(Alignment.Center).padding(horizontal = KkuSpacing.Xl),
@@ -78,21 +90,8 @@ internal fun LevelPhotoCard(
                 Text(emptySubtitle, style = KkuText.Caption, color = KkuColors.MutedText, textAlign = TextAlign.Center)
             }
         }
-        if (level != null) LevelBadge("Lv $level", Modifier.align(Alignment.TopStart).padding(KkuSpacing.Md))
-        if (outfit != null) KkuInfoPill("기준 착장", Modifier.align(Alignment.TopEnd).padding(KkuSpacing.Md))
+        if (outfit != null && showLabel) KkuInfoPill("기준 착장", Modifier.align(Alignment.TopEnd).padding(KkuSpacing.Md))
     }
-}
-
-@Composable
-private fun LevelBadge(text: String, modifier: Modifier = Modifier) {
-    val colors = MaterialTheme.colorScheme
-    Text(
-        text,
-        modifier.background(colors.primary, KkuRadius.Pill)
-            .padding(horizontal = KkuSpacing.Smd, vertical = KkuSpacing.Xs),
-        style = KkuText.Caption.copy(fontWeight = FontWeight.Bold),
-        color = colors.onPrimary,
-    )
 }
 
 /**

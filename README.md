@@ -1,71 +1,132 @@
-# kkulevel-app
+![KkuLevel: everyone picks a level, and the app finds the one that fits the group](docs/images/hero.png)
 
-**꾸레벨 (KkuLevel)** — 만나는 사람끼리 꾸밈 정도를 맞춰 주는 앱
+# KkuLevel · 꾸레벨
 
-Team KOREA · 중앙대학교 모바일 앱 개발 (Application Development for Mobile Computer) 2026-2 텀 프로젝트
+KkuLevel is an Android app that helps friends agree on how dressed up to be before they meet. Everyone picks a level from 1 to 5. The app learns what each level means to each person, works out one level for the meetup, and shows it to each person on their own scale.
 
-- 디자인(Figma 와이어프레임): [Mobile_App](https://www.figma.com/design/M8XrpgRLuNgH5b2jfSDC5U/Mobile_App)
-- 기획안: [plan/PLAN.md](plan/PLAN.md) · 담당별 handoff: [plan/handoff/](plan/handoff/)
+Team KOREA built it as the term project for Mobile App Development (Application Development for Mobile Computer) at Chung-Ang University, Fall 2026.
 
-## R&R
+[How the shared level works](#how-the-shared-level-works) · [Tech stack](#tech-stack) · [Run the server](#run-the-server) · [Run the app](#run-the-app) · [Tests](#tests) · [Team](#team)
 
-| 이름 | 역할 | 담당 | 기술·경험 |
-|---|---|---|---|
-| 김준엽 | 인증 · DevOps | 로그인·회원가입, 기준 착장 평가(온보딩), 마이페이지 | Spring Security, OAuth 2.0(OIDC), Docker, GitHub Actions |
-| 최서준 | 약속 · 결과 | 약속 생성·초대, 레벨 입력, 결과 화면 | Kotlin, Jetpack Compose, Retrofit |
-| 이종원 | 백엔드 · 알고리즘 | DB 스키마, 스케일 학습과 공통 레벨 계산 | Spring Boot, Spring Data JPA, PostgreSQL |
-| 손의권 | 알림 · 피드백 · 사진 | 푸시 알림, 약속 후 피드백 보정, 레벨 사진 관리 | Supabase, PostgreSQL, Next.js, Python |
+## "Dress up a little"
 
-## 핵심 로직
+Ask five friends what "dress up a little" means and you get five different outfits. One shows up in jeans, another in a blazer, and nobody planned it that way.
 
-사람마다 꾸밈 레벨 기준이 다르므로, 각자의 선택 레벨을 **공통 스케일**로 바꿔 계산한 뒤 다시 **각자의 스케일**로 돌려서 보여 준다. 공통 스케일 숫자는 내부 계산에만 쓰고 화면에는 표시하지 않는다.
+When you sign up, you rate a set of reference outfits from 1 to 5. KkuLevel fits your personal scale from those ratings, so it knows that your 3 might be someone else's 4.
 
-**개인 변환식:** `내 점수 = a × 기준 레벨 + b` (점수·레벨은 모두 1~5)
+Create a meetup and share the invite code. Each person picks the level they have in mind on a slider that shows their own photos for each level. Nobody sees anyone else's pick. Once everyone has submitted, each person sees the level to aim for, written in their own terms.
 
-1. **스케일 학습:** 기준 착장의 (기준 레벨, 내 점수) 쌍으로 수축 최소제곱 회귀(λ = 5)해 a, b를 구한다. 전부 같은 점수 등 이상 응답이면 재평가를 요청한다.
-2. **공통 레벨 계산:** 각자의 선택 레벨을 공통 스케일로 바꾼 뒤 평균한 값이 공통 레벨이다. 공통 레벨을 각자의 스케일로 되돌린 결과 레벨을 1~5 범위로 표시한다. 결과는 참여자 전원이 제출하면 나온다.
-3. **피드백 보정:** "상대들이 나보다 더 꾸몄어" 같은 피드백이 들어오면 피드백 보정값(`feedback_offset`)을 조금씩 조정한다. 한 번에 움직이는 양과 최대 폭은 제한한다.
+After the meetup, the app asks whether the others dressed up more or less than you. Your answer nudges your scale for the next meetup.
 
-> 보정량 등 세부 수치는 구현 중 확정
+The app also has email, Google, and Kakao sign-in, up to three photos per level, friends you add by friend code, and push notifications with a notification list and settings.
 
-## 범위
+## How the shared level works
 
-**MVP (12/08 데모)**
-- 이메일 로그인·회원가입
-- 기준 착장 평가 (온보딩)
-- 초대 코드로 약속 입장
-- 약속 생성·수정·취소, 초대
-- 레벨 입력과 결과
-- 약속 후 피드백 보정
-- 레벨 사진 관리 (레벨당 최대 3장)
-- 푸시 알림
+Each person has a personal conversion: `your score = a × reference level + b`, where both values run from 1 to 5. The common scale is used only for calculation. The app never shows it.
 
-**확장 (시간이 남으면)**
-- 소셜 로그인
-- 친구 기능 (친구 코드, 친구 목록)
-- 알림 목록, 설정
-- 링크로 비회원 응답
-- 그룹 레벨 분포 표시
-- 장소·상황별 보정
+1. **Learn the scale.** The server fits `a` and `b` from the onboarding ratings with shrinkage least squares (λ = 5). If every rating is the same, the app asks the person to rate again.
+2. **Combine the picks.** Each pick is converted to the common scale, and the average becomes the meetup's level. That level is converted back to each person's scale and clamped to 1–5. The result appears when everyone has submitted. The creator can also close the meetup early once at least two people have submitted.
+3. **Adjust with feedback.** Each "they dressed up more" or "less" answer moves the person's feedback offset by 0.2, up to ±1.0 in total.
 
-## 일정
+| Request | Result |
+| --- | --- |
+| `PUT /onboarding/ratings` | Submit reference outfit ratings and fit the personal scale. |
+| `POST /appointments` | Create a meetup and get its invite code. |
+| `POST /appointments/join` | Join a meetup with an invite code. |
+| `PUT /appointments/{id}/my-level` | Submit or change your level for the meetup. |
+| `POST /appointments/{id}/close` | Close the meetup early with the levels submitted so far. Creator only. |
+| `GET /appointments/{id}/result` | Get the shared level on your own scale. |
+| `POST /feedback` | Tell the app whether the others dressed up more or less than you. |
 
-| 주차 | 기간 | 목표 | 작업 |
-|---|---|---|---|
-| W10 | 11/09 ~ | 설계 확정 | DB 스키마, 기준 착장·설문, 프로젝트 세팅 |
-| W11 | 11/16 ~ | 사용자 | 로그인·가입, 기준 착장 평가, 친구 기능 |
-| W12 | 11/23 ~ | 약속 | 약속 CRUD·초대, 레벨 입력, 사진 CRUD |
-| W13 | 11/30 ~ | 핵심 로직 | 공통 레벨 계산, 결과 화면, 푸시·피드백 |
-| W14 / W15 | 12/08 | 데모 | Demonstration |
+With the server running, the full API reference is at `http://localhost:8080/swagger-ui.html`. See also the [database diagram](docs/erd.md) and the [SQL migrations](server/src/main/resources/db/migration).
 
-## 기술 스택
+## Tech stack
 
-| 구분 | 기술 |
-|---|---|
-| 클라이언트 | Kotlin, Jetpack Compose (Android) |
-| 백엔드 | Spring Boot 앱 하나(담당은 기능 패키지로 구분)를 GCP VM 1대에서 실행 · PostgreSQL |
-| 푸시 알림 | Firebase Cloud Messaging (FCM) |
-| 협업 | GitHub, Figma |
+### Android app
+
+| Area | Technology | Role |
+| --- | --- | --- |
+| App | Kotlin 2.4.21, Android Gradle Plugin 9.5.3 | Single-module app for Android 8.0 and later. Minimum API 26, compile and target API 37. |
+| UI | Jetpack Compose (BOM 2026.09.00), Material 3, Navigation Compose 2.10.2 | Screens, shared controls, and navigation. |
+| Structure | Hilt 2.61, Kotlin coroutines 1.11.0 | Dependency injection and background work in ViewModels. |
+| Networking | Retrofit 3.0.0, OkHttp 5.5.1, Kotlin serialization 1.13.0, Coil 3.6.3 | Call the API and load photos with the user's session token. |
+| Sign-in | Kakao SDK 2.26.0, Credential Manager with Google ID | Get an ID token from Kakao or Google and exchange it for a session. |
+| Storage | DataStore 1.3.0, Tink 1.24.0 | Keep the session token encrypted on the device. |
+| Push | Firebase Cloud Messaging (Firebase BOM 35.3.0) | Receive alerts when someone submits a level, when the result is ready, when it is time for feedback, and when a friend request arrives. |
+
+See the [version catalog](android-app/gradle/libs.versions.toml).
+
+### Server and infrastructure
+
+| Area | Technology | Role |
+| --- | --- | --- |
+| Runtime | Kotlin 2.3.21, Java 21, Spring Boot 4.1.2 | One Spring Boot service, split into feature packages. |
+| HTTP | Spring Web MVC, Bean Validation, springdoc OpenAPI 3.2.0 | Route and validate requests, and publish the API reference. |
+| Persistence | Spring Data JPA, Flyway, PostgreSQL 18 | Apply SQL migrations and store users, meetups, scales, and photos metadata. |
+| Authentication | Spring Security, Spring Session JDBC, Nimbus JWT, Bucket4j | Verify Kakao and Google ID tokens, keep sessions in PostgreSQL, and rate-limit sign-in. |
+| Push | Firebase Admin SDK 9.11.0 | Send notifications through FCM. |
+| Deployment | GCP Compute Engine, Docker Compose, Caddy, Artifact Registry, GitHub Actions | Build and scan the image in CI, then run it on one VM behind HTTPS. |
+
+## Run the server
+
+Start Docker first. Run these commands from `server/`.
+
+```sh
+cp .env.example .env
+```
+
+Set `JWT_SECRET` in `.env` to the output of `openssl rand -base64 32`. Without an FCM service account key, the server logs push notifications instead of sending them.
+
+```sh
+docker compose -f compose.local.yml up -d
+./gradlew bootRun
+```
+
+The server listens on port `8080` and PostgreSQL on `5432`, both on localhost. Open `http://localhost:8080/swagger-ui.html` to check that it's up. The [server conventions](server/docs/conventions.md) and the [database guide](server/docs/database.md) cover the rest. Deploying to the VM is described in [`infra/README.md`](infra/README.md).
+
+## Run the app
+
+1. Open [`android-app/`](android-app/) in Android Studio with JDK 17 and Android SDK Platform 37.
+2. Add `API_BASE_URL`, `KAKAO_NATIVE_APP_KEY`, and `GOOGLE_SERVER_CLIENT_ID` to `android-app/local.properties`. For a local server on an emulator, use `API_BASE_URL=http://10.0.2.2:8080`. Without the Kakao or Google key, the app still builds but that sign-in option doesn't work.
+3. Run the `app` configuration on an Android 8.0 or newer device or emulator.
+4. On Android 17, allow local network access once so the app can reach your computer.
+
+```sh
+adb shell pm grant com.kkulevel.kkulevel android.permission.ACCESS_LOCAL_NETWORK
+```
+
+Debug builds use sample data for photos and feedback by default. Add `USE_FAKE_DATA=false` to `local.properties` to use the server for everything. Sign-in always goes to the server. See the [app guide](android-app/README.md) for release builds and dependency lockfiles.
+
+## Tests
+
+Run each command from the directory in the first column.
+
+| Directory | Command | Coverage |
+| --- | --- | --- |
+| `android-app/` | `./gradlew lint testDebugUnitTest assembleDebug` | Android lint, JUnit 4 unit tests, and a debug build. Run before every app pull request. |
+| `android-app/` | `./gradlew connectedDebugAndroidTest` | Compose UI tests on a running emulator or connected device. |
+| `server/` | `./gradlew check` | ktlint and JUnit 5 tests with Testcontainers PostgreSQL. Start Docker first. |
+
+## Team
+
+| Name | Role | Areas |
+| --- | --- | --- |
+| 김준엽 | Auth and DevOps | Sign-in and sign-up, reference outfit rating, my page |
+| 최서준 | Meetups and results | Creating meetups and invites, level input, result screen |
+| 이종원 | Backend and algorithm | Database schema, scale fitting, shared level calculation |
+| 손의권 | Notifications, feedback, photos | Push notifications, post-meetup feedback, level photos |
+
+## Project guides
+
+The team keeps the detailed guides in Korean.
+
+- [Project plan](plan/PLAN.md) and [Figma wireframes](https://www.figma.com/design/M8XrpgRLuNgH5b2jfSDC5U/Mobile_App)
+- [App guide](android-app/README.md) and [app conventions](android-app/docs/conventions.md)
+- [Server conventions](server/docs/conventions.md) and [database guide](server/docs/database.md)
+- [Infrastructure and deployment](infra/README.md)
+- [Collaboration rules](#협업-규칙) below
+
+To report a bug, open an issue with the template and include the steps to reproduce, the expected and actual results, and the device and Android version.
 
 ## 협업 규칙
 

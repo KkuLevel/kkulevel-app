@@ -107,7 +107,7 @@ fun OnboardingRateScreen(
             state.loading -> KkuLoadingState()
             state.loadFailed || outfit == null -> KkuErrorState("착장을 불러오지 못했어요", viewModel::retry)
             else -> BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-                val imageHeight = (maxHeight - 236.dp).coerceIn(250.dp, 620.dp)
+                val imageHeight = (maxHeight - if (state.isLast) 304.dp else 240.dp).coerceIn(250.dp, 620.dp)
                 val scroll = rememberScrollState()
                 LaunchedEffect(state.index) { scroll.scrollTo(0) }
                 Column(

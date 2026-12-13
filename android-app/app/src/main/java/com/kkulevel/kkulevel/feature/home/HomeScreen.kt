@@ -9,18 +9,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -97,6 +94,9 @@ internal fun HomeScreen(
     var choosingStart by rememberSaveable { mutableStateOf(false) }
     Column(modifier.fillMaxSize()) {
         KkuTabHeader("꾸레벨") {
+            if ((state.appointments as? HomeAppointments.Loaded)?.isEmpty == false) {
+                KkuTabHeaderIconAction(R.drawable.symbol_add_24, "약속 추가", { choosingStart = true })
+            }
             KkuTabHeaderIconAction(R.drawable.symbol_notifications_24, "알림", { onOpen(KkuRoute.Notifications) })
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -115,8 +115,7 @@ internal fun HomeScreen(
                                     start = KkuSpacing.Screen,
                                     top = KkuSpacing.Lg,
                                     end = KkuSpacing.Screen,
-                                    // [+]에 마지막 카드가 가리지 않게
-                                    bottom = 96.dp,
+                                    bottom = KkuSpacing.Screen,
                                 )
                             },
                             verticalArrangement = Arrangement.spacedBy(KkuSpacing.Md),
@@ -130,20 +129,6 @@ internal fun HomeScreen(
                                     section(title, cards, state.banner.takeIf { index == 0 }, first = index == 0, state.feedbackLevels, onOpen)
                                 }
                             }
-                        }
-                    }
-                    if (!appointments.isEmpty) {
-                        FloatingActionButton(
-                            onClick = { choosingStart = true },
-                            modifier = Modifier.align(Alignment.BottomEnd)
-                                .padding(end = KkuSpacing.Screen, bottom = KkuSpacing.Xl)
-                                .size(KkuSize.Fab),
-                            shape = CircleShape,
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary,
-                            elevation = FloatingActionButtonDefaults.elevation(KkuSize.FabElevation),
-                        ) {
-                            Icon(painterResource(R.drawable.symbol_add_24), contentDescription = "약속 추가")
                         }
                     }
                 }
@@ -202,7 +187,7 @@ private fun LazyListScope.section(
 private fun FeedbackBanner(banner: HomeBanner, onOpen: (KkuRoute) -> Unit, modifier: Modifier = Modifier) {
     Surface(
         onClick = { onOpen(KkuRoute.Feedback(banner.appointmentId)) },
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().heightIn(min = KkuSize.TouchTarget),
         shape = RoundedCornerShape(KkuRadius.Field),
         color = KkuColors.MutedSurface,
     ) {

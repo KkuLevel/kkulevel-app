@@ -108,7 +108,7 @@ fun KkuFeedbackScreen(
                             Text("당시 내 추천   Lv. $it  ·  ${levelLabel(it)}", style = KkuText.Body)
                         }
                     }
-                    Text("만나 보니 다른 분들은 나와 비교해 어떻게 입고 왔나요?", style = KkuText.ScreenTitle)
+                    Text("다른 분들은 나보다\n얼마나 꾸미고 왔나요?", style = KkuText.ScreenTitle)
                     Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(KkuSpacing.Smd)) {
                         for (option in KkuFeedbackAnswer.entries) {
                             KkuFeedbackOption(option, answer == option, !state.submitting) { answer = option }

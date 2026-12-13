@@ -50,7 +50,6 @@ typealias LevelImage = @Composable (path: String, contentDescription: String, mo
  *
  * [photoPath](그 레벨의 내 사진)가 있으면 그 사진을, 없으면 [outfitPath](내가 그 점수를 준 기준 착장)를
  * "기준 착장" 뱃지와 함께 보여 줘요. 둘 다 없으면 회색 자리에 [emptyTitle]·[emptySubtitle]을 보여 줘요.
- * 레벨이 있으면 왼쪽 위에 "Lv N" 뱃지를 붙여요.
  */
 @Composable
 internal fun LevelPhotoCard(
@@ -63,9 +62,10 @@ internal fun LevelPhotoCard(
     image: LevelImage,
     modifier: Modifier = Modifier,
     height: Dp,
+    showLabel: Boolean = true,
 ) {
     var failed by remember(photoPath) { mutableStateOf(false) }
-    val photo = photoPath.takeUnless { failed }
+    val photo = photoPath.takeUnless { failed && outfitPath != null }
     val outfit = if (photo == null) outfitPath else null
     Box(
         modifier.fillMaxWidth().height(height)
@@ -76,7 +76,7 @@ internal fun LevelPhotoCard(
         if (path != null) {
             val description = if (photo != null) "Lv $level 내 사진" else "Lv $level 기준 착장"
             image(path, description, Modifier.fillMaxWidth().height(height)) {
-                if (photo != null && outfitPath != null) failed = true
+                if (photo != null) failed = true
             }
         } else if (loading) {
             KkuLoadingState(Modifier.matchParentSize())
@@ -90,21 +90,8 @@ internal fun LevelPhotoCard(
                 Text(emptySubtitle, style = KkuText.Caption, color = KkuColors.MutedText, textAlign = TextAlign.Center)
             }
         }
-        LevelBadge("Lv $level", Modifier.align(Alignment.TopStart).padding(KkuSpacing.Md))
-        if (outfit != null) KkuInfoPill("기준 착장", Modifier.align(Alignment.TopEnd).padding(KkuSpacing.Md))
+        if (outfit != null && showLabel) KkuInfoPill("기준 착장", Modifier.align(Alignment.TopEnd).padding(KkuSpacing.Md))
     }
-}
-
-@Composable
-private fun LevelBadge(text: String, modifier: Modifier = Modifier) {
-    val colors = MaterialTheme.colorScheme
-    Text(
-        text,
-        modifier.background(colors.primary, KkuRadius.Pill)
-            .padding(horizontal = KkuSpacing.Smd, vertical = KkuSpacing.Xs),
-        style = KkuText.Caption.copy(fontWeight = FontWeight.Bold),
-        color = colors.onPrimary,
-    )
 }
 
 /**

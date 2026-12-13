@@ -11,10 +11,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -143,7 +143,12 @@ private fun ColumnScope.ResultContent(
             appointmentSchedule(appointment.startsAt, appointment.place),
             style = KkuText.BodySmall, color = KkuColors.MutedText, textAlign = TextAlign.Center,
         )
-        Spacer(Modifier.height(KkuSpacing.Xl))
+        Spacer(Modifier.height(KkuSpacing.Xs))
+        Text(
+            "참여자 ${result.participantCount}명의 꾸밈 기준을 반영했어요",
+            style = KkuText.BodySmall, color = KkuColors.MutedText, textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(KkuSpacing.Lg))
         if (level != null) {
             Text("오늘의 추천", Modifier.semantics { heading() }, style = KkuText.Label)
             Text("Lv. $level", style = KkuText.Recommendation)
@@ -165,11 +170,11 @@ private fun ColumnScope.ResultContent(
                 emptyTitle = "내 Lv $level 사진이 아직 없어요",
                 emptySubtitle = "마이페이지에서 등록하면 여기에 보여요",
                 image = image,
-                height = 300.dp,
+                height = 280.dp,
             )
             if (state.canRegisterPhoto) {
                 TextButton({ onRegisterPhoto(level) }) {
-                    Text("내 사진 등록하기", style = KkuText.Label, color = MaterialTheme.colorScheme.primary)
+                    Text("내 사진 등록하기", style = KkuText.CardTitle, color = KkuColors.Text)
                 }
             }
         } else {
@@ -188,11 +193,6 @@ private fun ColumnScope.ResultContent(
                 textAlign = TextAlign.Center,
             )
         }
-        Spacer(Modifier.height(KkuSpacing.Xl))
-        Text(
-            "참여자 ${result.participantCount}명의 꾸밈 기준을 반영했어요",
-            style = KkuText.BodySmall, color = KkuColors.MutedText, textAlign = TextAlign.Center,
-        )
     }
     BottomAction { KkuPrimaryButton("확인", onClose, Modifier.fillMaxWidth()) }
 }
@@ -222,8 +222,8 @@ private fun LevelComparison(label: String, level: Int, recommended: Boolean) {
                     else -> KkuColors.Text
                 }
                 Text(
-                    "$step", Modifier.background(fill, CircleShape).padding(horizontal = KkuSpacing.Md, vertical = KkuSpacing.Xs),
-                    style = KkuText.CardTitle, color = if (selected) KkuColors.OnPrimary else KkuColors.MutedText,
+                    "$step", Modifier.widthIn(min = KkuSpacing.Xxl).background(fill, CircleShape).padding(vertical = KkuSpacing.Xs),
+                    style = KkuText.CardTitle, textAlign = TextAlign.Center, color = if (selected) KkuColors.OnPrimary else KkuColors.MutedText,
                 )
             }
         }

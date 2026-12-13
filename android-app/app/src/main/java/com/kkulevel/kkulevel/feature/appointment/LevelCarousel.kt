@@ -61,7 +61,7 @@ internal fun LevelCarousel(state: LevelInputUiState, image: LevelImage, onLevelC
         val cardHeight = (maxWidth * 0.95f).coerceIn(250.dp, 420.dp)
         HorizontalPager(
             state = pager,
-            contentPadding = PaddingValues(horizontal = maxWidth * 0.15f),
+            contentPadding = PaddingValues(horizontal = maxOf(maxWidth * 0.15f, (maxWidth - 340.dp) / 2)),
             pageSpacing = KkuSpacing.Smd,
             userScrollEnabled = state.editable,
             modifier = Modifier.testTag("levelPager"),
@@ -77,6 +77,7 @@ internal fun LevelCarousel(state: LevelInputUiState, image: LevelImage, onLevelC
                 emptySubtitle = levelLabel(level),
                 image = image,
                 height = cardHeight,
+                showLabel = page == pager.currentPage,
                 loading = !checked || (photo == null && state.outfitPaths == null),
                 modifier = Modifier.graphicsLayer {
                     val distance = abs(pager.getOffsetDistanceInPages(page)).coerceAtMost(1f)

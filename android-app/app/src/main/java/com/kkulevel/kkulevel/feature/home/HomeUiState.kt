@@ -19,6 +19,7 @@ data class HomeUiState(
     val banner: HomeBanner? = null,
     /** 당겨서 새로고침하는 중 */
     val refreshing: Boolean = false,
+    /** 피드백을 남길 수 있는 약속만 있어요. 결과가 없는 참여자의 값은 null이에요. */
     val feedbackLevels: Map<Long, Int?> = emptyMap(),
 )
 

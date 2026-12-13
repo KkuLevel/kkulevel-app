@@ -3,6 +3,7 @@ package com.kkulevel.kkulevel.core.designsystem.image
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -116,9 +117,13 @@ fun KkuAuthenticatedPhoto(
                 onError = { onLoadError?.invoke() },
                 error = {
                     val failedPainter = painter
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        TextButton(onClick = { failedPainter.restart() }) {
-                            Text("사진 다시 불러오기", style = KkuText.Label, color = KkuColors.Text)
+                    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        if (maxWidth < 120.dp) {
+                            KkuPhotoPlaceholder()
+                        } else {
+                            TextButton(onClick = { failedPainter.restart() }) {
+                                Text("사진 다시 불러오기", style = KkuText.Label, color = KkuColors.Text)
+                            }
                         }
                     }
                 },

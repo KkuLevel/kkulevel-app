@@ -96,6 +96,24 @@ class ResultScreenTest {
     }
 
     @Test
+    fun sameLevelKeepsBothMarkersAndOriginalChoice() {
+        show(ResultUiState(appointment = appointment, result = AppointmentResult(3, 2), loading = false))
+
+        compose.onNodeWithContentDescription("내 선택 레벨 3").assertIsDisplayed()
+        compose.onNodeWithContentDescription("추천 레벨 3").assertIsDisplayed()
+        compose.onNodeWithText("처음 선택한 레벨 그대로 입어 보세요").assertIsDisplayed()
+        compose.onNodeWithText("참여자 2명의 꾸밈 기준을 반영했어요").assertIsDisplayed()
+    }
+
+    @Test
+    fun lowerRecommendationUsesTheServerLevel() {
+        show(ResultUiState(appointment = appointment, result = AppointmentResult(1, 3), loading = false))
+
+        compose.onNodeWithText("Lv. 1").assertIsDisplayed()
+        compose.onNodeWithText("처음 선택한 것보다 두 단계 더 편하게 입어 보세요").assertIsDisplayed()
+    }
+
+    @Test
     fun notSubmittedHasNoLevel() {
         show(ResultUiState(appointment = appointment, result = AppointmentResult(null, 2), loading = false))
 

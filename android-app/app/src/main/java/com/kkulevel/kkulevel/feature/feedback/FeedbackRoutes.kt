@@ -42,7 +42,7 @@ internal fun FeedbackRoute(id: Long, repository: FeedbackRepository, navigator: 
     val item = pending?.find { it.appointmentId == id }
     val loadError = error
     val state = when {
-        loading -> KkuFeedbackUiState.Loading
+        loading || (submitting && item == null) -> KkuFeedbackUiState.Loading
         loadError != null -> KkuFeedbackUiState.Error(loadError)
         item == null -> KkuFeedbackUiState.Unavailable
         else -> KkuFeedbackUiState.Ready(

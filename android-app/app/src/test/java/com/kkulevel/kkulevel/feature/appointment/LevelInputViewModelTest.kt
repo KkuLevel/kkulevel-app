@@ -23,7 +23,6 @@ import java.time.ZoneId
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -95,13 +94,12 @@ class LevelInputViewModelTest {
         viewModel.onLevelChange(3)
         assertNull(viewModel.uiState.value.outfitPath)
 
-        photos.finish(3, "/photos/7/image")
+        photos.finish("/photos/7/image")
         assertEquals("/photos/7/image", viewModel.uiState.value.photoPath)
         assertNull(viewModel.uiState.value.outfitPath)
 
         // 사진도 기준 착장도 없는 레벨은 빈 카드예요
         viewModel.onLevelChange(4)
-        photos.finish(4, null)
         assertNull(viewModel.uiState.value.photoPath)
         assertNull(viewModel.uiState.value.outfitPath)
     }
@@ -116,7 +114,7 @@ class LevelInputViewModelTest {
         viewModel.onLevelChange(4)
         viewModel.onLevelChange(5)
 
-        assertEquals(listOf(5, 4), photos.requests)
+        assertEquals(listOf<Int?>(null), photos.requests)
         assertEquals("/outfits/5.jpg", viewModel.uiState.value.outfitPath)
     }
 
@@ -279,22 +277,22 @@ private class Outfits(
 /** 부를 때까지 기다리는 사진 저장소. [failure]가 있으면 바로 실패해요. */
 private class GatedPhotos(private val failure: Exception? = null) : PhotoRepository {
     private val state = MutableStateFlow(emptyMap<Int, List<LevelPhoto>>())
-    private val gates = mutableMapOf<Int, CompletableDeferred<String?>>()
-    val requests = mutableListOf<Int>()
+    private val gate = CompletableDeferred<String>()
+    val requests = mutableListOf<Int?>()
 
     override val photosByLevel: StateFlow<Map<Int, List<LevelPhoto>>> = state
 
     override suspend fun refresh(level: Int?): List<LevelPhoto> {
-        requests += level!!
+        requests += level
         failure?.let { throw it }
-        val path = gates.getOrPut(level) { CompletableDeferred() }.await()
-        val photos = listOfNotNull(path?.let { LevelPhoto(7, level, 1, it, it, java.time.OffsetDateTime.now(Now)) })
-        state.update { it + (level to photos) }
-        return photos
+        val path = gate.await()
+        val photo = LevelPhoto(7, 3, 1, path, path, java.time.OffsetDateTime.now(Now))
+        state.value = (1..5).associateWith { if (it == 3) listOf(photo) else emptyList() }
+        return listOf(photo)
     }
 
-    fun finish(level: Int, path: String?) {
-        gates.getOrPut(level) { CompletableDeferred() }.complete(path)
+    fun finish(path: String) {
+        gate.complete(path)
     }
 
     override suspend fun clearAccountState() = Unit

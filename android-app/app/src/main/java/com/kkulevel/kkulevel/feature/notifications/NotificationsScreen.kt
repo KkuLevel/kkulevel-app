@@ -1,6 +1,5 @@
 package com.kkulevel.kkulevel.feature.notifications
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -8,20 +7,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
@@ -30,7 +22,6 @@ import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -41,11 +32,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
@@ -57,6 +45,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kkulevel.kkulevel.R
+import com.kkulevel.kkulevel.core.designsystem.KkuErrorState
+import com.kkulevel.kkulevel.core.designsystem.KkuLoadingState
+import com.kkulevel.kkulevel.core.designsystem.KkuMessageState
+import com.kkulevel.kkulevel.core.designsystem.KkuScreenHeader
 import com.kkulevel.kkulevel.feature.notifications.data.NotificationItem
 import java.time.Clock
 import java.time.OffsetDateTime
@@ -138,29 +130,22 @@ private fun NotificationsScaffold(
                 Snackbar(it, containerColor = Style.Text, contentColor = Style.Background)
             }
         },
-        topBar = { NotificationsNavBar(hasUnread = uiState.hasUnread, onBack = onBack, onMarkAllRead = onMarkAllRead) },
+        topBar = {
+            KkuScreenHeader(
+                stringResource(R.string.notifications_title),
+                onNavigate = onBack,
+                actionLabel = stringResource(R.string.notifications_mark_all_read),
+                onAction = onMarkAllRead.takeIf { uiState.hasUnread },
+            )
+        },
     ) { padding ->
         Box(modifier = Modifier.padding(padding).fillMaxSize()) {
             when {
-                uiState.items.isEmpty() && uiState.isLoading ->
-                    CircularProgressIndicator(Modifier.align(Alignment.Center), color = Style.Text)
-
+                uiState.items.isEmpty() && uiState.isLoading -> KkuLoadingState()
                 uiState.items.isEmpty() && uiState.hasError ->
-                    Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(stringResource(R.string.notifications_error), fontSize = Style.BodyTextSize, color = Style.Text)
-                        TextButton(onClick = onRetry) {
-                            Text(stringResource(R.string.notifications_retry), color = Style.Text)
-                        }
-                    }
-
+                    KkuErrorState(stringResource(R.string.notifications_error), onRetry, Modifier.align(Alignment.Center))
                 uiState.items.isEmpty() ->
-                    Text(
-                        text = stringResource(R.string.notifications_empty),
-                        fontSize = Style.BodyTextSize,
-                        color = Style.TextGray,
-                        modifier = Modifier.align(Alignment.Center),
-                    )
-
+                    KkuMessageState(stringResource(R.string.notifications_empty), Modifier.align(Alignment.Center))
                 else ->
                     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = Style.ListTopGap)) {
                         itemsIndexed(uiState.items, key = { _, item -> item.id }) { index, item ->
@@ -173,70 +158,6 @@ private fun NotificationsScaffold(
                     }
             }
         }
-    }
-}
-
-/** 52dp 상단 바. #194의 공통 상단 바가 오면 바꿔요 */
-@Composable
-private fun NotificationsNavBar(
-    hasUnread: Boolean,
-    onBack: () -> Unit,
-    onMarkAllRead: () -> Unit,
-) {
-    val backLabel = stringResource(R.string.notifications_back)
-    val title = stringResource(R.string.notifications_title)
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .background(Style.Background)
-                .windowInsetsPadding(WindowInsets.statusBars)
-                .height(Style.NavBarHeight)
-                .padding(horizontal = Style.NavBarPadding),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        // 화살표와 제목을 한 덩어리로 눌러요. 글자 위치는 와이어프레임대로 두고 누르는 높이는 48dp를 지켜요
-        Row(
-            modifier =
-                Modifier
-                    .height(Style.NavTouchSize)
-                    .clickable(role = Role.Button, onClick = onBack)
-                    .semantics(mergeDescendants = true) { contentDescription = "$backLabel, $title" },
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            BackArrow()
-            Spacer(Modifier.width(Style.NavBarGap))
-            Text(text = title, fontSize = Style.TitleSize, fontWeight = FontWeight.Bold, color = Style.Text)
-        }
-        Spacer(Modifier.weight(1f))
-        Box(
-            modifier =
-                Modifier
-                    .height(Style.NavTouchSize)
-                    .clickable(enabled = hasUnread, role = Role.Button, onClick = onMarkAllRead),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = stringResource(R.string.notifications_mark_all_read),
-                fontSize = Style.MarkAllReadSize,
-                fontWeight = FontWeight.Medium,
-                // 읽을 게 없으면 흐리게
-                color = if (hasUnread) Style.MarkAllRead else Style.TextGray,
-            )
-        }
-    }
-}
-
-/** 와이어프레임의 "←"(Noto Sans KR 22sp)와 같은 크기로 그려요. 기기 기본 서체의 화살표는 더 작아요 */
-@Composable
-private fun BackArrow() {
-    Canvas(Modifier.size(width = 22.dp, height = 14.dp)) {
-        val stroke = 1.6.dp.toPx()
-        val midY = size.height / 2
-        val head = 6.dp.toPx()
-        drawLine(Style.Text, Offset(0f, midY), Offset(size.width, midY), stroke, StrokeCap.Round)
-        drawLine(Style.Text, Offset(0f, midY), Offset(head, midY - head), stroke, StrokeCap.Round)
-        drawLine(Style.Text, Offset(0f, midY), Offset(head, midY + head), stroke, StrokeCap.Round)
     }
 }
 
@@ -305,7 +226,7 @@ private fun NotificationsScreenPreview() {
                     items =
                         listOf(
                             NotificationItem(1, "submitted", 7, "레벨 입력 1/3", "민지님이 '토요일 성수 브런치'에 초대했어요", now.minusMinutes(5)),
-                            NotificationItem(2, "result", 2, "결과가 나왔어요", "결과가 나왔어요: 오늘은 너 기준 4", now.minusHours(3), now),
+                            NotificationItem(2, "result", 2, "결과가 나왔어요", "'을지로 저녁' 결과가 나왔어요", now.minusHours(3), now),
                         ),
                 ),
             now = ZonedDateTime.now(),

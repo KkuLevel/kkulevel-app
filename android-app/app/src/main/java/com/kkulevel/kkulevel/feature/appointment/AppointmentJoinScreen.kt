@@ -172,8 +172,7 @@ private fun ColumnScope.CodeStep(
             .padding(horizontal = KkuSpacing.Screen, vertical = KkuSpacing.Xxl),
         verticalArrangement = Arrangement.spacedBy(KkuSpacing.Sm),
     ) {
-        Text("초대 코드를 입력해 주세요", Modifier.semantics { heading() }, style = KkuText.ScreenTitle)
-        Text("약속을 만든 사람에게 받은 6자리 코드예요", style = KkuText.Body, color = KkuColors.MutedText)
+        Text("초대 코드 입력", Modifier.semantics { heading() }, style = KkuText.ScreenTitle)
         KkuInput(
             label = "초대 코드",
             value = state.code,
@@ -241,19 +240,9 @@ private fun ColumnScope.PreviewStep(
                 ParticipantAvatars(preview.participantCount)
             }
         }
-        // 이미 참여했으면 참여 안내 대신 끝난 약속 안내만 보여 줘요
-        val caption = notice ?: when {
-            joined -> null
-            declined -> "마음이 바뀌었다면 지금 참여할 수 있어요.\n누가 몇 점을 골랐는지는 서로 보이지 않아요."
-            else -> "참여하면 이 약속에 맞는 꾸밈 레벨을 알려 드려요.\n누가 몇 점을 골랐는지는 서로 보이지 않아요."
-        }
-        if (caption != null) {
-            Text(
-                caption,
-                style = KkuText.Caption,
-                color = if (notice != null) MaterialTheme.colorScheme.error else KkuColors.MutedText,
-                textAlign = TextAlign.Center,
-            )
+        // 끝난 약속이면 그 안내만 보여 줘요
+        if (notice != null) {
+            Text(notice, style = KkuText.Caption, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
         }
     }
     Column(
@@ -264,7 +253,7 @@ private fun ColumnScope.PreviewStep(
             KkuPrimaryButton("약속 보기", { onOpenAppointment(preview.id) }, Modifier.fillMaxWidth(), enabled = !state.busy)
         } else {
             KkuPrimaryButton(
-                "참여하고 레벨 입력",
+                "참여하기",
                 onJoin,
                 Modifier.fillMaxWidth(),
                 enabled = preview.canJoin,

@@ -53,7 +53,8 @@ class HomeViewModel internal constructor(
     val uiState: StateFlow<HomeUiState> =
         combine(list, feedback.pending, pendingLoadedAt, refreshing) { list, pending, loadedAt, refreshing ->
             val banner = loadedAt?.let { now -> pending?.let { feedbackBanner(it, now) } }
-            HomeUiState(list, banner, refreshing)
+            val levels = if (loadedAt == null) emptyMap() else pending.orEmpty().associate { it.appointmentId to it.myLevel }
+            HomeUiState(list, banner, refreshing, levels)
         }.stateIn(viewModelScope, SharingStarted.Eagerly, HomeUiState())
 
     /** 홈이 보일 때마다 불러요. 이미 목록이 있으면 그대로 보여 주면서 바꿔요. */

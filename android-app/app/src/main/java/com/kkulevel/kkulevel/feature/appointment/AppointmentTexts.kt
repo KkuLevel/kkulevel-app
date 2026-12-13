@@ -51,15 +51,11 @@ internal fun appointmentTime(time: LocalTime): String {
     return "$period $hour:${time.minute.toString().padStart(2, '0')}"
 }
 
-/** 카드와 요약 줄의 "11.7 (토) 오후 1:00 · 성수". 장소가 없으면 일시만 써요. */
+/** 카드와 요약 줄의 "11.7 (토) 오후 1:00". 장소는 약속 상세에서 보여 줘요. */
 internal fun appointmentSchedule(
     startsAt: OffsetDateTime,
-    place: String?,
     zone: ZoneId = ZoneId.systemDefault(),
-): String {
-    val time = "${appointmentDate(startsAt, zone)} ${appointmentTime(startsAt, zone)}"
-    return if (place.isNullOrBlank()) time else "$time · $place"
-}
+): String = "${appointmentDate(startsAt, zone)} ${appointmentTime(startsAt, zone)}"
 
 /** 10의 [공유]로 보내는 초대 문구 (#101). 링크 공유는 확장 범위라 코드만 보내요 (N-2). */
 internal fun inviteShareText(appointment: AppointmentDetail, zone: ZoneId = ZoneId.systemDefault()): String =
@@ -77,19 +73,6 @@ internal fun closedNotice(status: AppointmentStatus): String? = when (status) {
     AppointmentStatus.RESULTED -> "결과가 나온 약속이에요"
     AppointmentStatus.CANCELLED -> "취소된 약속이에요"
     AppointmentStatus.DONE -> "끝난 약속이에요"
-}
-
-/**
- * 레벨 구간 설명 (05·06). 02가 서버에서 받는 `level_labels`(V9 시드)와 같은 문구예요.
- * 05·06은 이 문구를 서버에서 받지 않아서, 서버 문구가 바뀌면 여기도 같이 바꿔요.
- */
-internal fun levelLabel(level: Int): String = when (level) {
-    1 -> "집 앞 편의점"
-    2 -> "동네 카페"
-    3 -> "친구랑 저녁 약속"
-    4 -> "데이트·소개팅"
-    5 -> "꾸꾸꾸꾸꾸"
-    else -> throw IllegalArgumentException("level must be in 1..5: $level")
 }
 
 /**

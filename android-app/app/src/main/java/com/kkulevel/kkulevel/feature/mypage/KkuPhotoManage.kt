@@ -25,6 +25,7 @@ import com.kkulevel.kkulevel.core.designsystem.KkuSheetAction
 import com.kkulevel.kkulevel.core.designsystem.KkuColors
 import com.kkulevel.kkulevel.core.designsystem.KkuSpacing
 import com.kkulevel.kkulevel.core.designsystem.KkuText
+import com.kkulevel.kkulevel.core.designsystem.levelLabel
 
 @Composable
 fun KkuPhotoManage(
@@ -54,7 +55,7 @@ fun KkuPhotoManage(
                     images, photo.imageUrl, "레벨 ${photo.level} 사진",
                     Modifier.fillMaxWidth().aspectRatio(1.4f), ContentScale.Fit,
                 )
-                Text("Lv ${photo.level} · ${photo.slot}번째 칸", style = KkuText.Caption, color = KkuColors.MutedText)
+                Text("Lv ${photo.level}", style = KkuText.Caption, color = KkuColors.MutedText)
                 error?.let { Text(it, style = KkuText.Caption, color = KkuColors.Error) }
                 KkuSheetAction("사진 교체", { if (!busy) onReplace(photo) })
                 KkuSheetAction("레벨 바꾸기", { if (!busy) move = true })
@@ -72,9 +73,9 @@ fun KkuPhotoManage(
                 for (level in 1..5) {
                     val full = openSlot(photos, level) == null
                     val label = when {
-                        level == photo.level -> "Lv $level · 지금 레벨"
-                        full -> "Lv $level · 3장이 다 찼어요"
-                        else -> "Lv $level · ${levelLabels[level - 1]}"
+                        level == photo.level -> "Lv $level  지금 레벨"
+                        full -> "Lv $level  3장이 다 찼어요"
+                        else -> "Lv $level  ${levelLabel(level)}"
                     }
                     TextButton(
                         onClick = { move = false; onMove(photo.id, level) },

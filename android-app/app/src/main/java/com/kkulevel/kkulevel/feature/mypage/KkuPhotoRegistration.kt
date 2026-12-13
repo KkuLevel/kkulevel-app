@@ -46,6 +46,7 @@ import com.kkulevel.kkulevel.core.designsystem.KkuColors
 import com.kkulevel.kkulevel.core.designsystem.KkuRadius
 import com.kkulevel.kkulevel.core.designsystem.KkuSpacing
 import com.kkulevel.kkulevel.core.designsystem.KkuText
+import com.kkulevel.kkulevel.core.designsystem.levelLabel
 import java.io.File
 import java.io.IOException
 
@@ -141,7 +142,7 @@ fun KkuPhotoRegistration(
                 )
             }
             Text("레벨을 확인해 주세요", style = KkuText.Heading)
-            Text("Lv $level · ${levelLabels[level - 1]}", style = KkuText.CardTitle)
+            Text("Lv $level  ${levelLabel(level)}", style = KkuText.CardTitle)
             if (route.replaceId == 0L) {
                 KkuLevelSlider(level, {
                     if (level != it) replacement = null

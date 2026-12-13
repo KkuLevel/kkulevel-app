@@ -1,5 +1,6 @@
 package com.kkulevel.kkulevel.feature.appointment
 
+import com.kkulevel.kkulevel.core.designsystem.levelLabel
 import com.kkulevel.kkulevel.core.network.KkuApiException
 import com.kkulevel.kkulevel.data.model.AppointmentParticipant
 import com.kkulevel.kkulevel.data.model.AppointmentStatus
@@ -46,7 +47,7 @@ class AppointmentTextsTest {
 
         assertEquals("11.7 (토)", appointmentDate(startsAt, seoul))
         assertEquals("오후 1:00", appointmentTime(startsAt, seoul))
-        assertEquals("11.7 (토) 오후 1:00 · 성수", appointmentSchedule(startsAt, "성수", seoul))
+        assertEquals("11.7 (토) 오후 1:00", appointmentSchedule(startsAt, seoul))
     }
 
     @Test
@@ -54,14 +55,6 @@ class AppointmentTextsTest {
         assertEquals("오전 12:05", appointmentTime(OffsetDateTime.parse("2026-12-01T00:05+09:00"), seoul))
         assertEquals("오후 12:30", appointmentTime(OffsetDateTime.parse("2026-12-01T12:30+09:00"), seoul))
         assertEquals("오전 9:00", appointmentTime(OffsetDateTime.parse("2026-12-01T09:00+09:00"), seoul))
-    }
-
-    @Test
-    fun `장소가 없거나 비어 있으면 일시만 쓴다`() {
-        val startsAt = OffsetDateTime.parse("2026-12-14T11:30+09:00")
-
-        assertEquals("12.14 (월) 오전 11:30", appointmentSchedule(startsAt, null, seoul))
-        assertEquals("12.14 (월) 오전 11:30", appointmentSchedule(startsAt, " ", seoul))
     }
 
     @Test
@@ -73,9 +66,16 @@ class AppointmentTextsTest {
     }
 
     @Test
-    fun `레벨 구간 문구는 서버 시드와 같다`() {
+    fun `추천 안내는 같거나 최대 네 단계까지 양방향 차이를 설명한다`() {
+        assertEquals("처음 선택한 레벨 그대로 입어 보세요", recommendationGuide(3, 3))
+        assertEquals("처음 선택한 것보다 두 단계 더 꾸며 보세요", recommendationGuide(2, 4))
+        assertEquals("처음 선택한 것보다 네 단계 더 편하게 입어 보세요", recommendationGuide(5, 1))
+    }
+
+    @Test
+    fun `모든 화면의 레벨 설명은 꾸밈 정도를 나타낸다`() {
         assertEquals(
-            listOf("집 앞 편의점", "동네 카페", "친구랑 저녁 약속", "데이트·소개팅", "꾸꾸꾸꾸꾸"),
+            listOf("최대한 편하게", "가볍게 꾸미기", "적당히 신경 쓰기", "확실히 차려입기", "오늘은 제대로"),
             (1..5).map(::levelLabel),
         )
     }

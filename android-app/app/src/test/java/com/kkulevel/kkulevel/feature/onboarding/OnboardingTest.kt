@@ -50,12 +50,10 @@ class OnboardingTest {
     @Test
     fun `02-0에서 불러온 목록을 02가 다시 부르지 않고 순서대로 씀`() {
         val intro = IntroViewModel(store)
-        assertEquals(IntroUiState.Ready(3), intro.state.value)
+        assertEquals(IntroUiState.Ready(3, listOf("/o/1", "/o/2", "/o/3")), intro.state.value)
         val rate = RateViewModel(store)
         assertEquals(1, data.fetches)
         assertEquals(listOf(1L, 2L, 3L), rate.state.value.outfits.map { it.id })
-        assertEquals("서버 문구", rate.state.value.levelLabels[1])
-        assertEquals("꾸꾸꾸꾸꾸", rate.state.value.levelLabels[5])
     }
 
     @Test
@@ -65,7 +63,7 @@ class OnboardingTest {
         assertEquals(IntroUiState.Failed, intro.state.value)
         data.fetchFailure = null
         intro.retry()
-        assertEquals(IntroUiState.Ready(3), intro.state.value)
+        assertEquals(IntroUiState.Ready(3, listOf("/o/1", "/o/2", "/o/3")), intro.state.value)
     }
 
     @Test
@@ -114,6 +112,7 @@ class OnboardingTest {
         val invite = FakeInvite("ABC123")
         val done = DoneViewModel(store, invite)
         assertEquals("평균 1.5점 낮게", done.summary?.valueText)
+        assertEquals(RatedOutfit("/o/2", 3), done.ratedOutfits[1])
         assertEquals("ABC123", invite.code)
         assertEquals("ABC123", done.takeInviteCode())
         assertNull(invite.code)
@@ -123,12 +122,13 @@ class OnboardingTest {
     fun `계정이 바뀌면 요약을 지움`() {
         RateViewModel(store).rateAll()
         store.clear()
+        assertTrue(store.ratedOutfits.isEmpty())
         assertNull(DoneViewModel(store, FakeInvite()).summary)
     }
 
     @Test
     fun `요약 문구와 막대 위치`() {
-        assertEquals("평균과 비슷하게", ScaleSummary(0.2).valueText)
+        assertEquals("비슷하게", ScaleSummary(0.2).valueText)
         assertEquals("평균 2점 높게", ScaleSummary(2.0).valueText)
         assertEquals("평균 0.3점 낮게", ScaleSummary(-0.25).valueText)
         assertEquals(-1f, ScaleSummary(-9.0).position)

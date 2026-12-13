@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_title">설정</string>
-    <string name="settings_back">뒤로</string>
     <string name="settings_section_notifications">알림</string>
     <string name="settings_notification_submitted">레벨 입력</string>
     <string name="settings_notification_result">결과 나옴</string>
@@ -15,16 +14,13 @@
     <string name="settings_privacy">개인정보 처리방침</string>
     <string name="settings_version">버전</string>
     <string name="settings_load_failed">설정을 불러오지 못했어요</string>
-    <string name="settings_retry">다시 시도</string>
     <string name="settings_toggle_failed">알림 설정을 바꾸지 못했어요. 잠시 뒤에 다시 해 주세요</string>
     <!-- 12-A·12-B 계정 -->
     <string name="account_current_email">지금 이메일</string>
     <string name="account_new_email">새 이메일</string>
     <string name="account_new_email_placeholder">새 이메일 주소</string>
-    <string name="account_new_email_helper">로그인할 때 이 주소를 써요</string>
     <string name="account_email_taken">이미 가입된 이메일이에요</string>
     <string name="account_password_check">비밀번호 확인</string>
-    <string name="account_password_check_helper">본인 확인을 위해 지금 비밀번호를 입력해 주세요</string>
     <string name="account_current_password">지금 비밀번호</string>
     <string name="account_wrong_password">비밀번호가 맞지 않아요</string>
     <string name="account_new_password">새 비밀번호</string>
@@ -36,7 +32,6 @@
     <string name="account_confirm_password">새 비밀번호 확인</string>
     <string name="account_confirm_password_placeholder">새 비밀번호 다시 입력</string>
     <string name="account_password_mismatch">새 비밀번호가 서로 달라요</string>
-    <string name="account_password_note">바꾸면 이 기기를 뺀 다른 기기에서는 로그아웃돼요.</string>
     <string name="account_save">저장</string>
     <string name="account_email_load_failed">이메일을 불러오지 못했어요</string>
     <string name="account_email_changed">이메일을 바꿨어요</string>

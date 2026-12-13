@@ -86,13 +86,13 @@ class AppointmentDetailScreenTest {
     }
 
     @Test
-    fun creatorSeesEditCancelAndOnlyMyLevel() {
+    fun creatorSeesEditCancelAndStatuses() {
         show(AppointmentDetailUiState(appointment = mine, loading = false))
 
         compose.onNodeWithText("동아리 회식").assertIsDisplayed()
         compose.onNodeWithText("흑석역 근처").assertIsDisplayed()
         compose.onNodeWithText("3/4 입력 완료").assertIsDisplayed()
-        compose.onNodeWithContentDescription("나 (만든 사람) 완료 · Lv 5").assertIsDisplayed()
+        compose.onNodeWithContentDescription("나 (만든 사람) 완료").assertIsDisplayed()
         compose.onNodeWithContentDescription("지훈 완료").assertIsDisplayed()
         compose.onNodeWithContentDescription("서연 대기").assertIsDisplayed()
         compose.onNodeWithText("수정").performClick()

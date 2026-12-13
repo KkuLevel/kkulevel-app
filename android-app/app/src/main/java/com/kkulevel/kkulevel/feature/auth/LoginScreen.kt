@@ -1,7 +1,6 @@
 package com.kkulevel.kkulevel.feature.auth
 
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,7 +15,8 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -26,7 +26,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,12 +37,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kkulevel.kkulevel.R
-import com.kkulevel.kkulevel.feature.auth.ui.StandInPrimaryButton
-import com.kkulevel.kkulevel.feature.auth.ui.StandInTextField
+import com.kkulevel.kkulevel.core.designsystem.KkuColors
+import com.kkulevel.kkulevel.core.designsystem.KkuInput
+import com.kkulevel.kkulevel.core.designsystem.KkuPrimaryButton
+import com.kkulevel.kkulevel.core.designsystem.KkuSpacing
+import com.kkulevel.kkulevel.core.designsystem.KkuText
 
 /** 01-A 로그인. [signIn]은 제공자 SDK 호출이에요 (Activity context가 필요해요). */
 @Composable
@@ -54,7 +56,7 @@ fun LoginScreen(
     onNavigate: (AuthDestination) -> Unit,
     onSignup: () -> Unit,
 ) {
-    val state by viewModel.state.collectAsState()
+    val state by viewModel.state.collectAsStateWithLifecycle()
 
     LaunchedEffect(state.message) {
         state.message?.let {
@@ -79,45 +81,43 @@ fun LoginScreen(
             modifier = Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp),
+                .padding(horizontal = KkuSpacing.Screen),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(KkuSpacing.Xxl))
             Brand()
             Spacer(Modifier.height(36.dp))
-            StandInTextField(
+            KkuInput(
                 label = "이메일",
                 value = state.email,
                 onValueChange = viewModel::onEmailChange,
                 placeholder = "name@example.com",
-                error = state.emailError,
+                errorMessage = state.emailError,
                 enabled = !state.busy,
-                keyboardType = KeyboardType.Email,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
                 contentType = ContentType.EmailAddress + ContentType.Username,
             )
-            Spacer(Modifier.height(14.dp))
-            StandInTextField(
+            Spacer(Modifier.height(KkuSpacing.Lg))
+            KkuInput(
                 label = "비밀번호",
                 value = state.password,
                 onValueChange = viewModel::onPasswordChange,
                 placeholder = "비밀번호 입력",
                 enabled = !state.busy,
-                password = true,
-                imeAction = ImeAction.Done,
-                onDone = viewModel::loginWithEmail,
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { viewModel.loginWithEmail() }),
                 contentType = ContentType.Password,
             )
             Spacer(Modifier.height(24.dp))
-            StandInPrimaryButton(
-                text = "로그인",
+            KkuPrimaryButton(
+                label = "로그인",
+                modifier = Modifier.fillMaxWidth(),
                 onClick = viewModel::loginWithEmail,
                 enabled = state.canSubmitEmail,
                 loading = state.pending == LoginMethod.Email,
             )
-            TextButton(onClick = viewModel::onForgotPassword, enabled = !state.busy) {
-                Text("비밀번호를 잊으셨나요?", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(KkuSpacing.Xxl))
             OrDivider()
             Spacer(Modifier.height(18.dp))
             SocialProvider.entries.forEach { provider ->
@@ -168,21 +168,7 @@ private fun SocialLoginButton(
 @Composable
 private fun Brand() {
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        // TODO(design): 로고가 나오면 이미지로 바꿔요
-        Box(
-            modifier = Modifier
-                .size(64.dp)
-                .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(12.dp)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text("LOGO", style = MaterialTheme.typography.labelSmall)
-        }
-        Text("꾸레벨", fontSize = 26.sp, fontWeight = FontWeight.Bold)
-        Text(
-            "만나는 사람끼리 꾸밈 정도를 맞춰요",
-            textAlign = TextAlign.Center,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Text("꾸레벨", style = KkuText.Score, color = KkuColors.Text)
     }
 }
 

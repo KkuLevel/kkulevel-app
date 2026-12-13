@@ -19,6 +19,7 @@ data class HomeUiState(
     val banner: HomeBanner? = null,
     /** 당겨서 새로고침하는 중 */
     val refreshing: Boolean = false,
+    val feedbackLevels: Map<Long, Int?> = emptyMap(),
 )
 
 sealed interface HomeAppointments {
@@ -39,7 +40,7 @@ data class HomeCard(
     val schedule: String,
     val participantCount: Int,
     val status: KkuAppointmentStatus,
-    val footer: String,
+    val submittedCount: Int,
     val destination: KkuRoute,
 )
 
@@ -47,17 +48,16 @@ data class HomeBanner(val appointmentId: Long, val text: String)
 
 /** 카드 상태 3가지(Figma 03 메모): 결과가 나왔으면 06, 내가 아직 안 냈으면 05, 냈으면 05-B로 가요. */
 internal fun homeCard(item: AppointmentSummary, zone: ZoneId): HomeCard {
-    val progress = "${item.submittedCount}/${item.participantCount} 완료"
     val resulted = item.status == AppointmentStatus.RESULTED || item.status == AppointmentStatus.DONE
     val status = when {
         resulted -> KkuAppointmentStatus.Resulted
         !item.mySubmitted -> KkuAppointmentStatus.MyInputNeeded
         else -> KkuAppointmentStatus.WaitingForOthers
     }
-    val (footer, destination) = when (status) {
-        KkuAppointmentStatus.Resulted -> "결과가 나왔어요" to KkuRoute.Result(item.id)
-        KkuAppointmentStatus.MyInputNeeded -> "내 입력이 필요해요 · $progress" to KkuRoute.LevelInput(item.id)
-        KkuAppointmentStatus.WaitingForOthers -> "다른 사람 입력 기다리는 중 · $progress" to KkuRoute.LevelWaiting(item.id)
+    val destination = when (status) {
+        KkuAppointmentStatus.Resulted -> KkuRoute.Result(item.id)
+        KkuAppointmentStatus.MyInputNeeded -> KkuRoute.LevelInput(item.id)
+        KkuAppointmentStatus.WaitingForOthers -> KkuRoute.LevelWaiting(item.id)
     }
     return HomeCard(
         id = item.id,
@@ -65,7 +65,7 @@ internal fun homeCard(item: AppointmentSummary, zone: ZoneId): HomeCard {
         schedule = appointmentSchedule(item.startsAt, item.place, zone),
         participantCount = item.participantCount,
         status = status,
-        footer = footer,
+        submittedCount = item.submittedCount,
         destination = destination,
     )
 }

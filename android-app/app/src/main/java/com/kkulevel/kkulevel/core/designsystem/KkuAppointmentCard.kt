@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,20 +25,18 @@ import com.kkulevel.kkulevel.core.designsystem.KkuText
 import com.kkulevel.kkulevel.core.designsystem.KkuTheme
 
 enum class KkuAppointmentStatus(val label: String) {
-    Resulted("결과 나옴"),
+    Resulted("결과 보기"),
     MyInputNeeded("내 입력 필요"),
-    WaitingForOthers("상대 입력 대기"),
+    WaitingForOthers("입력 대기"),
 }
 
 @Composable
 fun KkuStatusBadge(status: KkuAppointmentStatus, modifier: Modifier = Modifier) {
-    val highlighted = status == KkuAppointmentStatus.Resulted
-    val colors = MaterialTheme.colorScheme
     Text(
         text = status.label,
-        modifier = modifier.background(if (highlighted) colors.primary else KkuColors.MutedSurface, RoundedCornerShape(KkuRadius.Badge))
+        modifier = modifier.background(KkuColors.MutedSurface, RoundedCornerShape(KkuRadius.Badge))
             .padding(horizontal = KkuSpacing.Smd, vertical = KkuSpacing.Xs),
-        color = if (highlighted) colors.onPrimary else KkuColors.SecondaryText,
+        color = KkuColors.SecondaryText,
         style = KkuText.Caption,
     )
 }
@@ -50,7 +49,9 @@ fun KkuAppointmentCard(
     status: KkuAppointmentStatus,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    footer: String? = null,
+    submittedCount: Int,
+    recommendation: Int? = null,
+    onFeedback: (() -> Unit)? = null,
 ) {
     Card(
         onClick = onClick,
@@ -66,11 +67,26 @@ fun KkuAppointmentCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(title, style = KkuText.CardTitle, modifier = Modifier.weight(1f))
-                KkuStatusBadge(status)
+                if (status != KkuAppointmentStatus.MyInputNeeded) KkuStatusBadge(status)
             }
             Text(schedule, style = KkuText.BodySmall, color = KkuColors.MutedText)
-            Text("참여자 ${participantCount}명", style = KkuText.BodySmall, color = KkuColors.SecondaryText)
-            footer?.let { Text(it, style = KkuText.Label) }
+            if (status == KkuAppointmentStatus.Resulted) {
+                if (recommendation != null) {
+                    Text("내 추천   Lv. $recommendation  ·  ${levelLabel(recommendation)}", style = KkuText.CardTitle)
+                }
+                if (onFeedback != null) KkuSecondaryButton("피드백 남기기", onFeedback, Modifier.fillMaxWidth())
+            } else {
+                Text("$submittedCount/${participantCount}명 입력 완료", style = KkuText.Label)
+                if (status == KkuAppointmentStatus.MyInputNeeded) {
+                    KkuPrimaryButton("레벨 선택하기", onClick, Modifier.fillMaxWidth())
+                } else {
+                    LinearProgressIndicator(
+                        progress = { submittedCount.toFloat() / participantCount.coerceAtLeast(1) },
+                        modifier = Modifier.fillMaxWidth(),
+                        color = KkuColors.Text, trackColor = KkuColors.Divider,
+                    )
+                }
+            }
         }
     }
 }
@@ -81,7 +97,7 @@ private fun KkuAppointmentCardPreview() {
     KkuTheme {
         Column(Modifier.padding(KkuSpacing.Screen), verticalArrangement = Arrangement.spacedBy(KkuSpacing.Md)) {
             for (status in KkuAppointmentStatus.entries) {
-                KkuAppointmentCard("토요일 성수 브런치", "11.7 (토) 오후 1:00 · 성수", 3, status, {})
+                KkuAppointmentCard("토요일 성수 브런치", "11.7 (토) 오후 1:00 · 성수", 3, status, {}, submittedCount = 1)
             }
         }
     }

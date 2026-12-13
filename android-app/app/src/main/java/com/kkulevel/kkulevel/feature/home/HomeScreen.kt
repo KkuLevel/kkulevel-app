@@ -127,7 +127,7 @@ internal fun HomeScreen(
                                 val sections = listOf("다가오는 약속" to appointments.upcoming, "지난 약속" to appointments.past)
                                     .filter { it.second.isNotEmpty() }
                                 sections.forEachIndexed { index, (title, cards) ->
-                                    section(title, cards, state.banner.takeIf { index == 0 }, first = index == 0, onOpen)
+                                    section(title, cards, state.banner.takeIf { index == 0 }, first = index == 0, state.feedbackLevels, onOpen)
                                 }
                             }
                         }
@@ -174,6 +174,7 @@ private fun LazyListScope.section(
     cards: List<HomeCard>,
     banner: HomeBanner?,
     first: Boolean,
+    feedbackLevels: Map<Long, Int?>,
     onOpen: (KkuRoute) -> Unit,
 ) {
     item(key = title) {
@@ -190,7 +191,9 @@ private fun LazyListScope.section(
             participantCount = card.participantCount,
             status = card.status,
             onClick = { onOpen(card.destination) },
-            footer = card.footer,
+            submittedCount = card.submittedCount,
+            recommendation = feedbackLevels[card.id],
+            onFeedback = if (card.id in feedbackLevels) ({ onOpen(KkuRoute.Feedback(card.id)) }) else null,
         )
     }
 }
@@ -238,7 +241,7 @@ private fun HomeEmpty(banner: HomeBanner?, onOpen: (KkuRoute) -> Unit) {
             Text("아직 약속이 없어요", style = KkuText.Section)
             Spacer(Modifier.height(KkuSpacing.Md))
             Text(
-                "약속을 만들거나 받은 초대 코드로 들어가 보세요",
+                "함께 입을 옷이 고민되나요? 약속을 만들거나 초대 코드로 참여해 내게 맞는 레벨을 받아 보세요.",
                 style = KkuText.Body,
                 color = KkuColors.MutedText,
                 textAlign = TextAlign.Center,
@@ -254,15 +257,15 @@ private fun HomeEmpty(banner: HomeBanner?, onOpen: (KkuRoute) -> Unit) {
 private val PreviewCards = listOf(
     HomeCard(
         1, "토요일 성수 브런치", "11.7 (토) 오후 1:00 · 성수", 3,
-        KkuAppointmentStatus.Resulted, "결과가 나왔어요", KkuRoute.Result(1),
+        KkuAppointmentStatus.Resulted, 3, KkuRoute.Result(1),
     ),
     HomeCard(
         2, "동아리 회식", "11.12 (목) 오후 7:00 · 흑석", 5,
-        KkuAppointmentStatus.MyInputNeeded, "내 입력이 필요해요 · 2/5 완료", KkuRoute.LevelInput(2),
+        KkuAppointmentStatus.MyInputNeeded, 2, KkuRoute.LevelInput(2),
     ),
     HomeCard(
         3, "지훈이랑 영화", "11.15 (일) 오후 3:00 · 용산", 2,
-        KkuAppointmentStatus.WaitingForOthers, "다른 사람 입력 기다리는 중 · 1/2 완료", KkuRoute.LevelWaiting(3),
+        KkuAppointmentStatus.WaitingForOthers, 1, KkuRoute.LevelWaiting(3),
     ),
 )
 

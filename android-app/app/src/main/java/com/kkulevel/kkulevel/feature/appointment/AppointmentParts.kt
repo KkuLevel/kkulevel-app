@@ -106,8 +106,8 @@ internal fun LevelPhotoCard(
 internal fun ParticipantProgress(
     title: String,
     participants: List<AppointmentParticipant>,
-    footnote: String,
     modifier: Modifier = Modifier,
+    footnote: String? = null,
     meLabel: String = "대기",
     showBar: Boolean = false,
 ) {
@@ -148,7 +148,7 @@ internal fun ParticipantProgress(
                     PersonChip(names[index], participant.submitted, pending)
                 }
             }
-            Text(footnote, style = KkuText.Caption, color = KkuColors.MutedText)
+            if (footnote != null) Text(footnote, style = KkuText.Caption, color = KkuColors.MutedText)
         }
     }
 }

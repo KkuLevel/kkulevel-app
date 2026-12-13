@@ -63,7 +63,7 @@ internal fun homeCard(item: AppointmentSummary, zone: ZoneId): HomeCard {
     return HomeCard(
         id = item.id,
         title = item.title,
-        schedule = appointmentSchedule(item.startsAt, item.place, zone),
+        schedule = appointmentSchedule(item.startsAt, zone),
         participantCount = item.participantCount,
         status = status,
         submittedCount = item.submittedCount,

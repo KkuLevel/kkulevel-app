@@ -100,7 +100,7 @@ fun KkuMyPage(
                 state.photos == null -> KkuLoadingState()
                 else -> for (level in 1..5) {
                     Column(verticalArrangement = Arrangement.spacedBy(KkuSpacing.Sm)) {
-                        Text("Lv $level · ${levelLabel(level)}", style = KkuText.Label)
+                        Text("Lv $level  ${levelLabel(level)}", style = KkuText.Label)
                         Row(horizontalArrangement = Arrangement.spacedBy(KkuSpacing.Sm)) {
                             for (slot in 1..3) {
                                 val photo = state.photos.find { it.level == level && it.slot == slot }

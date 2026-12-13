@@ -19,6 +19,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -60,7 +62,7 @@ fun SignupScreen(
             .fillMaxSize()
             .safeDrawingPadding(),
     ) {
-        KkuScreenHeader("회원가입", onNavigate = if (state.saving) null else onBack)
+        KkuScreenHeader("", onNavigate = if (state.saving) null else onBack)
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -68,8 +70,7 @@ fun SignupScreen(
                 .padding(horizontal = KkuSpacing.Screen),
         ) {
             Spacer(Modifier.height(12.dp))
-            Text("계정을 만들어 주세요", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            Text("가입 후 기준 착장 평가(약 1분)가 이어져요", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("회원가입", Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(28.dp))
             KkuInput(
                 label = "이메일",
@@ -112,7 +113,7 @@ fun SignupScreen(
                 value = state.nickname,
                 onValueChange = viewModel::onNicknameChange,
                 placeholder = "예: 꾸밈초보",
-                helper = "약속에 초대된 친구에게 보이는 이름이에요 (2~10자)",
+                helper = "2~10자",
                 errorMessage = state.nicknameError,
                 enabled = !state.saving,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
@@ -124,7 +125,7 @@ fun SignupScreen(
             Spacer(Modifier.height(32.dp))
         }
         KkuPrimaryButton(
-            label = "가입하고 기준 착장 평가 시작",
+            label = "가입하기",
             onClick = viewModel::submit,
             enabled = state.canSubmit,
             loading = state.saving,

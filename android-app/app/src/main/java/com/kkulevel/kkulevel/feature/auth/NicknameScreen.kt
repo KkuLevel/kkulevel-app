@@ -77,15 +77,14 @@ fun NicknameScreen(
                 }
                 Spacer(Modifier.height(12.dp))
             }
-            Text("닉네임만 정하면 끝나요", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            Text("약속에 초대된 친구에게 이 이름으로 보여요", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("닉네임 정하기", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(28.dp))
             KkuInput(
                 label = "닉네임",
                 value = state.nickname,
                 onValueChange = viewModel::onNicknameChange,
                 placeholder = "예: 꾸밈초보",
-                helper = "2~10자, 나중에 마이페이지에서 바꿀 수 있어요",
+                helper = "2~10자",
                 errorMessage = state.nicknameError,
                 enabled = !state.saving,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),

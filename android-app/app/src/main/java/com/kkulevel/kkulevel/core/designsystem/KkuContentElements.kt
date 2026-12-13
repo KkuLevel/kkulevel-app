@@ -90,7 +90,7 @@ fun KkuScore(
     } else {
         Row(modifier, horizontalArrangement = Arrangement.spacedBy(KkuSpacing.Sm), verticalAlignment = Alignment.CenterVertically) {
             KkuScoreValue(level, vertical = false)
-            if (description != null) Text("· $description", style = KkuText.Label, color = KkuColors.MutedText)
+            if (description != null) Text(description, style = KkuText.Label, color = KkuColors.MutedText)
         }
     }
 }
@@ -129,7 +129,7 @@ private fun KkuContentElementsPreview() {
             Modifier.padding(KkuSpacing.Screen),
             verticalArrangement = Arrangement.spacedBy(KkuSpacing.Md),
         ) {
-            KkuAppointmentSummary("토요일 성수 브런치", "나는 Lv 4로 감")
+            KkuAppointmentSummary("토요일 성수 브런치", "나는 Lv 4")
             KkuInfoPill("참여자 3명")
             KkuInfoRow("장소", "성수역 3번 출구")
             KkuScore(3, levelLabel(3), KkuScoreOrientation.Horizontal)

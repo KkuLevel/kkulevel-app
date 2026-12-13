@@ -241,15 +241,15 @@ private fun HomeEmpty(banner: HomeBanner?, onOpen: (KkuRoute) -> Unit) {
 
 private val PreviewCards = listOf(
     HomeCard(
-        1, "토요일 성수 브런치", "11.7 (토) 오후 1:00 · 성수", 3,
+        1, "토요일 성수 브런치", "11.7 (토) 오후 1:00", 3,
         KkuAppointmentStatus.Resulted, 3, KkuRoute.Result(1),
     ),
     HomeCard(
-        2, "동아리 회식", "11.12 (목) 오후 7:00 · 흑석", 5,
+        2, "동아리 회식", "11.12 (목) 오후 7:00", 5,
         KkuAppointmentStatus.MyInputNeeded, 2, KkuRoute.LevelInput(2),
     ),
     HomeCard(
-        3, "지훈이랑 영화", "11.15 (일) 오후 3:00 · 용산", 2,
+        3, "지훈이랑 영화", "11.15 (일) 오후 3:00", 2,
         KkuAppointmentStatus.WaitingForOthers, 1, KkuRoute.LevelWaiting(3),
     ),
 )

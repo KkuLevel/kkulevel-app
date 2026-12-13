@@ -87,7 +87,7 @@ class LevelInputScreenTest {
         compose.runOnIdle { assertEquals(null, picked) }
         pager.performTouchInput { swipeLeft(startX = width * 0.75f, endX = width * 0.25f) }
         compose.runOnIdle { assertEquals(4, picked) }
-        compose.onNodeWithText("Lv. 4  ·  확실히 차려입기").assertIsDisplayed()
+        compose.onNodeWithText("Lv. 4  확실히 차려입기").assertIsDisplayed()
         slider.assertRangeInfoEquals(ProgressBarRangeInfo(4f, 1f..5f, 3))
         for (level in listOf(5, 2, 4, 1, 3)) {
             slider.performSemanticsAction(SemanticsActions.SetProgress) { it(level.toFloat()) }

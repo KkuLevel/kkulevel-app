@@ -123,7 +123,7 @@ private fun ColumnScope.LevelWaitingContent(
                 .padding(horizontal = KkuSpacing.Screen, vertical = KkuSpacing.Md),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            KkuAppointmentSummary(appointment.title, appointmentSchedule(appointment.startsAt, appointment.place))
+            KkuAppointmentSummary(appointment.title, appointmentSchedule(appointment.startsAt))
             Spacer(Modifier.height(40.dp))
             KkuDoneIcon(large = true)
             Spacer(Modifier.height(KkuSpacing.Xl))

@@ -226,7 +226,7 @@ private fun NotificationsScreenPreview() {
                     items =
                         listOf(
                             NotificationItem(1, "submitted", 7, "레벨 입력 1/3", "민지님이 '토요일 성수 브런치'에 초대했어요", now.minusMinutes(5)),
-                            NotificationItem(2, "result", 2, "결과가 나왔어요", "결과가 나왔어요: 오늘은 너 기준 4", now.minusHours(3), now),
+                            NotificationItem(2, "result", 2, "결과가 나왔어요", "'을지로 저녁' 결과가 나왔어요", now.minusHours(3), now),
                         ),
                 ),
             now = ZonedDateTime.now(),

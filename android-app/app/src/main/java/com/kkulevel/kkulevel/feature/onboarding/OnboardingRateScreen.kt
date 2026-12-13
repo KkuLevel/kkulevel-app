@@ -123,10 +123,10 @@ fun OnboardingRateScreen(
                         KkuAuthenticatedPhoto(images, item.imageUrl, "기준 착장 ${item.displayOrder}", Modifier.fillMaxSize(), ContentScale.Fit)
                     }
                     if (outfit.tags.isNotEmpty()) {
-                        Text(outfit.tags.joinToString("  ·  "), style = KkuText.BodySmall, color = KkuColors.SecondaryText)
+                        Text(outfit.tags.joinToString(", "), style = KkuText.BodySmall, color = KkuColors.SecondaryText)
                     }
                     Text(
-                        state.score?.let { "Lv. $it  ·  ${levelLabel(it)}" } ?: "레벨을 골라 주세요",
+                        state.score?.let { "Lv. $it  ${levelLabel(it)}" } ?: "레벨을 골라 주세요",
                         style = KkuText.CardTitle,
                     )
                     Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(KkuSpacing.Xs)) {

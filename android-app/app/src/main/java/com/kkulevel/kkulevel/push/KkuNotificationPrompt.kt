@@ -132,7 +132,7 @@ private fun KkuNotificationPromptContent(busy: Boolean, onEnable: () -> Unit, on
         ) {
             Icon(painterResource(R.drawable.symbol_notifications_24), contentDescription = null)
         }
-        Text("결과를 놓치지 않게\n알림을 켜 주세요", style = KkuText.Heading, textAlign = TextAlign.Center)
+        Text("결과 나오면 알려 드릴게요", style = KkuText.Heading, textAlign = TextAlign.Center)
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(KkuSpacing.Sm)) {
             for (reason in listOf("약속에서 참여자가 레벨을 입력했을 때", "모두 입력해서 결과가 나왔을 때", "약속 다음 날 피드백 요청")) {
                 Row(horizontalArrangement = Arrangement.spacedBy(KkuSpacing.Sm), verticalAlignment = Alignment.CenterVertically) {

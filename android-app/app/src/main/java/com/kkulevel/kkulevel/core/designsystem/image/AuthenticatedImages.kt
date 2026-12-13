@@ -144,7 +144,7 @@ fun KkuOutfitImage(
     Box(modifier.aspectRatio(1f).clip(RoundedCornerShape(KkuRadius.Card))) {
         KkuAuthenticatedPhoto(images, path, contentDescription, Modifier.matchParentSize())
         if (level != null || referenceOutfit) {
-            val label = listOfNotNull(level?.let { "Lv $it" }, "기준 착장".takeIf { referenceOutfit }).joinToString(" · ")
+            val label = listOfNotNull(level?.let { "Lv $it" }, "기준 착장".takeIf { referenceOutfit }).joinToString("  ")
             KkuInfoPill(label, Modifier.align(Alignment.TopStart).padding(KkuSpacing.Md))
         }
     }

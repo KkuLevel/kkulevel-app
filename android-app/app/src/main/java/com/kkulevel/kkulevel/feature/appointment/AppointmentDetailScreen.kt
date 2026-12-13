@@ -278,7 +278,6 @@ private fun ColumnScope.DetailContent(
                 ParticipantRow(
                     name = if (participant.isMe && participant.isCreator) "나 (만든 사람)" else names[index],
                     submitted = participant.submitted,
-                    myLevel = if (participant.isMe) appointment.myLevel else null,
                 )
                 if (index < appointment.participants.lastIndex) HorizontalDivider(color = KkuColors.Divider)
             }
@@ -326,11 +325,6 @@ private fun InviteCodeCard(code: String, onCopy: () -> Unit, onShare: () -> Unit
         Column(Modifier.padding(KkuSpacing.Xl), verticalArrangement = Arrangement.spacedBy(KkuSpacing.Xs)) {
             Text("초대 코드", style = KkuText.Label, color = KkuColors.SecondaryText)
             Text(code, style = KkuText.Heading.copy(letterSpacing = 2.sp))
-            Text(
-                "코드를 보내면 홈 > + > 초대 코드로 입장에서 들어올 수 있어요",
-                style = KkuText.Caption,
-                color = KkuColors.MutedText,
-            )
             Spacer(Modifier.height(KkuSpacing.Sm))
             Row(horizontalArrangement = Arrangement.spacedBy(KkuSpacing.Md)) {
                 KkuSecondaryButton("복사", onCopy, Modifier.weight(1f))
@@ -340,14 +334,10 @@ private fun InviteCodeCard(code: String, onCopy: () -> Unit, onShare: () -> Unit
     }
 }
 
-/** "나 (만든 사람)    [완료 · Lv 5]" / "민지    [대기]". 다른 사람의 레벨은 서버도 보내지 않아요 (A-8). */
+/** "나 (만든 사람)    [완료]" / "민지    [대기]" */
 @Composable
-private fun ParticipantRow(name: String, submitted: Boolean, myLevel: Int?) {
-    val status = when {
-        !submitted -> "대기"
-        myLevel != null -> "완료 · Lv $myLevel"
-        else -> "완료"
-    }
+private fun ParticipantRow(name: String, submitted: Boolean) {
+    val status = if (submitted) "완료" else "대기"
     Row(
         Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(vertical = KkuSpacing.Sm)
             .clearAndSetSemantics { contentDescription = "$name $status" },

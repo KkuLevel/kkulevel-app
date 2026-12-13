@@ -126,7 +126,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.LevelInputContent(
         Modifier.weight(1f).verticalScroll(rememberScrollState())
             .padding(horizontal = KkuSpacing.Screen, vertical = KkuSpacing.Md),
     ) {
-        KkuAppointmentSummary(appointment.title, appointmentSchedule(appointment.startsAt, appointment.place))
+        KkuAppointmentSummary(appointment.title, appointmentSchedule(appointment.startsAt))
         Spacer(Modifier.height(KkuSpacing.Lg))
         Text("얼마나 꾸미고 싶으세요?", Modifier.semantics { heading() }, style = KkuText.Heading)
         Spacer(Modifier.height(KkuSpacing.Md))
@@ -135,7 +135,6 @@ private fun androidx.compose.foundation.layout.ColumnScope.LevelInputContent(
         ParticipantProgress(
             title = "참여자 입력 현황",
             participants = appointment.participants,
-            footnote = "누가 몇 점을 골랐는지는 공개되지 않아요",
             meLabel = "입력 중",
         )
     }

@@ -29,7 +29,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.kkulevel.kkulevel.R
@@ -46,7 +45,6 @@ import com.kkulevel.kkulevel.core.designsystem.KkuScreenHeader
 import com.kkulevel.kkulevel.core.designsystem.KkuSpacing
 import com.kkulevel.kkulevel.core.designsystem.KkuText
 import com.kkulevel.kkulevel.core.designsystem.KkuTheme
-import com.kkulevel.kkulevel.core.designsystem.levelLabel
 import com.kkulevel.kkulevel.data.model.FeedbackAnswer
 
 enum class KkuFeedbackAnswer(val answer: FeedbackAnswer, val title: String, val symbol: String) {
@@ -105,7 +103,7 @@ fun KkuFeedbackScreen(
                         Text(state.dateLabel, style = KkuText.BodySmall, color = KkuColors.MutedText)
                         Text(state.title, style = KkuText.Section)
                         state.myLevel?.let {
-                            Text("당시 내 추천   Lv. $it  ·  ${levelLabel(it)}", style = KkuText.Body)
+                            Text("당시 내 추천   Lv. $it", style = KkuText.Body)
                         }
                     }
                     Text("다른 분들은 나보다\n얼마나 꾸미고 왔나요?", style = KkuText.ScreenTitle)
@@ -114,11 +112,6 @@ fun KkuFeedbackScreen(
                             KkuFeedbackOption(option, answer == option, !state.submitting) { answer = option }
                         }
                     }
-                    Text(
-                        "다음 추천에 반영할게요. 다른 사람에게는 공개되지 않아요.",
-                        Modifier.fillMaxWidth(), style = KkuText.BodySmall, textAlign = TextAlign.Center,
-                        color = KkuColors.MutedText,
-                    )
                     state.submissionError?.let {
                         Text(it, style = KkuText.Caption, color = MaterialTheme.colorScheme.error)
                     }

@@ -40,10 +40,9 @@ data class LevelWaitingUiState(
             else -> "제출했어요"
         }
 
-    /** 입력을 받지 않는 약속이면 그 안내를, 받는 중이면 결과가 나오는 때를 알려 줘요. */
-    val footnote: String
+    /** 입력을 받지 않는 약속이면 그 안내를 보여 줘요. 받는 중이면 없어요. */
+    val footnote: String?
         get() = appointment?.let { closedNotice(it.status) }
-            ?: "참여한 사람이 모두 입력하면 결과가 나와요. 누가 몇 점을 골랐는지는 공개되지 않아요"
 
     val editLabel: String
         get() = if (appointment?.myLevel == null) "레벨 입력하기" else "레벨 수정하기"

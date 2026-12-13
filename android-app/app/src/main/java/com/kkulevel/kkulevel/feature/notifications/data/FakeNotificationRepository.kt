@@ -96,7 +96,7 @@ class FakeNotificationRepository(
             ),
             NotificationItem(
                 id = 2, type = "result", appointmentId = 2, title = "결과가 나왔어요",
-                body = "결과가 나왔어요: 오늘은 너 기준 4",
+                body = "'을지로 저녁' 결과가 나왔어요",
                 createdAt = now.minusHours(1),
             ),
             NotificationItem(

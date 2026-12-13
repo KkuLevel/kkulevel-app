@@ -67,11 +67,7 @@ fun OnboardingDoneScreen(
             verticalArrangement = Arrangement.spacedBy(KkuSpacing.Xl),
         ) {
             Column(Modifier.padding(horizontal = KkuSpacing.Screen), verticalArrangement = Arrangement.spacedBy(KkuSpacing.Sm)) {
-                Text("내 꾸밈 기준이 완성됐어요", style = KkuText.ScreenTitle)
-                Text(
-                    "같은 착장도 사람마다 다르게 느껴져요. 이 차이를 반영해 내게 맞는 레벨을 추천해요.",
-                    style = KkuText.Body, color = KkuColors.SecondaryText,
-                )
+                Text("내 꾸밈 기준", style = KkuText.ScreenTitle)
                 viewModel.summary?.let {
                     Spacer(Modifier.height(KkuSpacing.Sm))
                     ScaleSummaryCard(it)
@@ -138,7 +134,6 @@ private fun ScaleSummaryCard(summary: ScaleSummary) {
                     Text(label, style = KkuText.Caption, color = KkuColors.MutedText)
                 }
             }
-            Text(summary.explanation, style = KkuText.BodySmall, color = KkuColors.SecondaryText)
         }
     }
 }

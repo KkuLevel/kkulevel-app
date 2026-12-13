@@ -43,7 +43,7 @@ class ResultScreenTest {
         KkuTheme {
             ResultScreen(
                 state,
-                image = { _, description, modifier -> Box(modifier.semantics { contentDescription = description }) },
+                image = { _, description, modifier, _ -> Box(modifier.semantics { contentDescription = description }) },
                 onRegisterPhoto = { events += "register:$it" },
                 onOpenLevel = { events += "level:$it" },
                 onHome = { events += "home" },

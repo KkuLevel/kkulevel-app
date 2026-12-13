@@ -199,14 +199,14 @@ fun KkuLevelSlider(
     val color = MaterialTheme.colorScheme
     val trackColor = KkuColors.Divider
     Slider(
-        value = (level ?: 1).toFloat(),
+        value = (level ?: 3).toFloat(),
         onValueChange = {
             movedDuringGesture = true
             onLevelChange(it.roundToInt())
         },
         onValueChangeFinished = {
-            // The initial thumb sits at 1, so tapping that tick may not change the native value.
-            if (level == null && !movedDuringGesture) onLevelChange(1)
+            // 미선택 상태에서 가운데 눈금을 눌러도 선택할 수 있게 해요.
+            if (level == null && !movedDuringGesture) onLevelChange(3)
             movedDuringGesture = false
         },
         modifier = modifier.semantics { stateDescription = level?.let { "레벨 $it" } ?: "레벨 미선택" },
@@ -217,7 +217,7 @@ fun KkuLevelSlider(
             Box(
                 Modifier.size(KkuSize.Slider)
                     .background(color.surface, CircleShape)
-                    .border(1.dp, if (level != null && enabled) KkuColors.Text else trackColor, CircleShape),
+                    .border(1.dp, if (level != null && enabled) color.primary else KkuColors.Hint, CircleShape),
             )
         },
         track = { state ->

@@ -78,15 +78,14 @@ class LevelInputViewModel @Inject constructor(
     private var appointmentId: Long? = null
     private var loadJob: Job? = null
 
-    /** 사진을 받지 못한 레벨. 사진 대신 보여 주는 것이라 다시 시도하지 않고 사진이 없는 것으로 봐요. */
-    private val failedPhotoLevels = MutableStateFlow(emptySet<Int>())
-    private val requestedPhotoLevels = mutableSetOf<Int>()
+    private val photoLoadFailed = MutableStateFlow(false)
 
     init {
         // 08에서 사진을 올리거나 지우면 저장소가 바뀐 레벨을 다시 불러와 여기에도 바로 반영돼요
         viewModelScope.launch {
-            combine(photos.photosByLevel, failedPhotoLevels) { byLevel, failed ->
-                failed.associateWith { null as String? } + byLevel.mapValues { (_, list) -> list.firstOrNull()?.imageUrl }
+            combine(photos.photosByLevel, photoLoadFailed) { byLevel, failed ->
+                val paths = byLevel.mapValues { (_, list) -> list.firstOrNull()?.imageUrl }
+                if (failed) (1..5).associateWith { paths[it] } else paths
             }.collect { paths -> state.update { it.copy(photoPaths = paths) } }
         }
     }
@@ -96,6 +95,12 @@ class LevelInputViewModel @Inject constructor(
         if (appointmentId == null) {
             appointmentId = id
             loadOutfits()
+            // 옆 카드까지 한 번에 준비해요. 사진 파일은 보이는 카드만 요청해요.
+            if (!(1..5).all { it in photos.photosByLevel.value }) {
+                viewModelScope.launch {
+                    screenRequest({ photos.refresh() }) { photoLoadFailed.value = true }
+                }
+            }
         }
         if (loadJob?.isActive == true) return
         state.update { it.copy(loading = it.appointment == null, loadError = null) }
@@ -103,7 +108,6 @@ class LevelInputViewModel @Inject constructor(
             screenRequest({
                 val appointment = appointments.getAppointment(id)
                 state.update { it.copy(appointment = appointment, loading = false) }
-                state.value.level?.let(::requestPhoto)
             }) { failure ->
                 state.update {
                     if (it.appointment == null) it.copy(loading = false, loadError = appointmentErrorText(failure))
@@ -120,7 +124,6 @@ class LevelInputViewModel @Inject constructor(
     fun onLevelChange(level: Int) {
         if (!state.value.editable || level !in 1..5) return
         state.update { it.copy(picked = level) }
-        requestPhoto(level)
     }
 
     /** `PUT /appointments/{id}/my-level`. 결과가 나오기 전에는 몇 번이든 고칠 수 있어요 (A-7). */
@@ -163,16 +166,6 @@ class LevelInputViewModel @Inject constructor(
                 state.update { it.copy(outfitPaths = outfits) }
             }) {
                 state.update { it.copy(outfitPaths = emptyMap()) }
-            }
-        }
-    }
-
-    /** `GET /photos?level=`. 한 번 확인한 레벨은 저장소 상태를 그대로 써요. */
-    private fun requestPhoto(level: Int) {
-        if (level in state.value.photoPaths || !requestedPhotoLevels.add(level)) return
-        viewModelScope.launch {
-            screenRequest({ photos.refresh(level) }) {
-                failedPhotoLevels.update { it + level }
             }
         }
     }

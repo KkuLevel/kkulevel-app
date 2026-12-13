@@ -83,8 +83,8 @@ fun ResultRoute(
     }
     ResultScreen(
         state = state,
-        image = { path, description, imageModifier ->
-            KkuAuthenticatedPhoto(images, path, description, imageModifier, ContentScale.Fit)
+        image = { path, description, imageModifier, onError ->
+            KkuAuthenticatedPhoto(images, path, description, imageModifier, ContentScale.Fit, onError)
         },
         onRegisterPhoto = { level -> navigator.open(KkuRoute.PhotoSource(level, returnToResult = true)) },
         // 아직 결과가 없으면 06 대신 05·05-B로 바꿔 끼워요
@@ -159,7 +159,9 @@ private fun ColumnScope.ResultContent(
             LevelPhotoCard(
                 level = level,
                 photoPath = state.photoPath,
-                outfitPath = state.outfitPath,
+                outfitPath = if (state.photoPath != null) state.outfitPaths?.get(level) else state.outfitPath,
+                loading = level !in state.photoPaths && !state.photoFailed ||
+                    (state.photoPath == null && state.outfitPaths == null),
                 emptyTitle = "내 Lv $level 사진이 아직 없어요",
                 emptySubtitle = "마이페이지에서 등록하면 여기에 보여요",
                 image = image,
@@ -287,7 +289,7 @@ private val PreviewAppointment = AppointmentDetail(
     ),
 )
 
-private val PreviewImage: LevelImage = { _, _, imageModifier -> Box(imageModifier.background(KkuColors.Border)) }
+private val PreviewImage: LevelImage = { _, _, imageModifier, _ -> Box(imageModifier.background(KkuColors.Border)) }
 
 @Preview(showBackground = true, widthDp = 393, heightDp = 852)
 @Composable

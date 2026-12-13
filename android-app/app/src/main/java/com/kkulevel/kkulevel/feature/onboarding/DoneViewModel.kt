@@ -8,6 +8,7 @@ class DoneViewModel(
     private val invite: PendingInviteCode,
 ) : ViewModel() {
     /** 서버가 요약을 주지 않았으면 `null`이고 카드를 숨겨요. */
+    val ratedOutfits = store.ratedOutfits
     val summary: ScaleSummary? = store.meanOffset?.let(::ScaleSummary)
 
     /** 있으면 첫 버튼이 [초대받은 약속 보기]예요. */

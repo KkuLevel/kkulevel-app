@@ -29,14 +29,7 @@ interface OnboardingData {
     suspend fun submitRatings(scores: Map<Long, Int>): Double?
 }
 
-/** 서버 문구가 없는 레벨에 쓰는 기본 문구. */
-val DEFAULT_LEVEL_LABELS: Map<Int, String> = mapOf(
-    1 to "집 앞 편의점",
-    2 to "가벼운 외출",
-    3 to "꽤 신경 쓴 외출",
-    4 to "힘 준 외출",
-    5 to "꾸꾸꾸꾸꾸",
-)
+data class RatedOutfit(val imageUrl: String, val score: Int)
 
 /**
  * 02-0, 02, 02-9가 같이 쓰는 값. 앱에 하나만 만들어요.
@@ -45,6 +38,9 @@ val DEFAULT_LEVEL_LABELS: Map<Int, String> = mapOf(
 class OnboardingStore(private val data: OnboardingData) {
     private val mutex = Mutex()
     private var cached: OutfitSet? = null
+
+    var ratedOutfits: List<RatedOutfit> = emptyList()
+        private set
 
     var meanOffset: Double? = null
         private set
@@ -56,17 +52,21 @@ class OnboardingStore(private val data: OnboardingData) {
                 require(set.outfits.isNotEmpty()) { "no reference outfits" }
                 set.copy(
                     outfits = set.outfits.sortedBy { it.displayOrder },
-                    levelLabels = DEFAULT_LEVEL_LABELS + set.levelLabels,
                 ).also { cached = it }
             }
         }
 
     suspend fun submit(scores: Map<Long, Int>) {
-        meanOffset = data.submitRatings(scores)
+        val set = cached
+        val offset = data.submitRatings(scores)
+        if (set == null || set !== cached) return
+        meanOffset = offset
+        ratedOutfits = set.outfits.map { RatedOutfit(it.imageUrl, scores.getValue(it.id)) }
     }
 
     fun clear() {
         cached = null
         meanOffset = null
+        ratedOutfits = emptyList()
     }
 }

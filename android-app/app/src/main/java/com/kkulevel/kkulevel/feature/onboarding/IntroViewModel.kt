@@ -11,7 +11,7 @@ import kotlinx.coroutines.launch
 sealed interface IntroUiState {
     data object Loading : IntroUiState
 
-    data class Ready(val outfitCount: Int) : IntroUiState
+    data class Ready(val outfitCount: Int, val previews: List<String>) : IntroUiState
 
     data object Failed : IntroUiState
 }
@@ -30,7 +30,8 @@ class IntroViewModel(private val store: OnboardingStore) : ViewModel() {
         _state.value = IntroUiState.Loading
         viewModelScope.launch {
             _state.value = try {
-                IntroUiState.Ready(store.outfits().outfits.size)
+                val outfits = store.outfits().outfits
+                IntroUiState.Ready(outfits.size, outfits.take(3).map { it.imageUrl })
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {

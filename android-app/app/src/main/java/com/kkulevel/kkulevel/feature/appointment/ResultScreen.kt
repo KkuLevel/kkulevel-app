@@ -5,12 +5,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -21,19 +23,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kkulevel.kkulevel.core.designsystem.KkuColors
 import com.kkulevel.kkulevel.core.designsystem.KkuErrorState
-import com.kkulevel.kkulevel.core.designsystem.KkuInfoPill
 import com.kkulevel.kkulevel.core.designsystem.KkuLoadingState
 import com.kkulevel.kkulevel.core.designsystem.KkuNavigationIcon
 import com.kkulevel.kkulevel.core.designsystem.KkuPrimaryButton
@@ -43,6 +46,7 @@ import com.kkulevel.kkulevel.core.designsystem.KkuText
 import com.kkulevel.kkulevel.core.designsystem.KkuTheme
 import com.kkulevel.kkulevel.core.designsystem.image.AuthenticatedImages
 import com.kkulevel.kkulevel.core.designsystem.image.KkuAuthenticatedPhoto
+import com.kkulevel.kkulevel.core.designsystem.levelLabel
 import com.kkulevel.kkulevel.data.model.AppointmentDetail
 import com.kkulevel.kkulevel.data.model.AppointmentParticipant
 import com.kkulevel.kkulevel.data.model.AppointmentResult
@@ -51,6 +55,7 @@ import com.kkulevel.kkulevel.navigation.KkuNavigator
 import com.kkulevel.kkulevel.navigation.KkuRoute
 import com.kkulevel.kkulevel.navigation.KkuTab
 import java.time.OffsetDateTime
+import kotlin.math.abs
 
 /**
  * 06 결과
@@ -79,7 +84,7 @@ fun ResultRoute(
     ResultScreen(
         state = state,
         image = { path, description, imageModifier ->
-            KkuAuthenticatedPhoto(images, path, description, imageModifier)
+            KkuAuthenticatedPhoto(images, path, description, imageModifier, ContentScale.Fit)
         },
         onRegisterPhoto = { level -> navigator.open(KkuRoute.PhotoSource(level, returnToResult = true)) },
         // 아직 결과가 없으면 06 대신 05·05-B로 바꿔 끼워요
@@ -133,23 +138,24 @@ private fun ColumnScope.ResultContent(
             .padding(horizontal = KkuSpacing.Screen, vertical = KkuSpacing.Md),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        Text(appointment.title, style = KkuText.Section, textAlign = TextAlign.Center)
         Text(
-            "${appointment.title} · ${appointmentDate(appointment.startsAt)} ${appointmentTime(appointment.startsAt)}",
-            style = KkuText.Caption,
-            color = KkuColors.MutedText,
-            textAlign = TextAlign.Center,
+            appointmentSchedule(appointment.startsAt, appointment.place),
+            style = KkuText.BodySmall, color = KkuColors.MutedText, textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(KkuSpacing.Xl))
         if (level != null) {
-            Text("오늘은 너 기준", Modifier.semantics { heading() }, style = KkuText.Heading, textAlign = TextAlign.Center)
-            Text("$level", style = KkuText.Score.copy(fontSize = 96.sp, lineHeight = 110.sp), textAlign = TextAlign.Center)
-            Text(
-                "꾸밈 레벨 (1~5) · ${levelLabel(level)}",
-                style = KkuText.Body,
-                color = KkuColors.SecondaryText,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(Modifier.height(KkuSpacing.Xl))
+            Text("오늘의 추천", Modifier.semantics { heading() }, style = KkuText.Label)
+            Text("Lv. $level", style = KkuText.Recommendation)
+            Text(levelLabel(level), style = KkuText.CardTitle)
+            appointment.myLevel?.let { mine ->
+                Spacer(Modifier.height(KkuSpacing.Lg))
+                LevelComparison("내 선택", mine, recommended = false)
+                LevelComparison("추천", level, recommended = true)
+                Spacer(Modifier.height(KkuSpacing.Md))
+                Text(recommendationGuide(mine, level), style = KkuText.Body, textAlign = TextAlign.Center)
+            }
+            Spacer(Modifier.height(KkuSpacing.Lg))
             LevelPhotoCard(
                 level = level,
                 photoPath = state.photoPath,
@@ -157,7 +163,7 @@ private fun ColumnScope.ResultContent(
                 emptyTitle = "내 Lv $level 사진이 아직 없어요",
                 emptySubtitle = "마이페이지에서 등록하면 여기에 보여요",
                 image = image,
-                height = 270.dp,
+                height = 300.dp,
             )
             if (state.canRegisterPhoto) {
                 TextButton({ onRegisterPhoto(level) }) {
@@ -181,9 +187,45 @@ private fun ColumnScope.ResultContent(
             )
         }
         Spacer(Modifier.height(KkuSpacing.Xl))
-        KkuInfoPill("참여자 ${result.participantCount}명 기준으로 계산했어요")
+        Text(
+            "참여자 ${result.participantCount}명의 꾸밈 기준을 반영했어요",
+            style = KkuText.BodySmall, color = KkuColors.MutedText, textAlign = TextAlign.Center,
+        )
     }
     BottomAction { KkuPrimaryButton("확인", onClose, Modifier.fillMaxWidth()) }
+}
+
+internal fun recommendationGuide(mine: Int, recommended: Int): String {
+    val difference = recommended - mine
+    if (difference == 0) return "처음 선택한 레벨 그대로 입어 보세요"
+    val steps = listOf("한", "두", "세", "네")[abs(difference) - 1]
+    val advice = if (difference > 0) "더 꾸며 보세요" else "더 편하게 입어 보세요"
+    return "처음 선택한 것보다 $steps 단계 $advice"
+}
+
+@Composable
+private fun LevelComparison(label: String, level: Int, recommended: Boolean) {
+    Row(
+        Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = "$label 레벨 $level" }
+            .padding(vertical = KkuSpacing.Xs),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, Modifier.weight(1.6f), style = KkuText.Label)
+        for (step in 1..5) {
+            val selected = step == level
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                val fill = when {
+                    !selected -> KkuColors.MutedSurface
+                    recommended -> KkuColors.Primary
+                    else -> KkuColors.Text
+                }
+                Text(
+                    "$step", Modifier.background(fill, CircleShape).padding(horizontal = KkuSpacing.Md, vertical = KkuSpacing.Xs),
+                    style = KkuText.CardTitle, color = if (selected) KkuColors.OnPrimary else KkuColors.MutedText,
+                )
+            }
+        }
+    }
 }
 
 /** 결과가 아직 없는 약속(입력받는 중, 취소)으로 들어왔을 때 */

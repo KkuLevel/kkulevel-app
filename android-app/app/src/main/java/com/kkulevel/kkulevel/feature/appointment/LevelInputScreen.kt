@@ -41,6 +41,7 @@ import com.kkulevel.kkulevel.core.designsystem.KkuText
 import com.kkulevel.kkulevel.core.designsystem.KkuTheme
 import com.kkulevel.kkulevel.core.designsystem.image.AuthenticatedImages
 import com.kkulevel.kkulevel.core.designsystem.image.KkuAuthenticatedPhoto
+import com.kkulevel.kkulevel.core.designsystem.levelLabel
 import com.kkulevel.kkulevel.data.model.AppointmentDetail
 import com.kkulevel.kkulevel.data.model.AppointmentParticipant
 import com.kkulevel.kkulevel.data.model.AppointmentStatus

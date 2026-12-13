@@ -25,6 +25,7 @@ import com.kkulevel.kkulevel.core.designsystem.KkuSheetAction
 import com.kkulevel.kkulevel.core.designsystem.KkuColors
 import com.kkulevel.kkulevel.core.designsystem.KkuSpacing
 import com.kkulevel.kkulevel.core.designsystem.KkuText
+import com.kkulevel.kkulevel.core.designsystem.levelLabel
 
 @Composable
 fun KkuPhotoManage(
@@ -74,7 +75,7 @@ fun KkuPhotoManage(
                     val label = when {
                         level == photo.level -> "Lv $level · 지금 레벨"
                         full -> "Lv $level · 3장이 다 찼어요"
-                        else -> "Lv $level · ${levelLabels[level - 1]}"
+                        else -> "Lv $level · ${levelLabel(level)}"
                     }
                     TextButton(
                         onClick = { move = false; onMove(photo.id, level) },

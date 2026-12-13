@@ -80,19 +80,6 @@ internal fun closedNotice(status: AppointmentStatus): String? = when (status) {
 }
 
 /**
- * 레벨 구간 설명 (05·06). 02가 서버에서 받는 `level_labels`(V9 시드)와 같은 문구예요.
- * 05·06은 이 문구를 서버에서 받지 않아서, 서버 문구가 바뀌면 여기도 같이 바꿔요.
- */
-internal fun levelLabel(level: Int): String = when (level) {
-    1 -> "집 앞 편의점"
-    2 -> "동네 카페"
-    3 -> "친구랑 저녁 약속"
-    4 -> "데이트·소개팅"
-    5 -> "꾸꾸꾸꾸꾸"
-    else -> throw IllegalArgumentException("level must be in 1..5: $level")
-}
-
-/**
  * 참여자를 부르는 이름. 나는 언제나 "나"예요.
  * 다른 사람은 닉네임(#162)으로, 닉네임이 없으면 만든 사람은 "만든 사람", 나머지는 순서대로 "참여자 1", "참여자 2"예요.
  */

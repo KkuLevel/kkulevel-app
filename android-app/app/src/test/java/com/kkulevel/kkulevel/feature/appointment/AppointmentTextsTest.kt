@@ -1,5 +1,6 @@
 package com.kkulevel.kkulevel.feature.appointment
 
+import com.kkulevel.kkulevel.core.designsystem.levelLabel
 import com.kkulevel.kkulevel.core.network.KkuApiException
 import com.kkulevel.kkulevel.data.model.AppointmentParticipant
 import com.kkulevel.kkulevel.data.model.AppointmentStatus
@@ -73,9 +74,16 @@ class AppointmentTextsTest {
     }
 
     @Test
-    fun `레벨 구간 문구는 서버 시드와 같다`() {
+    fun `추천 안내는 같거나 최대 네 단계까지 양방향 차이를 설명한다`() {
+        assertEquals("처음 선택한 레벨 그대로 입어 보세요", recommendationGuide(3, 3))
+        assertEquals("처음 선택한 것보다 두 단계 더 꾸며 보세요", recommendationGuide(2, 4))
+        assertEquals("처음 선택한 것보다 네 단계 더 편하게 입어 보세요", recommendationGuide(5, 1))
+    }
+
+    @Test
+    fun `모든 화면의 레벨 설명은 꾸밈 정도를 나타낸다`() {
         assertEquals(
-            listOf("집 앞 편의점", "동네 카페", "친구랑 저녁 약속", "데이트·소개팅", "꾸꾸꾸꾸꾸"),
+            listOf("최대한 편하게", "가볍게 꾸미기", "적당히 신경 쓰기", "확실히 차려입기", "오늘은 제대로"),
             (1..5).map(::levelLabel),
         )
     }

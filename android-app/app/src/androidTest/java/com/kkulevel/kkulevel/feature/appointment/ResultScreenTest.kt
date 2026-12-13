@@ -8,6 +8,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.kkulevel.kkulevel.core.designsystem.KkuTheme
 import com.kkulevel.kkulevel.data.model.AppointmentDetail
@@ -61,11 +62,14 @@ class ResultScreenTest {
             ),
         )
 
-        compose.onNodeWithText("오늘은 너 기준").assertIsDisplayed()
-        compose.onNodeWithText("4").assertIsDisplayed()
-        compose.onNodeWithText("꾸밈 레벨 (1~5) · 데이트·소개팅").assertIsDisplayed()
+        compose.onNodeWithText("오늘의 추천").assertIsDisplayed()
+        compose.onNodeWithText("Lv. 4").assertIsDisplayed()
+        compose.onNodeWithText("확실히 차려입기").assertIsDisplayed()
         compose.onNodeWithContentDescription("Lv 4 내 사진").assertIsDisplayed()
-        compose.onNodeWithText("참여자 3명 기준으로 계산했어요").assertIsDisplayed()
+        compose.onNodeWithContentDescription("내 선택 레벨 3").assertIsDisplayed()
+        compose.onNodeWithContentDescription("추천 레벨 4").assertIsDisplayed()
+        compose.onNodeWithText("성수역 3번 출구", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("참여자 3명의 꾸밈 기준을 반영했어요").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("내 사진 등록하기").assertDoesNotExist()
         compose.onNodeWithText("민지", substring = true).assertDoesNotExist()
 
@@ -86,7 +90,7 @@ class ResultScreenTest {
 
         compose.onNodeWithContentDescription("Lv 5 기준 착장").assertIsDisplayed()
         compose.onNodeWithText("기준 착장").assertIsDisplayed()
-        compose.onNodeWithText("내 사진 등록하기").performClick()
+        compose.onNodeWithText("내 사진 등록하기").performScrollTo().performClick()
 
         assertEquals(listOf("register:5"), events)
     }
@@ -96,8 +100,8 @@ class ResultScreenTest {
         show(ResultUiState(appointment = appointment, result = AppointmentResult(null, 2), loading = false))
 
         compose.onNodeWithText("레벨을 입력하지 않아서\n내 결과가 없어요").assertIsDisplayed()
-        compose.onNodeWithText("참여자 2명 기준으로 계산했어요").assertIsDisplayed()
-        compose.onNodeWithText("오늘은 너 기준").assertDoesNotExist()
+        compose.onNodeWithText("참여자 2명의 꾸밈 기준을 반영했어요").assertIsDisplayed()
+        compose.onNodeWithText("오늘의 추천").assertDoesNotExist()
     }
 
     @Test

@@ -91,6 +91,7 @@ object KkuText {
     val Label = text(13, 19, FontWeight.Medium)
     val Button = text(16, 24, FontWeight.Bold)
     val SecondaryButton = text(15, 22, FontWeight.Medium)
+    val Recommendation = text(52, 62, FontWeight.Bold)
     val Score = text(32, 40, FontWeight.Bold)
 
     private fun text(size: Int, lineHeight: Int, weight: FontWeight = FontWeight.Normal) = TextStyle(

@@ -144,8 +144,8 @@ private fun KkuContentElementsPreview() {
             KkuAppointmentSummary("토요일 성수 브런치", "나는 Lv 4로 감")
             KkuInfoPill("참여자 3명")
             KkuInfoRow("장소", "성수역 3번 출구")
-            KkuScore(3, "친구랑 저녁 약속", KkuScoreOrientation.Horizontal)
-            KkuScore(4, "데이트·소개팅", KkuScoreOrientation.Vertical)
+            KkuScore(3, levelLabel(3), KkuScoreOrientation.Horizontal)
+            KkuScore(4, levelLabel(4), KkuScoreOrientation.Vertical)
             KkuDoneIcon(large = true)
         }
     }

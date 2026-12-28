@@ -33,6 +33,6 @@ jobs:
           distribution: temurin
           # build.gradle.kts의 toolchain과 같은 버전이에요
           java-version: "21"
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
       # ktlint + 테스트. 테스트는 Testcontainers로 PostgreSQL을 띄워요 (러너의 Docker 사용)
       - run: ./gradlew check
